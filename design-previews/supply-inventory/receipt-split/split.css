@@ -1,0 +1,161 @@
+/* Keep the SKU and batch visible while each pane scrolls independently. */
+.split-dialog :is(.t-dialog__body, .t-dialog__body > .t-space > .t-space-item, .t-form, .split-receipt) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.split-dialog .t-dialog__body {overflow: clip}
+.split-dialog .t-dialog__body > .t-space {min-height: 0}
+.split-dialog .t-space-item {min-width: 0}
+.split-receipt header {
+  flex: none;
+  background: var(--td-bg-color-secondarycontainer);
+  padding: 12px 16px;
+  border: 0;
+  border-radius: var(--td-radius-default);
+  margin: 0 0 24px;
+}
+.split-workspace {
+  display: grid;
+  grid-template-columns: minmax(260px, 34%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 32px;
+  height: 394px;
+  min-height: 0;
+}
+.split-receipt h3 {margin: 0; font: var(--td-font-title-medium); color: var(--ink)}
+.site-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding-right: 24px;
+  border-right: 1px solid var(--rule);
+}
+.split-receipt :is(.site-options, .entry-panel, textarea) {
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.split-receipt :is(.site-options, .entry-panel, textarea)::-webkit-scrollbar {display: none}
+.split-receipt :is(.site-options, .entry-panel) {overflow-y: auto; min-height: 0; min-width: 0}
+.browser-heading, .option-main, .option-meta, .entry-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.browser-heading h3, .entry-name, .option-title, .pending {display: flex; align-items: center; gap: 8px}
+.site-count {color: var(--muted); font: var(--td-font-body-small)}
+.site-option {
+  appearance: none;
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  font: var(--td-font-body-medium);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: var(--td-radius-default);
+  cursor: pointer;
+}
+.site-option + .site-option {margin-top: 4px}
+.site-option:hover {background: var(--td-bg-color-container-hover)}
+.site-option:focus-visible {outline: 2px solid var(--brand); outline-offset: -2px}
+.site-option[aria-current] {background: var(--td-brand-color-light); color: var(--td-brand-color-active)}
+.option-title {min-width: 0}
+.option-title > span:first-child {overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
+.option-title [data-new-site] {flex: none}
+.option-amount, .site-option[aria-current] .option-title {font: var(--td-font-mark-medium)}
+.option-amount {color: var(--brand); flex: none; max-width: 52%; overflow-wrap: anywhere}
+.option-meta {font: var(--small); color: var(--muted); margin-top: 4px; flex-wrap: wrap; row-gap: 2px}
+.pending {gap: 4px; color: var(--td-warning-color-active)}
+.pending.invalid {color: var(--td-error-color)}
+.entry-heading {align-items: flex-start; gap: 16px}
+.entry-identity {min-width: 0; overflow-wrap: anywhere}
+.entry-name {min-height: 24px}
+.entry-name .t-button {flex: none}
+.split-receipt .site-address {margin-top: 6px}
+.local-stock {color: var(--muted); flex-shrink: 0; font: var(--small); text-align: right; max-width: 46%}
+.local-stock .stock {justify-content: flex-end; margin-top: 4px; color: var(--ink); font: var(--td-font-body-medium)}
+.entry-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 32px;
+  margin-top: 24px;
+}
+.entry-field {position: relative; min-width: 0}
+.entry-field > :first-child {display: block; margin-bottom: 8px}
+.entry-field.full-line {grid-column: 1/-1}
+.entry-field > .error {position: absolute; left: 0; top: 100%}
+.provider-control {min-width: 0}
+.provider-feedback {display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 16px; margin-top: 8px}
+.split-receipt .provider-feedback :is(.error, .notice) {margin: 0}
+.split-receipt .batch {
+  border-top: 1px solid var(--rule);
+  flex: none;
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.split-receipt .batch > .error {margin: 0}
+@media(max-width: 940px) {
+  .split-workspace {gap: 20px; grid-template-columns: minmax(218px, 35%) minmax(0, 1fr)}
+  .site-browser {padding-right: 16px}
+  .browser-heading {gap: 6px}
+  .browser-heading h3 {gap: 4px}
+  .entry-fields {column-gap: 16px}
+  .split-receipt .site-option {padding-inline: 8px}
+}
+@media(max-width: 720px) {
+  .split-receipt header {margin-bottom: 14px; padding: 10px 12px}
+  .split-workspace {
+    height: 540px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 16px;
+  }
+  .site-browser {
+    padding: 0 0 10px;
+    gap: 10px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .site-options {display: flex; gap: 6px; overflow-x: auto}
+  .split-receipt .site-option {width: max-content; min-width: 100px; max-width: 95%; flex: none; padding: 6px}
+  .option-main {gap: 6px}
+  .option-title {gap: 4px}
+  .site-option + .site-option {margin: 0}
+  .entry-fields {margin-top: 16px}
+  .split-receipt .batch {margin-top: 12px; padding-top: 10px}
+  .split-receipt .sums {margin-left: 0; gap: 4px 12px}
+}
+@media(min-width: 590px) and (max-width: 720px) {
+  .split-receipt header {flex-wrap: nowrap}
+  .split-receipt .overall {display: block}
+}
+@media(min-width: 521px) and (max-width: 720px), (min-width: 721px) and (max-height: 794px) {
+  .entry-fields {margin-top: 16px}
+  .entry-field.full-line {
+    display: grid;
+    grid-template-columns: 64px minmax(0,1fr);
+    align-items: start;
+    gap: 12px;
+  }
+  .entry-field.full-line > :first-child {margin: 0; padding-top: 5px}
+}
+@media(max-width: 520px) {
+  .split-receipt .entry-heading {flex-wrap: wrap; gap: 8px}
+  .local-stock {display: flex; align-items: center; gap: 8px; max-width: 100%}
+  .local-stock .stock {margin: 0}
+  .split-receipt header {gap: 6px}
+}
+@media(max-height: 660px) {
+  .split-receipt header {margin-bottom: 12px}
+  .split-receipt .batch {margin-top: 10px; padding-top: 10px}
+  .site-browser {gap: 8px}
+}
+@media(max-height: 540px), (max-width: 720px) and (max-height: 690px) {
+  .split-dialog .t-dialog__body {display: block; overflow-y: auto; scrollbar-width: none}
+  .split-workspace {min-height: 340px}
+}

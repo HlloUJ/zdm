@@ -1,0 +1,48 @@
+{
+  "browser": "151.0.7922.34",
+  "viewport": {
+    "width": 1745,
+    "height": 860
+  },
+  "narrow": {
+    "width": 640,
+    "height": 860
+  },
+  "deviceScaleFactor": 1,
+  "locale": "zh-CN",
+  "theme": "light",
+  "shots": {
+    "mixed": [
+      1056,
+      753
+    ],
+    "narrow": [
+      640,
+      796
+    ],
+    "blank": [
+      1056,
+      753
+    ],
+    "many": [
+      1056,
+      753
+    ],
+    "first": [
+      700,
+      405
+    ],
+    "address": [
+      700,
+      573
+    ],
+    "validation": [
+      1056,
+      753
+    ],
+    "note-required": [
+      1056,
+      753
+    ]
+  }
+}
