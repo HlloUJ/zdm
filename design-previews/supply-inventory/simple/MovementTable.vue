@@ -25,6 +25,7 @@ const recent=(days:number)=>{
 }
 const dateFormat=computed(()=>props.narrow ? 'MM/DD' : props.compact ? 'YY/MM/DD' : 'YYYY-MM-DD')
 const presets={'今天':recent(1),'近7天':recent(7),'近30天':recent(30)}
+const signed = (value:number)=>value>0?'+'+value:String(value)
 const rows=computed(()=>{
   const [from,to]=String(scope.value.period || '').split('|')
   return info.value.product.history.flatMap((change,index)=>{
@@ -36,22 +37,22 @@ const rows=computed(()=>{
       ...site,index,key:index+'-'+i,day,time,type,by,tag:typeTags[type],
       note:i===sites.length-1 ? change.note : '',
       direction:type==='调拨' ? (i===0?'调出':'调入') : '',
+      quantity:type==='购买变更' ? Math.abs(site.changes[0].delta) : signed(site.siteAfter-site.siteBefore),
       provider:site.changes.find(part=>part.provider)?.provider,
     }))]
   })
 })
 const notedRows=computed(()=>rows.value.flat().filter(row=>row.note).map(row=>row.key))
 const span:TableProps['rowspanAndColspan']=({row,col})=>
-  row.direction==='调出' && ['when','type','operator'].includes(col.colKey || '') ? {rowspan:2} : {}
+  row.direction==='调出' && ['when','type','party','operator'].includes(col.colKey || '') ? {rowspan:2} : {}
 const columns=computed<PrimaryTableCol[]>(()=>[
-  {colKey:'when',title:props.narrow?'时间 / 类型':'变动时间',width:props.compact?106:138},
+  {colKey:'when',title:props.narrow?'时间 / 类型':'变动时间',width:props.narrow?96:props.compact?106:138},
   ...props.narrow?[]:[{colKey:'type',title:'变动类型',width:props.compact?102:116}],
-  {colKey:'party',title:'装点猫购买',width:props.narrow?106:120},
-  {colKey:'warehouse',title:props.narrow?'位置 / 合计':'存放位置',width:props.narrow?142:190},
-  {colKey:'delta',title:'变动量',width:props.narrow?66:78},
-  {colKey:'balance',title:'变动前后',width:props.narrow?84:106},
-  ...props.narrow?[]:[{colKey:'site',title:'位置合计',width:106}],
-  {colKey:'operator',title:'操作人',width:props.narrow?76:92},
+  {colKey:'party',title:'装点猫购买',width:props.narrow?166:192},
+  {colKey:'warehouse',title:'存放位置',width:props.narrow?140:190},
+  {colKey:'delta',title:'变动量',width:props.narrow?60:78},
+  {colKey:'balance',title:'变动前后',width:props.narrow?88:118},
+  {colKey:'operator',title:'操作人',width:props.narrow?66:92},
 ])
 </script>
 
@@ -77,34 +78,21 @@ const columns=computed<PrimaryTableCol[]>(()=>[
         <span data-warehouse>{{row.warehouse}}</span>
       </div>
       <div v-if="row.provider" class="detail-secondary">供货方 · {{row.provider}}</div>
-      <div v-if="narrow" class="balance-flow detail-secondary" data-site-flow>
-        {{row.siteBefore}}<template v-if="row.siteBefore!==row.siteAfter"><ArrowRightIcon aria-label="变为"/>{{row.siteAfter}}</template>
-        <span v-else>不变</span>
-      </div>
     </template>
     <template #party="{row}">
-      <div class="change-pair">
-        <PurchaseStatus v-for="part in row.changes" :key="part.stockType" :type="part.stockType"/>
+      <div class="balance-flow" data-purchase-flow>
+        <template v-for="(part,index) in row.changes" :key="part.stockType">
+          <ArrowRightIcon v-if="index" aria-label="变为"/>
+          <PurchaseStatus :type="part.stockType"/>
+        </template>
       </div>
     </template>
     <template #delta="{row}">
-      <div class="change-pair">
-        <span v-for="part in row.changes" :key="part.stockType" data-delta :class="{'delta-in':part.delta>0}">
-          {{part.delta>0?'+'+part.delta:part.delta}}
-        </span>
-      </div>
+      <span data-delta :class="{'delta-in':row.siteAfter>row.siteBefore}">{{row.quantity}}</span>
     </template>
     <template #balance="{row}">
-      <div class="change-pair">
-        <span v-for="part in row.changes" :key="part.stockType" class="balance-flow" data-stock-flow>
-          {{part.before}}<ArrowRightIcon aria-label="变为"/>{{part.after}}
-        </span>
-      </div>
-    </template>
-    <template #site="{row}">
-      <span class="balance-flow" data-site-flow>
-        {{row.siteBefore}}<template v-if="row.siteBefore!==row.siteAfter"><ArrowRightIcon aria-label="变为"/>{{row.siteAfter}}</template>
-        <span v-else class="detail-secondary">不变</span>
+      <span class="balance-flow" data-stock-flow>
+        <span>{{row.siteBefore}}</span><ArrowRightIcon aria-label="变为"/><span>{{row.siteAfter}}</span>
       </span>
     </template>
     <template #operator="{row}">{{row.by}}</template>

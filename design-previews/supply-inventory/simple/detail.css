@@ -44,7 +44,6 @@
 .detail-panel, .detail-list { scroll-margin-top:calc(var(--detail-top) + var(--stock-header) + var(--detail-gap)); }
 .balance-flow { gap:var(--td-comp-margin-xs); }
 .detail-site-name { flex-wrap:wrap; gap:var(--td-comp-margin-s); }
-.change-pair { display:grid; row-gap:var(--td-comp-margin-xs); }
 /* The query carries the panel's existing top padding and the gap before the header. */
 .movement-list .zdm-official-list-page { padding-block-start:0; }
 .movement-list .zdm-official-list-page__grid-filters {
@@ -82,7 +81,7 @@
 .movement-list tr:has([data-direction="调出"]):has(+ tr + .t-table__expanded-row:hover),
 .movement-list tr:has(+ .t-table__expanded-row:hover),
 .movement-list tr:hover + .t-table__expanded-row { background-color:var(--td-bg-color-container-hover); }
-.balance-flow svg { color:var(--td-text-color-secondary); }
+.balance-flow > svg { color:var(--td-text-color-secondary); }
 .delta-in { color:var(--td-success-color-active); }
 @media(max-width:1271px) {
   .detail-balance { gap:var(--td-comp-margin-l); }

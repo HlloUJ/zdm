@@ -307,14 +307,18 @@ async function filterMovement(type) {
   await click('.t-select__list:visible',type)
   await action('查询')
 }
+const siteFlows=()=>panel.locator('[data-stock-flow]').evaluateAll(nodes=>
+  nodes.map(node=>[...node.querySelectorAll('span')].map(value=>Number(value.innerText))))
 async function checkHistoryRows() {
   const headers=await dataRows('thead th')
-  const place=headers.includes('存放位置')?'存放位置':'位置 / 合计'
-  assert.ok(headers.indexOf('装点猫购买')>0 && headers.indexOf(place)===headers.indexOf('装点猫购买')+1 &&
-    headers.at(-1)==='操作人')
+  assert.deepEqual(headers.slice(-5),['装点猫购买','存放位置','变动量','变动前后','操作人'])
+  assert.equal(await panel.locator('.t-table__th-site,[data-site-flow]').count(),0)
+  assert.deepEqual(await siteFlows(),[[27,25],[6,8],[27,27],[30,27],[30,30],[27,30]])
+  assert.deepEqual(await dataRows('[data-delta]'),['-2','+2','2','-3','3','+3'])
+  assert.equal(await panel.locator('[data-purchase-delta]').count(),0)
   assert.deepEqual(await dataRows('.zdm-standard-query .filter-fields label'),['变动时间','变动类型'])
   assert.deepEqual(await dataRows('[data-type]'),['调拨','购买变更','出库','购买变更','入库'])
-  assert.deepEqual(await dataRows('[data-purchase-status]'),['已购买','已购买','未购买','已购买','已购买','未购买','已购买','未购买'])
+  assert.deepEqual(await dataRows('[data-purchase-status]'),['已购买','未购买','已购买','已购买','未购买','已购买','未购买'])
   assert.deepEqual(await dataRows('[data-change-note]'),[
     '备注：中心仓补货','备注：买入后继续寄存','备注：工厂仓库发货','备注：转为装点猫自有','备注：工厂专留给装点猫',
   ])
@@ -339,18 +343,35 @@ async function checkHistoryRows() {
     const pair=row.querySelector('[data-direction]') ? [row,row.nextElementSibling] : [row]
     const note=pair.at(-1).nextElementSibling.querySelector('[data-change-note]')
     const center=e=>e.getBoundingClientRect().top+e.getBoundingClientRect().height/2
+    const conversion=row.querySelector('[data-type]').innerText==='购买变更'
+    const purchase=row.querySelector('[data-purchase-flow]')
+    const status=[...purchase.querySelectorAll('[data-purchase-status]')]
+    const arrow=purchase.querySelector(':scope > svg')
+    // The last line before a note has less bottom padding. Check the content area.
+    const cell=purchase.closest('td')
+    const style=getComputedStyle(cell)
+    const middle=center(cell)+(parseFloat(style.paddingTop)-parseFloat(style.paddingBottom))/2
     return time.closest('td').rowSpan===pair.length &&
       note?.dataset.changeNote===time.dataset.change && note.closest('td').colSpan===row.cells.length &&
       Math.abs(note.getBoundingClientRect().left-time.getBoundingClientRect().left)<1 &&
+      cell.rowSpan===pair.length && purchase.scrollWidth<=purchase.clientWidth+1 &&
+      row.querySelector('[data-warehouse]').closest('td').cellIndex===cell.cellIndex+1 &&
+      status.length===(conversion?2:1) && status.every(label=>
+        label.querySelector(label.innerText==='已购买'?'svg.purchased':'svg.reserved') &&
+        Math.abs(center(label)-center(purchase))<2) &&
+      (conversion ? arrow && arrow.previousElementSibling===status[0] && arrow.nextElementSibling===status[1] : !arrow) &&
+      Math.abs(center(purchase)-middle)<2 && (pair.length===1 || !pair[1].querySelector('[data-purchase-flow]')) &&
       pair.every(tr=>{
-        const status=tr.querySelectorAll('[data-purchase-status]')
-        const delta=tr.querySelectorAll('[data-delta]')
-        return tr.querySelector('[data-warehouse]').closest('td').cellIndex===status[0].closest('td').cellIndex+1 &&
-          status.length===delta.length && [...status].every((label,i)=>
-          label.querySelector(label.innerText==='已购买'?'svg.purchased':'svg.reserved') &&
-          Math.abs(center(label)-center(delta[i]))<2)
+        const balance=tr.querySelector('[data-stock-flow]')
+        const delta=tr.querySelector('[data-delta]')
+        const [before,after]=[...balance.querySelectorAll('span')].map(el=>Number(el.innerText))
+        return tr.querySelectorAll('[data-delta]').length===1 && tr.querySelectorAll('[data-stock-flow]').length===1 &&
+          balance.querySelector('svg') && balance.scrollWidth<=balance.clientWidth+1 &&
+          (conversion ? before===after && /^[1-9]\d*$/.test(delta.innerText) &&
+            getComputedStyle(delta).color===getComputedStyle(delta.closest('td')).color
+            : after-before===Number(delta.innerText))
       })
-  })),'one date and note per movement, with a purchase icon for each aligned quantity')
+  })),'one purchase cell per movement, with an ordered status change and unsigned quantity for conversions')
 }
 async function checkHistoryPin(capture=false) {
   const scroll=async y=>page.evaluate(async y=>{
@@ -666,10 +687,8 @@ async function checkView(section) {
     assert.deepEqual(await transfer.locator('[data-direction]').allInnerTexts(),['调出','调入'])
     assert.deepEqual(await transfer.locator('[data-warehouse]').allInnerTexts(),['福建石材厂仓库','装点猫中心仓'])
     assert.deepEqual(await transfer.locator('[data-delta]').allInnerTexts(),['-2','+2'])
-    assert.deepEqual(await transfer.locator('[data-stock-flow]').evaluateAll(es=>es.map(e=>e.textContent.replace(/\s/g,''))),['75','68'])
-    assert.deepEqual(await transfer.locator('[data-site-flow]').evaluateAll(es=>es.map(e=>e.textContent.replace(/\s/g,''))),['2725','68'])
     const conversion=panel.locator('tbody tr:has([data-change="1"])')
-    assert.match(await conversion.locator('[data-site-flow]').innerText(),/27\s*不变/)
+    assert.equal(await conversion.locator('[data-delta]').innerText(),'2')
     assert.match(await conversion.innerText(),/供货方 · 福建石材厂/)
   }
 }
@@ -1233,7 +1252,7 @@ async function reviewOperations(){
   await switchTo('history')
   await filterMovement('入库')
   assert.equal(await panel.locator('[data-change-note]').first().innerText(),'备注：工厂为装点猫单独预留')
-  assert.match(await panel.locator('[data-stock-flow]').first().innerText(),/20\s*23/)
+  assert.deepEqual((await siteFlows())[0],[25,28])
   assert.match(await panel.locator('tbody tr').first().innerText(),/供货方 · 福建石材厂/)
   await switchTo('locations')
   await detailAction(update)
@@ -1261,8 +1280,9 @@ async function reviewOperations(){
   await switchTo('history')
   assert.equal((await dataRows('[data-type]'))[0],update)
   const changed=panel.locator('tbody tr').first()
-  assert.deepEqual(await changed.locator('[data-delta]').allInnerTexts(),['-3','+3'])
-  assert.match(await changed.locator('[data-site-flow]').innerText(),/28\s*不变/)
+  assert.deepEqual(await changed.locator('[data-purchase-status]').allInnerTexts(),['未购买','已购买'])
+  assert.equal(await changed.locator('[data-delta]').innerText(),'3')
+  assert.deepEqual((await siteFlows())[0],[28,28])
   assert.equal(await panel.locator('[data-change-note="0"]').innerText(),'备注：已买入，继续寄存')
   await switchTo('locations')
   await detailAction('出库')
@@ -1276,7 +1296,8 @@ async function reviewOperations(){
   await split([15,20])
   await switchTo('history')
   assert.deepEqual((await dataRows('[data-type]')).slice(0,3),['出库',update,'入库'])
-  assert.deepEqual((await dataRows('[data-delta]')).slice(0,4),['-3','-3','+3','+3'])
+  assert.deepEqual((await dataRows('[data-delta]')).slice(0,3),['-3','3','+3'])
+  assert.deepEqual((await siteFlows()).slice(0,3),[[28,25],[28,28],[25,28]])
   await detailShot('flow-ledger')
   await backToList()
   await balances(first,[35,5,30])
@@ -1337,7 +1358,9 @@ async function reviewOperations(){
   await split([4,0])
   await switchTo('history')
   assert.deepEqual(await dataRows('[data-type]'),['出库',update,update,'入库'])
-  assert.deepEqual(await dataRows('[data-delta]'),['-3','-1','+1','-4','+4','+7'])
+  assert.deepEqual(await dataRows('[data-delta]'),['-3','1','4','+7'])
+  assert.deepEqual(await dataRows('[data-purchase-flow]:has(> svg) [data-purchase-status]'),['未购买','已购买','已购买','未购买'])
+  assert.deepEqual(await siteFlows(),[[7,4],[7,7],[7,7],[0,7]])
   assert.deepEqual(await dataRows('[data-change-note]'),['备注：'+longNote])
   assert.ok(await panel.locator('[data-change-note]').evaluate(e=>
     e.scrollWidth<=e.clientWidth && e.clientHeight>parseFloat(getComputedStyle(e).lineHeight)))
@@ -1606,9 +1629,11 @@ async function reviewTransferFlow() {
   await action('查询')
   assert.deepEqual(await dataRows('[data-type]'),['调拨','调拨'])
   assert.deepEqual(await dataRows('[data-delta]'),['-3','+3','-2','+2'])
+  assert.deepEqual(await siteFlows(),[[25,22],[8,11],[27,25],[6,8]])
   assert.deepEqual(await dataRows('[data-direction]'),['调出','调入','调出','调入'])
   assert.deepEqual((await dataRows('[data-warehouse]')).slice(0,2),[source,target])
-  assert.deepEqual((await dataRows('[data-purchase-status]')).slice(0,2),['未购买','未购买'])
+  assert.deepEqual(await dataRows('[data-purchase-status]'),['未购买','已购买'])
+  assert.equal(await panel.locator('td[rowspan="2"] [data-purchase-flow]').count(),2)
   assert.deepEqual(await dataRows('[data-change-note]'),['备注：'+remark,'备注：中心仓补货'])
   await action('重置')
   await switchTo('locations')
@@ -1884,8 +1909,9 @@ async function reviewDistribution(){
   await filterMovement('购买变更')
   assert.equal((await dataRows('[data-type]'))[0],'购买变更')
   const changed=panel.locator('tbody tr').first()
-  assert.deepEqual(await changed.locator('[data-delta]').allInnerTexts(),['-2','+2'])
-  assert.match(await changed.locator('[data-site-flow]').innerText(),/21\s*不变/)
+  assert.deepEqual(await changed.locator('[data-purchase-status]').allInnerTexts(),['未购买','已购买'])
+  assert.equal(await changed.locator('[data-delta]').innerText(),'2')
+  assert.deepEqual((await siteFlows())[0],[21,21])
   assert.deepEqual(errors,[])
   console.log('OK: cards, site totals, locked stock, hover, transfer, issue and purchase change per balance, tab filters')
 }
