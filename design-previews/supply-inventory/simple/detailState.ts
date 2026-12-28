@@ -18,7 +18,7 @@ function newPanel() {
   return { draft:{} as FilterValues, applied:{} as FilterValues, current:1, pageSize:5 }
 }
 export function createWorkspace(props:{product:Sku;section?:string},
-  show:(section:Section)=>void, operateAt:(action:Exclude<Operation,'入库'>,position:Position)=>void) {
+  show:(section:Section)=>void, operateAt:(action:Operation,position:Position)=>void) {
   const info = computed(()=>describe(props.product))
   const active = computed(()=>sections.find(item=>item.key===props.section)?.key ?? 'locations')
   const selectedLocation=ref<LocationScope>(locationScopes[0])

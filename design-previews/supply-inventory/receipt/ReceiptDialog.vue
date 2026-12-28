@@ -8,12 +8,21 @@ import { chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel } from '@/util
 import { controlPlaceholder } from '@/utils/controlPlaceholder'
 import Product from '../simple/Product.vue'
 import type { Sku } from '../simple/stock'
+import type { Position } from '../simple/detail'
+import type { LocationReceipt } from '../simple/receive'
+import { purchaseLabel } from '../simple/distribution'
+import LocationAddress from '../simple/LocationAddress.vue'
 import OrganisationSelect from './OrganisationSelect.vue'
-import { asOptions, blank, lookup, ownSites, places, purchaseStates, type ReceiptDraft, type Receipt } from './locations'
+import { asOptions, blank, lookup, organisations, ownSites, places, purchaseStates, type ReceiptDraft, type Receipt } from './locations'
 
-const props=defineProps<{product:Sku;total:number;initial?:Partial<ReceiptDraft>;closeOnOverlayClick?:boolean}>()
-const emit=defineEmits<{close:[];save:[receipt:Receipt]}>()
+const props=defineProps<{product:Sku;total:number;initial?:Partial<ReceiptDraft>;fixedLocation?:Position;closeOnOverlayClick?:boolean}>()
+const emit=defineEmits<{close:[];save:[receipt:Receipt];saveAtLocation:[receipt:LocationReceipt]}>()
 const draft=reactive<ReceiptDraft>({...blank(),...props.initial})
+const location=props.fixedLocation
+if (location) {
+  draft.purchase=purchaseLabel(location.stockType)
+  draft.provider=location.providerKey || organisations.find(item=>item.name===location.provider)?.key || ''
+}
 const attempted=ref(false)
 const compact=window.matchMedia('(max-height: 818px)')
 const short=ref(compact.matches)
@@ -63,11 +72,13 @@ const errors=computed(()=>{
   const e:Partial<Record<keyof ReceiptDraft,string>>={}
   if(!draft.purchase) e.purchase='请选择购买状态'
   if(notPurchased.value&&!provider.value) e.provider='请选择供货方'
-  if(!draft.place) e.place='请选择存放位置'
-  else if(partner.value&&!custodian.value) e.organisation='请选择存放单位'
-  else if(!manual.value&&!knownAddress.value) e.site='请选择'+siteTitle.value
-  if(manual.value&&!region.value) e.regionCode='请选择省市区'
-  if(manual.value&&!draft.street.trim()) e.street='请输入详细地址'
+  if(!location) {
+    if(!draft.place) e.place='请选择存放位置'
+    else if(partner.value&&!custodian.value) e.organisation='请选择存放单位'
+    else if(!manual.value&&!knownAddress.value) e.site='请选择'+siteTitle.value
+    if(manual.value&&!region.value) e.regionCode='请选择省市区'
+    if(manual.value&&!draft.street.trim()) e.street='请输入详细地址'
+  }
   if(!validAmount.value) {
     e.quantity=draft.quantity===undefined || draft.quantity==='' ? '请输入入库数量'
       :amount.value>0?'数量过大，请核对后再填写':'请输入大于 0 的整数'
@@ -82,10 +93,11 @@ let saved=false
 function confirm(){
   attempted.value=true
   const {purchase,place,site,note}=draft
-  if(saved || Object.keys(errors.value).length || !place || !purchase) return
+  if(saved || Object.keys(errors.value).length || !purchase) return
+  const item={purchase,provider:provider.value?.key??'',quantity:amount.value,note:note.trim()}
   saved=true
-  emit('save',{purchase,provider:provider.value?.key??'',place,organisation:custodian.value?.key??'',
-    site,address:address.value,quantity:amount.value,note:note.trim()})
+  if(location) emit('saveAtLocation',{...item,warehouse:location.warehouse})
+  else if(place) emit('save',{...item,place,organisation:custodian.value?.key??'',site,address:address.value})
 }
 </script>
 
@@ -110,6 +122,9 @@ function confirm(){
       </div>
     </div>
 
+    <t-form-item v-if="location" label="存储地点" data-receipt-location>
+      <LocationAddress :position="location" for-issue/>
+    </t-form-item>
     <t-form-item label="装点猫购买" name="purchase" required-mark v-bind="feedback('purchase')">
       <div class="receipt-purchase">
         <t-radio-group v-model="draft.purchase" aria-label="装点猫购买" data-purchase
@@ -125,12 +140,12 @@ function confirm(){
     <t-form-item v-if="notPurchased" label="供货方" name="provider" required-mark v-bind="feedback('provider')">
       <OrganisationSelect title="供货方" data-provider v-model="draft.provider"/>
     </t-form-item>
-    <t-form-item label="存放位置" name="place" required-mark v-bind="feedback('place')">
+    <t-form-item v-if="!location" label="存放位置" name="place" required-mark v-bind="feedback('place')">
       <t-radio-group v-model="draft.place" aria-label="存放位置" data-place>
         <t-radio v-for="v in places" :key="v" :value="v">{{v}}</t-radio>
       </t-radio-group>
     </t-form-item>
-    <t-form-item label="详细位置" name="site" required-mark
+    <t-form-item v-if="!location" label="详细位置" name="site" required-mark
       v-bind="feedback(errors.organisation?'organisation':'site')">
       <div class="receipt-place">
         <div class="receipt-pickers">
@@ -145,7 +160,7 @@ function confirm(){
         </div>
       </div>
     </t-form-item>
-    <template v-if="manual">
+    <template v-if="!location && manual">
       <t-form-item label="省市区" name="regionCode" required-mark v-bind="feedback('regionCode')">
         <TCascader v-model="draft.regionCode" :options="chinaRegionOptions" :keys="chinaRegionKeys"
           clearable filterable placeholder="请选择省市区" data-region/>

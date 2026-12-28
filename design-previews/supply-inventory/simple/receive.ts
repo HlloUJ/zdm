@@ -32,13 +32,22 @@ export function ensureSite(p:Sku, destination:Destination) {
   return warehouse
 }
 
-export function saveReceipt(p:Sku, receipt:Receipt) {
-  const {purchase,quantity,site,address,note}=receipt
-  const provider=purchase==='未购买'?lookup(receipt.provider)?.name:''
-  if (provider===undefined || !site || !address || (receipt.place==='供应商' && !lookup(receipt.organisation))) return
-  if (!Number.isSafeInteger(quantity) || quantity<=0 || !Number.isSafeInteger(count(p)+quantity)) return
+export type LocationReceipt=Pick<Receipt,'purchase'|'provider'|'quantity'|'note'> & {warehouse:string}
 
-  const warehouse=ensureSite(p,receipt)
+export function saveReceipt(p:Sku, receipt:Receipt | LocationReceipt) {
+  const {purchase,quantity,note}=receipt
+  const provider=purchase==='未购买'?lookup(receipt.provider)?.name:''
+  if (provider===undefined || !Number.isSafeInteger(quantity) || quantity<=0 || !Number.isSafeInteger(count(p)+quantity)) return
+
+  // A card identifies the existing site, even for a custom address or a different supplier.
+  let warehouse:string
+  if ('warehouse' in receipt) {
+    if (!p.warehouses.includes(receipt.warehouse)) return
+    warehouse=receipt.warehouse
+  } else {
+    if (!receipt.site || !receipt.address || (receipt.place==='供应商' && !lookup(receipt.organisation))) return
+    warehouse=ensureSite(p,receipt)
+  }
   if (provider) p.providerKeys[provider]=receipt.provider
   if (provider && !p.providers.includes(provider)) {
     p.providers.push(provider)

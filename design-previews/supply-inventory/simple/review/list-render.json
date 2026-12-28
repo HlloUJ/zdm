@@ -84,6 +84,14 @@
       960,
       1379
     ],
+    "receipt-location": [
+      1745,
+      860
+    ],
+    "receipt-location-supplier": [
+      1745,
+      860
+    ],
     "stocktake": [
       1745,
       860
@@ -238,6 +246,8 @@
     "list-finished",
     "list-parts",
     "list-narrow",
+    "receipt-location",
+    "receipt-location-supplier",
     "stocktake",
     "stocktake-history",
     "stocktake-supplier",
