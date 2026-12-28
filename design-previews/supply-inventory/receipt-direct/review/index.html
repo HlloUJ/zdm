@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>入库弹框 · 双栏录入 11–15</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;display:flex;height:100vh;height:100dvh;flex-direction:column;font:14px/22px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#181818;background:#fff}
+    header,nav,aside,button{display:flex;align-items:center}
+    header{padding:0 24px;gap:18px;white-space:nowrap;border-bottom:1px solid #e7e7e7}
+    nav{gap:4px;overflow:auto;scrollbar-width:thin}
+    button,a,select{font:inherit;color:inherit;text-decoration:none;background:transparent;border:0;cursor:pointer}
+    button{padding:14px 12px;gap:6px;border-bottom:2px solid transparent}
+    button[aria-pressed=true]{color:#0052d9;border-color:currentColor;font-weight:600}
+    button:hover,a:hover{color:#0052d9;background:#f2f5ff}
+    button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #0052d9;outline-offset:-2px}
+    aside{margin-left:auto;gap:14px}
+    aside button,a{padding:5px 3px;color:#0052d9}
+    select{height:32px;border:1px solid #dcdcdc;border-radius:3px;padding:0 8px}
+    iframe{flex:1;width:100%;min-height:0;border:0;background:#676767}
+    @media(max-width:1100px){
+      header{padding:0 14px;gap:8px}
+      nav{gap:0}
+      nav button{padding-inline:7px}
+      aside{gap:8px}
+    }
+    @media(max-width:930px){
+      header{flex-wrap:wrap;gap:4px;padding-bottom:6px}
+      nav,aside{width:100%}
+      nav{justify-content:space-between}
+      nav button{padding-block:8px}
+      select{margin-right:auto}
+    }
+    @media(max-width:560px){
+      header{padding-inline:6px}
+      nav button{flex-direction:column;gap:0;font-size:12px;padding-inline:4px}
+      aside{font-size:12px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <nav aria-label="入库弹框设计稿">
+      <button value="11"><span>11</span>库存并列</button>
+      <button value="12"><span>12</span>行尾备注</button>
+      <button value="13"><span>13</span>随填展开</button>
+      <button value="14"><span>14</span>备注浮层</button>
+      <button value="15"><span>15</span>分行录入</button>
+    </nav>
+    <aside>
+      <select aria-label="试用场景">
+        <option value="mixed">混合入库</option>
+        <option value="blank">从空白填写</option>
+        <option value="first">首次入库</option>
+        <option value="address">新增地点</option>
+      </select>
+      <button id="reset">重新试用</button>
+      <a id="image" target="_blank" rel="noopener">效果图</a>
+      <a id="open" target="_blank" rel="noopener">只看弹框</a>
+    </aside>
+  </header>
+  <iframe title="入库弹框"></iframe>
+  <script>
+    const options=[...document.querySelectorAll('nav button')]
+    const select=document.querySelector('select')
+    const frame=document.querySelector('iframe')
+    function show(){
+      const [key,sample]=location.hash.slice(1).split('/')
+      const v=options.find(button=>button.value===key)?.value||'11'
+      select.value=[...select.options].some(s=>s.value===sample)?sample:'mixed'
+      options.forEach(button=>button.setAttribute('aria-pressed',String(button.value===v)))
+      const next=frame.cloneNode(false)
+      next.src='dialog.html#'+v+'/'+select.value
+      document.querySelector('#open').href=next.src
+      document.querySelector('#image').href=(select.value==='address'?'new-site':select.value==='first'?'first-site':select.value==='blank'?v+'-blank':v)+'.png'
+      document.querySelector('iframe').replaceWith(next)
+    }
+    options.forEach(b=>b.onclick=()=>{location.hash=b.value+'/'+select.value})
+    select.onchange=()=>{location.hash=options.find(b=>b.getAttribute('aria-pressed')==='true').value+'/'+select.value}
+    document.querySelector('#reset').onclick=show
+    window.addEventListener('hashchange',show)
+    show()
+  </script>
+</body>
+</html>

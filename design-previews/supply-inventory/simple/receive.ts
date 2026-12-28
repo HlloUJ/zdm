@@ -35,7 +35,6 @@ export function ensureSite(p:Sku, destination:Destination) {
 export type LocationReceipt=Pick<Receipt,'purchase'|'provider'|'quantity'|'note'> & {warehouse:string}
 
 export type Inbound=Receipt | LocationReceipt
-export type Allocation=(Destination | Pick<LocationReceipt,'warehouse'>) & {quantity:number}
 
 // Simulate one confirmation. Only publish the balances and site history once every row succeeds.
 export function saveReceipts(p:Sku, receipts:Inbound[]) {
@@ -44,8 +43,10 @@ export function saveReceipts(p:Sku, receipts:Inbound[]) {
   const seen=new Set<string>()
   for(const receipt of receipts) {
     const change=saveReceipt(next,receipt)
-    if(!change || change.action!=='入库' || seen.has(change.warehouse)) return
-    seen.add(change.warehouse)
+    if(!change || change.action!=='入库') return
+    const key=JSON.stringify([change.warehouse,receipt.purchase,receipt.provider])
+    if(seen.has(key)) return
+    seen.add(key)
   }
   if (!seen.size) return
   Object.assign(p,next)

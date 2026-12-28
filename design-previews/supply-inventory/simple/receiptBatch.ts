@@ -1,136 +1,103 @@
-import { computed, ref, watch } from 'vue'
-import { getChinaRegionLabel } from '@/utils/chinaRegions'
+import { computed, reactive, ref } from 'vue'
 import { lookup, ownSites, type Place } from '../receipt/locations'
-import { describe } from './detail'
 import { distribution } from './distribution'
-import { siteName, type Allocation, type Destination } from './receive'
-import { count, type Sku } from './stock'
+import { describe } from './detail'
+import { count, own, type Sku } from './stock'
+import { siteName, type Destination, type Inbound } from './receive'
 
+export type Portion={ selected:boolean; quantity?:number|string; stock:number }
 export type ReceiptRow={
-  id:number; warehouse:string; address:string; total:number
-  selected:boolean; quantity?:number|string
-  place:Place|''; organisation:string; followProvider:boolean
-  site:string; regionCode:string; street:string
+  id:number; name:string; address:string; place:Place; total:number
+  paid:Portion; unpaid:Portion; provider:string; included:boolean; added?:Destination
 }
 
-export function chooseSite(row:ReceiptRow, site:string) {
-  row.site=site
-  row.regionCode=''
-  row.street=''
+export function selectPart(part:Portion,enabled:boolean) {
+  part.selected=enabled
+  if(!enabled) part.quantity=undefined
 }
-export function chooseUnit(row:ReceiptRow, key:string, follow=false) {
-  row.followProvider=follow
-  if(row.organisation===key) return
-  row.organisation=key
-  chooseSite(row,'')
+export function amount(part:Portion){
+  const n=Number(part.quantity)
+  return part.selected && Number.isSafeInteger(n) && n>0?n:0
 }
-export function selectRow(row:ReceiptRow, value:boolean) {
-  row.selected=value
-  if(!value) row.quantity=undefined
+export function partError(part:Portion,attempted:boolean) {
+  if(!part.selected || amount(part)) return ''
+  if(part.quantity==='' || part.quantity===undefined) return attempted?'请输入入库数量':''
+  return Number.isSafeInteger(Number(part.quantity))?'请输入大于 0 的整数':'数量过大，请核对后再填写'
+}
+export const selected=(row:ReceiptRow)=>row.paid.selected || row.unpaid.selected
+export const subtotal=(row:ReceiptRow)=>amount(row.paid)+amount(row.unpaid)
+export const incomplete=(row:ReceiptRow)=>!selected(row) || !!partError(row.paid,true) ||
+  !!partError(row.unpaid,true) || (row.unpaid.selected && !lookup(row.provider))
+export function clearRow(row:ReceiptRow) {
+  selectPart(row.paid,false)
+  selectPart(row.unpaid,false)
+  row.provider=''
+  row.included=false
 }
 
-function directory(row:ReceiptRow):Record<string,string> {
-  if(!row.place) return {}
-  if(row.place==='供应商') return lookup(row.organisation)?.sites??{}
-  return ownSites[row.place]
-}
-
-function destination(row:ReceiptRow):Destination|undefined {
-  const {place,organisation,site,street,regionCode}=row
-  if(!place || !site || (place==='供应商' && !lookup(organisation))) return
-  let address=directory(row)[site]
-  if(site==='其他') {
-    const region=regionCode && getChinaRegionLabel(regionCode)
-    if(!region || !street.trim()) return
-    address=region+street.trim()
+export function useReceiptBatch(product:Sku, example:boolean, stepped:boolean){
+  let seq=0
+  function makeRow(name:string,place:Place,address:string,total=0,paid=0):ReceiptRow {
+    return {id:++seq,name,address,place,total,included:false,provider:'',
+      paid:{selected:false,stock:paid},unpaid:{selected:false,stock:total-paid}}
   }
-  if(address) return {place,organisation,site,address}
-}
+  // Match the distribution view: one site may contain both kinds of inventory.
+  const locations=distribution(describe(product).positions)[0].sites
+  const rows=ref(locations.map(site=>makeRow(site.warehouse,site.first.place,site.first.address,site.total,
+    site.rows.filter(row=>row.stockType===own).reduce((n,row)=>n+row.total,0))))
+  const active=ref<number|undefined>(rows.value[0]?.id)
+  const current=computed(()=>rows.value.find(row=>row.id===active.value))
+  const draft=reactive({note:''})
+  const chosen=computed(()=>rows.value.filter(row=>stepped?row.included:selected(row)||row.added))
+  const paid=computed(()=>chosen.value.reduce((s,row)=>s+amount(row.paid),0))
+  const unpaid=computed(()=>chosen.value.reduce((s,row)=>s+amount(row.unpaid),0))
+  const sum=computed(()=>paid.value+unpaid.value)
+  const overflow=computed(()=>!Number.isSafeInteger(count(product)+sum.value))
+  const missing=computed(()=>chosen.value.find(incomplete))
+  const hasUnpaid=computed(()=>chosen.value.some(row=>row.unpaid.selected))
 
-function missingSite(row:ReceiptRow) {
-  if(!row.place) return '请选择存放位置'
-  if(row.place==='供应商' && !row.organisation) return '请选择存放单位'
-  if(row.site==='其他') return row.regionCode?'请输入详细地址':'请选择省市区'
-  return '请选择详细位置'
-}
-
-const addressKey=(text:string)=>text.replace(/\s/g,'')
-
-export function useReceiptBatch(product:Sku,provider:()=>string) {
-  let sequence=0
-  function line(warehouse='',address='',total=0):ReceiptRow {
-    return {id:++sequence,warehouse,address,total,selected:!warehouse,place:'',organisation:'',
-      followProvider:true,site:'',regionCode:'',street:''}
+  function add(destination:Destination) {
+    const sites={...product.sites}
+    for(const item of rows.value) if(item.added) sites[item.name]=item.added
+    const name=siteName({...product,sites},destination)
+    const row=makeRow(name,destination.place,destination.address)
+    row.added=destination
+    row.included=true
+    rows.value.push(row)
+    active.value=row.id
   }
-  // One choice per location, including fully held balances. Empty fixture bins are not stocked sites.
-  const current=distribution(describe(product).positions)[0].sites
-  const rows=ref(current.map(site=>line(site.warehouse,site.first.address,site.total)))
-  function add(){ rows.value.push(line()) }
-  if(!current.length) add()
-  const existing=computed(()=>rows.value.filter(row=>row.warehouse))
-  const selected=computed(()=>rows.value.filter(row=>row.selected))
-  function choosePlace(row:ReceiptRow, place:Place) {
-    row.place=place
-    chooseUnit(row,place==='供应商'?provider():'',true)
-    chooseSite(row,'')
+  function remove(row:ReceiptRow) {
+    if(!row.added) return clearRow(row)
+    rows.value=rows.value.filter(item=>item.id!==row.id)
+    if(active.value===row.id) active.value=rows.value[0]?.id
   }
-  watch(provider,key=>{
+  function receipts():Inbound[]{
+    if(!chosen.value.length || missing.value || overflow.value) return []
+    const entries:Inbound[]=[]
+    for(const row of chosen.value) {
+      const target=row.added??{warehouse:row.name}
+      const note=draft.note.trim()
+      if(row.paid.selected) entries.push({...target,note,purchase:'已购买',quantity:amount(row.paid),provider:''})
+      if(row.unpaid.selected) entries.push({...target,note,purchase:'未购买',quantity:amount(row.unpaid),provider:row.provider})
+    }
+    return entries
+  }
+
+  // Only the comparison links seed a draft. Opening 入库 from the list starts blank.
+  if(example && product.id==='C100826') {
+    add({place:'装点猫仓库',site:'厦门周转仓',organisation:'',address:ownSites.装点猫仓库.厦门周转仓})
     for(const row of rows.value) {
-      if(row.place==='供应商' && row.followProvider) chooseUnit(row,key,true)
+      if(row.name==='泉州旗舰店') continue
+      row.included=true
+      const factory=row.name==='福建石材厂仓库'
+      Object.assign(row.paid,{selected:true,quantity:row.name==='装点猫中心仓'?3:2})
+      if(factory) {
+        Object.assign(row.unpaid,{selected:true,quantity:3})
+        row.provider='供应商/福建石材厂'
+        active.value=row.id
+      }
     }
-  })
-
-  // All current sites remain available via their checkbox, never as a second new row.
-  function options(row:ReceiptRow) {
-    const {place,organisation}=row
-    if(!place) return []
-    const used=new Set(existing.value.map(other=>other.warehouse))
-    for(const other of rows.value) {
-      if(other===row || other.warehouse || other.site==='其他') continue
-      const item=destination(other)
-      if(item) used.add(siteName(product,item))
-    }
-    const options=Object.entries(directory(row)).map(([site,address])=>({
-      value:site,label:site,disabled:used.has(siteName(product,{place,organisation,site,address})),
-    }))
-    if(row.organisation) options.push({value:'其他',label:'其他',disabled:false})
-    return options
+    draft.note='本批到货分送三处'
   }
-  const summary=computed(()=>{
-    const names=new Set(current.map(site=>site.warehouse))
-    const addresses=new Set(current.map(site=>addressKey(site.first.address)))
-    let amount=0, siteCount=0
-    const entries:Allocation[]=[]
-    const items=rows.value.map(row=>{
-      const target=row.warehouse ? undefined : destination(row)
-      const quantity=Number(row.quantity)
-      let placeError='',quantityError=''
-      if(!row.warehouse) {
-        if(!target) placeError=missingSite(row)
-        else {
-          const name=siteName(product,target)
-          const address=addressKey(target.address)
-          // Two new manual addresses can share a unit and provisional display name.
-          if(target.site==='其他'?addresses.has(address):names.has(name)) placeError='该地点已在列表中，请直接填写数量'
-          names.add(name)
-          addresses.add(address)
-        }
-      }
-      if(row.selected) {
-        if(row.quantity===undefined || row.quantity==='') quantityError='请输入入库数量'
-        else if(!Number.isSafeInteger(quantity)) quantityError='数量过大，请核对后再填写'
-        else if(quantity<=0) quantityError='请输入大于 0 的整数'
-        if(!placeError) siteCount++
-        if(!placeError && !quantityError) {
-          amount+=quantity
-          entries.push({...(target??{warehouse:row.warehouse}),quantity})
-        }
-      }
-      return {row,target,placeError,quantityError,after:row.selected && !placeError && !quantityError ? row.total+quantity : undefined}
-    })
-    const overflow=!Number.isSafeInteger(count(product)+amount)
-    const complete=!overflow && entries.length===selected.value.length
-    return {items,siteCount,amount:overflow?0:amount,entries:complete?entries:[],overflow}
-  })
-  return {rows,add,existing,selected,summary,options,choosePlace}
+  return {rows,active,current,draft,chosen,paid,unpaid,sum,missing,overflow,hasUnpaid,add,remove,receipts}
 }

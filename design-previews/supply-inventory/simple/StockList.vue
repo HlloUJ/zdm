@@ -9,6 +9,7 @@ import ProductIdCopy from '@/components/ProductIdCopy.vue'
 import Product from './Product.vue'
 import StockOperation from './StockOperation.vue'
 import ReceiptDialog from '../receipt/ReceiptDialog.vue'
+import ReceiptSites from './ReceiptSites.vue'
 import { saveReceipt, saveReceipts, type Inbound } from './receive'
 import StockDetail from './StockDetail.vue'
 import type { Section } from './detailState'
@@ -40,7 +41,9 @@ const view = computed(() => views[page.value.path])
 const filters: ListFilter[] = [
   { key: 'product', label: '商品', searchScope: '商品名称/商品ID/规格ID' },
 ]
-const modal = shallowRef<{ p: Sku; action: Operation; fixedSource?: Position } | null>(null)
+const preview = new URLSearchParams(window.location.search)
+const variant = preview.get('variant') ?? '01'
+const modal = shallowRef<{ p: Sku; action: Operation; fixedSource?: Position; sample?: string } | null>(null)
 const resetting = ref(false)
 function navigate() {
   const previous=detailProduct.value
@@ -70,6 +73,12 @@ const rows = computed(() => {
   return products.value.filter(p => p.kind === page.value.kind
     && (!q || p.name.toLowerCase().includes(q) || p.productId.includes(q) || p.specId.includes(q)))
 })
+// Only links from the offline design comparison open a demo automatically.
+const sample=preview.get('sample')
+if(!detailProduct.value && sample && ['mixed','first','blank','address'].includes(sample)) {
+  const p=sample==='first'?rows.value.find(item=>!count(item)):rows.value[0]
+  if(p) modal.value={p,action:'入库',sample}
+}
 function search() {
   view.value.applied = { ...view.value.draft }
   view.value.current = 1
@@ -185,8 +194,10 @@ function reset() {
       </main>
     </div>
   </div>
-  <ReceiptDialog v-if="modal?.action==='入库'" close-on-overlay-click :product="modal.p" :total="count(modal.p)"
-    :multiple="!detailProduct" :fixed-location="modal.fixedSource" @save="receive" @save-batch="receive" @save-at-location="receive" @close="modal=null" />
+  <ReceiptSites v-if="modal?.action==='入库' && !detailProduct" :product="modal.p" :variant="variant"
+    :sample="modal.sample" @save="receive" @close="modal=null"/>
+  <ReceiptDialog v-else-if="modal?.action==='入库'" close-on-overlay-click :product="modal.p" :total="count(modal.p)"
+    :fixed-location="modal.fixedSource" @save="receive" @save-at-location="receive" @close="modal=null" />
   <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :fixed-source="modal.fixedSource"
     @close="modal=null" @done="finished" />
   <t-dialog v-model:visible="resetting" close-on-overlay-click placement="center" header="重置体验" confirm-btn="确认重置" @confirm="reset">

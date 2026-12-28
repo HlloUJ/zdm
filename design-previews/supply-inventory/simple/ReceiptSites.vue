@@ -1,149 +1,220 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
-import { Cascader as TCascader, Checkbox as TCheckbox } from 'tdesign-vue-next'
-import { AddIcon, LocationIcon, MinusCircleIcon } from 'tdesign-icons-vue-next'
-import DecimalInput from '@/components/DecimalInput.vue'
-import { chinaRegionKeys, chinaRegionOptions } from '@/utils/chinaRegions'
-import OrganisationSelect from '../receipt/OrganisationSelect.vue'
-import { asOptions, lookup, places } from '../receipt/locations'
-import { chooseSite, chooseUnit, selectRow, useReceiptBatch, type ReceiptRow } from './receiptBatch'
-import type { Sku } from './stock'
+import {computed, nextTick, ref} from 'vue'
+import {Checkbox as TCheckbox, Steps as TSteps, StepItem as TStepItem, Textarea as TTextarea} from 'tdesign-vue-next'
+import {AddIcon, ArrowRightIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, ErrorTriangleFilledIcon, EditIcon} from 'tdesign-icons-vue-next'
+import {AdminFormDialog} from '@/components/foundation'
+import {lookup} from '../receipt/locations'
+import {amount, incomplete, selected, subtotal, useReceiptBatch, type ReceiptRow} from './receiptBatch'
+import {count, own, external, type Sku} from './stock'
+import type {Destination, Inbound} from './receive'
+import Product from './Product.vue'
+import PurchaseStatus from './PurchaseStatus.vue'
+import Amounts from './inbound/Amounts.vue'
+import NewSite from './inbound/NewSite.vue'
+import SiteTitle from './inbound/SiteTitle.vue'
+import './inbound/inbound.css'
 
-const props=defineProps<{product:Sku;provider:string;attempted:boolean}>()
-const {rows,existing,selected,summary,options,choosePlace,add}=useReceiptBatch(props.product,()=>props.provider)
-const placeOptions=asOptions([...places])
-const selectedCount=computed(()=>existing.value.filter(row=>row.selected).length)
-const form=ref<HTMLElement>()
-const amount=computed(()=>summary.value.amount)
-const entries=computed(()=>summary.value.entries)
-// A long batch can leave the first invalid row above the visible part of the dialog.
-async function revealError(){
-  await nextTick()
-  const first=form.value?.closest('form')?.querySelector('.t-form-item-tips, .receipt-sites .error')
-  first?.closest('.t-form__item, .entry, .bottom')?.scrollIntoView({block:'center'})
-}
-defineExpose({amount,entries,revealError})
+const props=defineProps<{product:Sku;variant:string;sample?:string}>()
+const emit=defineEmits<{save:[entries:Inbound[]];close:[]}>()
+const variant=['01','02','03','04','05'].includes(props.variant)?props.variant:'01'
+const mixed=props.sample==='mixed'
+const stepped=variant==='04'
+const choosing=ref(stepped && !mixed)
+const {rows,active,current,draft,chosen,paid,unpaid,sum,missing,overflow,hasUnpaid,add,remove,receipts}=
+  useReceiptBatch(props.product,mixed,stepped)
+const exampleAddress=ref(props.sample==='address')
+const adding=ref(!rows.value.length || exampleAddress.value)
+const attempted=ref(false)
+const total=computed(()=>count(props.product))
+const root=ref<HTMLElement>()
+const widths:Record<string,number>={'01':1024,'02':906,'03':860,'04':960,'05':980}
+const heading=computed(()=>stepped && !choosing.value?'入库明细':variant==='05'?'登记入库':'存储地点')
+const nextSite=computed(()=>rows.value.find(row=>row!==current.value && !selected(row)))
+const emptyError=computed(()=>attempted.value && !chosen.value.length)
+const after=computed(()=>!overflow.value && sum.value>0)
 
-function setQuantity(row:ReceiptRow,value:ReceiptRow['quantity']) {
-  row.quantity=value
-  if(value!=='' && value!==undefined) row.selected=true
+function cancelAdd(){
+  if(!rows.value.length) return emit('close')
+  adding.value=false
+  exampleAddress.value=false
 }
-function showQuantityError(row:ReceiptRow) {
-  return props.attempted || (row.quantity!==undefined && row.quantity!=='')
-}
-async function addSite(){
-  add()
+async function reveal(selector:string,center=false){
   await nextTick()
-  const last=form.value?.querySelector<HTMLElement>('[data-new-site]:last-child')
-  last?.scrollIntoView({block:'nearest'})
-  last?.querySelector<HTMLInputElement>('[data-place] input')?.focus({preventScroll:true})
+  root.value?.querySelector<HTMLElement>(selector)?.scrollIntoView({block:center?'center':'nearest'})
+}
+function include(destination:Destination){
+  add(destination)
+  adding.value=false
+  exampleAddress.value=false
+  attempted.value=false
+  reveal('[data-row="'+active.value+'"]')
+}
+function discard(row:ReceiptRow){
+  remove(row)
+  if(!rows.value.length) adding.value=true
+}
+function choose(activeId:number){
+  active.value=activeId
+  reveal('[data-editor]')
+}
+function back(){
+  attempted.value=false
+  choosing.value=true
+}
+let saved=false
+function submit(){
+  if(saved) return
+  attempted.value=true
+  if(!chosen.value.length) return void reveal('[role=alert]',true)
+  if(choosing.value) {
+    choosing.value=false
+    attempted.value=false
+    reveal('[data-editor]')
+    return
+  }
+  if(missing.value) active.value=missing.value.id
+  const entries=receipts()
+  if(!entries.length) return void reveal('.inbound-error[role="alert"]',true)
+  saved=true
+  emit('save',entries)
 }
 </script>
 
 <template>
-  <section ref="form" class="receipt-sites" aria-label="入库地点">
-    <div class="entry heading">
-      <TCheckbox v-if="existing.length" :checked="selectedCount===existing.length"
-        :indeterminate="!!selectedCount && selectedCount<existing.length" aria-label="全选已有地点" data-select-all
-        @change="existing.forEach(row=>selectRow(row,!!$event))"/>
-      <span v-else/>
-      <span>存储地点</span><span class="number">当前库存</span><span>入库数量</span><span class="number">入库后库存</span>
-    </div>
-    <div class="entries">
-      <div v-for="({row,target,placeError,quantityError,after},index) in summary.items" :key="row.id" class="entry"
-        :data-existing-site="row.warehouse||undefined" :data-new-site="row.warehouse?undefined:row.id">
-        <TCheckbox v-if="row.warehouse" :checked="row.selected" :aria-label="'选择'+row.warehouse"
-          @change="selectRow(row,!!$event)"/>
-        <t-link v-else theme="default" href="#" title="移除地点" :aria-label="'移除新增地点 '+(index+1-existing.length)"
-          data-remove-site @click.prevent="rows.splice(index,1)"><MinusCircleIcon/></t-link>
-        <button v-if="row.warehouse" type="button" class="site-name" :aria-pressed="row.selected"
-          @click="selectRow(row,!row.selected)">
-          <span>{{row.warehouse}}</span>
-          <span v-if="row.address" class="address"><LocationIcon/>{{row.address}}</span>
-        </button>
-        <div v-else class="destination">
-          <div class="pickers">
-            <t-select data-place :value="row.place" :options="placeOptions" placeholder="请选择存放位置"
-              @change="choosePlace(row,$event)"/>
-            <OrganisationSelect v-if="row.place==='供应商'" data-organisation title="存放单位"
-              :model-value="row.organisation" @update:model-value="chooseUnit(row,$event,!$event||$event===provider)"/>
-            <t-select :key="row.place+'-'+row.organisation" data-site :value="row.site" :options="options(row)"
-              :disabled="!row.place || (row.place==='供应商' && !row.organisation)" clearable filterable
-              :placeholder="'请选择'+(row.place==='供应商'?(lookup(row.organisation)?.siteTitle??'货物存放地'):row.place||'详细位置')"
-              @change="chooseSite(row,String($event??''))"/>
-          </div>
-          <div v-if="row.site==='其他'" class="manual">
-            <TCascader data-region v-model="row.regionCode" :options="chinaRegionOptions" :keys="chinaRegionKeys"
-              clearable filterable placeholder="请选择省市区"/>
-            <t-input v-model="row.street" clearable :maxlength="200" placeholder="请输入详细地址"/>
-          </div>
-          <span v-else-if="target" class="address" data-address><LocationIcon/>{{target.address}}</span>
-          <div v-if="placeError && (attempted || target)" class="error" role="alert">{{placeError}}</div>
+  <NewSite v-if="adding" :product="product" :rows="rows" :example="exampleAddress" @close="cancelAdd" @add="include"/>
+  <AdminFormDialog v-else :visible="true" header="入库" :data="draft" confirm-function="save"
+    :confirmation="choosing?{kind:'navigation',action:'select-category'}:{kind:'form',mode:'edit'}"
+    close-on-overlay-click :dialog-style="{maxHeight:'calc(100vh - 52px)',display:'flex',flexDirection:'column'}"
+    :width="'min('+widths[variant]+'px, 94vw)'" form-layout="custom" :label-width="64"
+    dialog-class-name="receipt-dialog inbound-dialog" @confirm="submit" @close="emit('close')">
+    <section ref="root" class="inbound" :data-variant="variant">
+      <div class="receipt-product">
+        <Product :p="product" details/>
+        <div class="receipt-total" aria-live="polite">
+          <span>{{after?'入库前后总库存':'当前总库存'}}</span>
+          <div><b data-before>{{total}}</b><template v-if="after"><ArrowRightIcon/><b data-after>{{total+sum}}</b></template>{{product.unit}}</div>
         </div>
-        <span class="number" data-current-qty>{{row.total}}</span>
-        <div class="quantity" data-entry-quantity>
-          <DecimalInput :model-value="row.quantity" plain :decimal-places="0" clearable placeholder="请输入入库数量"
-            :input-props="{inputmode:'numeric'}" :aria-label="(row.warehouse || row.site || '新增地点')+'入库数量'"
-            :status="quantityError && showQuantityError(row)?'error':undefined" @update:model-value="setQuantity(row,$event)"/>
-          <div v-if="quantityError && showQuantityError(row)" class="error" role="alert">{{quantityError}}</div>
-        </div>
-        <span class="number" data-new-qty>{{after!==undefined && !summary.overflow?after:'—'}}</span>
       </div>
-    </div>
-    <div class="bottom">
-      <t-link theme="primary" href="#" data-add-site @click.prevent="addSite">
-        <template #prefix-icon><AddIcon/></template>新增地点
-      </t-link>
-      <div v-if="summary.overflow" class="error" role="alert">数量过大，请核对后再填写</div>
-      <div v-else-if="attempted && !selected.length" class="error" role="alert">请选择或新增入库地点</div>
-      <div v-else class="totals" data-receipt-summary aria-live="polite">
-        <span>已选 {{summary.siteCount}} 处</span><span>合计入库 <strong>{{amount}}</strong> {{product.unit}}</span>
+      <TSteps v-if="stepped" :current="choosing?0:1" class="inbound-steps">
+        <TStepItem title="选择地点"/><TStepItem title="填写入库信息"/>
+      </TSteps>
+      <div class="batch-bar">
+        <strong>{{heading}}</strong>
+        <span v-if="choosing" class="muted">已选 {{chosen.length}} 处</span>
+        <span v-else class="muted">同一地点可同时入库已购买和未购买的商品</span>
+        <t-link v-if="stepped && !choosing" theme="primary" href="#" data-back @click.prevent="back">重新选择地点</t-link>
+        <t-link v-else theme="primary" href="#" data-add-site @click.prevent="adding=true">
+          <template #prefix-icon><AddIcon/></template>新增地点
+        </t-link>
       </div>
-    </div>
-  </section>
-</template>
 
-<style scoped>
-.receipt-sites { margin-bottom:var(--td-comp-margin-xxl); font-variant-numeric:tabular-nums; }
-.entry {
-  display:grid; grid-template-columns:16px minmax(0,1fr) 78px 146px 88px;
-  gap:var(--td-comp-margin-xl); align-items:center;
-  padding-block:var(--td-comp-paddingTB-m); border-bottom:1px solid var(--td-component-stroke);
-}
-.entry > * { min-width:0; }
-.heading {
-  position:sticky; top:0; z-index:1; background:var(--td-bg-color-container);
-  padding-top:0; color:var(--td-text-color-secondary);
-}
-.number { text-align:right; overflow-wrap:anywhere; }
-.site-name {
-  display:grid; padding:0; border:0; background:none; font:inherit; color:var(--td-text-color-primary);
-  text-align:left; cursor:pointer; overflow-wrap:anywhere;
-}
-.address,.error { font:var(--td-font-body-small); margin-top:var(--td-comp-margin-xs); }
-.address { display:flex; align-items:baseline; gap:var(--td-comp-margin-xs); color:var(--td-text-color-secondary); overflow-wrap:anywhere; }
-.address svg { flex:none; align-self:flex-start; margin-top:var(--td-comp-margin-xs); }
-.pickers,.manual { display:grid; grid-template-columns:142px minmax(0,1fr); gap:var(--td-comp-margin-s); }
-.pickers [data-organisation] + [data-site] { grid-column:1/-1; }
-.manual { margin-top:var(--td-comp-margin-s); grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
-.error { color:var(--td-error-color); }
-.bottom,.totals { display:flex; align-items:center; gap:var(--td-comp-margin-xl); flex-wrap:wrap; }
-.bottom { justify-content:space-between; padding-top:var(--td-comp-paddingTB-l); }
-.totals { color:var(--td-text-color-secondary); }
-.totals strong { color:var(--td-brand-color); font:var(--td-font-title-medium); }
-@media(max-width:840px) {
-  .entry { grid-template-columns:16px minmax(0,1fr) 62px 132px 74px; gap:var(--td-comp-margin-m); }
-  .pickers,.manual { grid-template-columns:minmax(0,1fr); }
-}
-@media(max-width:600px) {
-  .entry { grid-template-columns:16px minmax(0,1fr) 124px minmax(0,1fr); gap:var(--td-comp-margin-s); }
-  .heading > :nth-child(n+3) { display:none; }
-  .heading > :nth-child(2),.site-name,.destination { grid-column:2/-1; }
-  .number { text-align:left; }
-  [data-current-qty] { grid-column:2; }
-  [data-current-qty]::before,[data-new-qty]::before { display:block; font:var(--td-font-body-small); color:var(--td-text-color-secondary); }
-  [data-current-qty]::before { content:'当前库存'; }
-  [data-new-qty]::before { content:'入库后'; }
-  .totals,.bottom { gap:var(--td-comp-margin-s); }
-}
-</style>
+      <div v-if="variant==='01'" class="site-grid">
+        <section v-for="row in rows" :key="row.id" class="inbound-card" :data-row="row.id"
+          :class="{picked:selected(row),invalid:attempted && (selected(row)||row.added) && incomplete(row)}">
+          <div class="site-head">
+            <SiteTitle :row="row"/>
+            <button v-if="row.added" type="button" class="dismiss" data-remove-site :aria-label="'移除'+row.name" @click="discard(row)"><CloseIcon/></button>
+          </div>
+          <Amounts :row="row" :attempted="attempted" :required="!!row.added"/>
+        </section>
+      </div>
+
+      <div v-else-if="variant==='02'" class="split-view">
+        <nav aria-label="存储地点">
+          <button v-for="row in rows" :key="row.id" type="button" :data-row="row.id" :aria-pressed="active===row.id"
+            @click="choose(row.id)">
+            <span>{{row.name}}<small>{{row.added?'新增地点':row.place}} · 库存 {{row.total}}</small></span>
+            <span v-if="attempted && incomplete(row) && chosen.includes(row)" class="inbound-error">待填写</span>
+            <b v-else-if="subtotal(row)">+{{subtotal(row)}}</b><ChevronRightIcon v-else/>
+          </button>
+        </nav>
+        <section v-if="current" class="site-detail">
+          <div class="site-head">
+            <SiteTitle :row="current"/>
+            <t-link v-if="current.added" data-remove-site href="#" @click.prevent="discard(current)">移除</t-link>
+          </div>
+          <Amounts :key="current.id" :row="current" :attempted="attempted" :required="!!current.added" expanded/>
+        </section>
+      </div>
+
+      <div v-else-if="variant==='03'" class="inbound-folds">
+        <section v-for="row of rows" :key="row.id" :data-row="row.id" :class="{open:active===row.id}">
+          <div class="site-head">
+            <button type="button" :aria-expanded="active===row.id" @click="active=active===row.id?undefined:row.id">
+              <ChevronDownIcon v-if="active===row.id"/><ChevronRightIcon v-else/>
+              <SiteTitle :row="row" :hide-address="active!==row.id" hide-stock/>
+              <span v-if="active!==row.id && subtotal(row)" class="mini-sum">
+                <span v-if="amount(row.paid)"><PurchaseStatus :type="own"/> {{amount(row.paid)}}</span>
+                <span v-if="amount(row.unpaid)"><PurchaseStatus :type="external"/> {{amount(row.unpaid)}}</span>
+              </span>
+              <span v-if="attempted && incomplete(row) && chosen.includes(row)" class="inbound-error">待填写</span>
+              <span class="fold-stock">库存 {{row.total}} <template v-if="subtotal(row) && !overflow"><ArrowRightIcon/><b>{{row.total+subtotal(row)}}</b></template></span>
+            </button>
+            <button v-if="row.added" type="button" data-remove-site class="dismiss" :aria-label="'移除'+row.name" @click="discard(row)"><CloseIcon/></button>
+          </div>
+          <Amounts v-if="active===row.id" :row="row" :attempted="attempted" :required="!!row.added"/>
+        </section>
+      </div>
+
+      <template v-else-if="stepped">
+        <div v-if="choosing" class="site-options">
+          <div v-for="row of rows" :key="row.id" :data-row="row.id" :class="{picked:row.included}">
+            <TCheckbox v-model="row.included" :aria-label="row.name"><SiteTitle :row="row" :hide-changes="!row.included"/></TCheckbox>
+            <button v-if="row.added" type="button" data-remove-site class="dismiss" :aria-label="'移除'+row.name" @click="discard(row)"><CloseIcon/></button>
+          </div>
+        </div>
+        <div v-else class="site-matrix">
+          <div v-for="row in chosen" :key="row.id" :data-row="row.id">
+            <SiteTitle :row="row"/>
+            <Amounts :row="row" :attempted="attempted" required/>
+          </div>
+        </div>
+      </template>
+
+      <div v-else class="register">
+        <section v-if="current" class="entry-pane">
+          <t-select :value="current.id" data-register filterable placeholder="请选择存储地点" aria-label="存储地点"
+            :options="rows.map(row=>({value:row.id,label:row.name+(row.added?'（新增）':'')}))" @change="choose(Number($event))"/>
+          <div class="entry-address">{{current.address}}</div>
+          <Amounts :key="current.id" :row="current" :attempted="attempted" :required="!!current.added" expanded/>
+          <div class="line-count">地点库存 <b>{{current.total}}</b><ArrowRightIcon/><b>{{overflow?'—':current.total+subtotal(current)}}</b>
+            <t-link v-if="nextSite" href="#" theme="primary"
+              @click.prevent="choose(nextSite.id)">继续登记<ChevronRightIcon/></t-link>
+          </div>
+        </section>
+        <aside aria-label="本次入库">
+          <strong>本次入库</strong><span class="muted"> {{chosen.length}} 处</span>
+          <div v-if="!chosen.length" class="no-entries">填写入库数量后，明细会显示在这里</div>
+          <section v-for="row in chosen" :key="row.id" :data-row="row.id" :class="{editing:row.id===active}">
+            <div class="site-head">
+              <button type="button" class="jump-site" :aria-label="'编辑'+row.name" @click="choose(row.id)">{{row.name}}<EditIcon/></button>
+              <b>{{subtotal(row)}} {{product.unit}}</b>
+              <button type="button" class="dismiss" data-remove-site :aria-label="'移除'+row.name" @click="discard(row)"><CloseIcon/></button>
+            </div>
+            <div class="mini-sum">
+              <span v-if="row.paid.selected"><PurchaseStatus :type="own"/> {{amount(row.paid)}}</span>
+              <span v-if="row.unpaid.selected"><PurchaseStatus :type="external"/> {{amount(row.unpaid)}} {{lookup(row.provider)?.name}}</span>
+              <span v-if="incomplete(row)" class="muted">待填写</span>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <div v-if="emptyError" role="alert" class="inbound-error">{{choosing?'请选择或新增入库地点':'请至少选择一处地点并填写入库数量'}}</div>
+      <template v-if="!choosing">
+        <div v-if="hasUnpaid" id="purchase-warning" class="inbound-warning">
+          <ErrorTriangleFilledIcon/>请确认供货方已将未购买的商品单独预留给装点猫，不再销售给其他客户。
+        </div>
+        <div class="batch-summary" data-receipt-summary aria-live="polite">
+          <span>已选 {{chosen.length}} 处</span>
+          <span><PurchaseStatus :type="own"/> {{paid}}</span><span><PurchaseStatus :type="external"/> {{unpaid}}</span>
+          <span v-if="overflow" class="inbound-error" role="alert">数量过大，请核对后再填写</span>
+          <span v-else>合计入库 <strong>{{sum}}</strong> {{product.unit}}</span>
+        </div>
+        <t-form-item label="备注" name="note" class="batch-note">
+          <TTextarea v-model="draft.note" :maxlength="200" :autosize="{minRows:1,maxRows:4}" placeholder="请输入备注"/>
+        </t-form-item>
+      </template>
+    </section>
+  </AdminFormDialog>
+</template>

@@ -9,17 +9,15 @@ import { controlPlaceholder } from '@/utils/controlPlaceholder'
 import Product from '../simple/Product.vue'
 import type { Sku } from '../simple/stock'
 import type { Position } from '../simple/detail'
-import type { Inbound, LocationReceipt } from '../simple/receive'
-import ReceiptSites from '../simple/ReceiptSites.vue'
+import type { LocationReceipt } from '../simple/receive'
 import { purchaseLabel } from '../simple/distribution'
 import LocationAddress from '../simple/LocationAddress.vue'
 import OrganisationSelect from './OrganisationSelect.vue'
 import { asOptions, blank, lookup, organisations, ownSites, places, purchaseStates, type ReceiptDraft, type Receipt } from './locations'
 
-const props=defineProps<{product:Sku;total:number;initial?:Partial<ReceiptDraft>;fixedLocation?:Position;multiple?:boolean;closeOnOverlayClick?:boolean}>()
-const emit=defineEmits<{close:[];save:[receipt:Receipt];saveAtLocation:[receipt:LocationReceipt];saveBatch:[receipts:Inbound[]]}>()
+const props=defineProps<{product:Sku;total:number;initial?:Partial<ReceiptDraft>;fixedLocation?:Position;closeOnOverlayClick?:boolean}>()
+const emit=defineEmits<{close:[];save:[receipt:Receipt];saveAtLocation:[receipt:LocationReceipt]}>()
 const draft=reactive<ReceiptDraft>({...blank(),...props.initial})
-const batch=ref<InstanceType<typeof ReceiptSites>>()
 const location=props.fixedLocation
 if (location) {
   draft.purchase=purchaseLabel(location.stockType)
@@ -45,7 +43,7 @@ const manual=computed(()=>partner.value&&draft.site==='其他')
 const region=computed(()=>manual.value && draft.regionCode ? getChinaRegionLabel(draft.regionCode) : '')
 const knownAddress=computed(()=>sites.value[draft.site]??'')
 const address=computed(()=>manual.value ? region.value+draft.street.trim() : knownAddress.value)
-const amount=computed(()=>props.multiple ? batch.value?.amount??0 : Number(draft.quantity))
+const amount=computed(()=>Number(draft.quantity))
 const validAmount=computed(()=>Number.isSafeInteger(amount.value) && amount.value>0 && Number.isSafeInteger(props.total+amount.value))
 const showAmountError=computed(()=>!validAmount.value && (attempted.value || draft.quantity!==undefined && draft.quantity!==''))
 const siteLocked=computed(()=>!draft.place || (partner.value&&!custodian.value))
@@ -74,14 +72,14 @@ const errors=computed(()=>{
   const e:Partial<Record<keyof ReceiptDraft,string>>={}
   if(!draft.purchase) e.purchase='请选择购买状态'
   if(notPurchased.value&&!provider.value) e.provider='请选择供货方'
-  if(!location && !props.multiple) {
+  if(!location) {
     if(!draft.place) e.place='请选择存放位置'
     else if(partner.value&&!custodian.value) e.organisation='请选择存放单位'
     else if(!manual.value&&!knownAddress.value) e.site='请选择'+siteTitle.value
     if(manual.value&&!region.value) e.regionCode='请选择省市区'
     if(manual.value&&!draft.street.trim()) e.street='请输入详细地址'
   }
-  if(!props.multiple && !validAmount.value) {
+  if(!validAmount.value) {
     e.quantity=draft.quantity===undefined || draft.quantity==='' ? '请输入入库数量'
       :amount.value>0?'数量过大，请核对后再填写':'请输入大于 0 的整数'
   }
@@ -95,23 +93,8 @@ let saved=false
 function confirm(){
   attempted.value=true
   const {purchase,place,site,note}=draft
-  if(saved) return
-  if(Object.keys(errors.value).length || !purchase) {
-    batch.value?.revealError()
-    return
-  }
-  const common={purchase,provider:provider.value?.key??'',note:note.trim()}
-  if(props.multiple) {
-    const entries=batch.value?.entries
-    if(!entries?.length || !validAmount.value) {
-      batch.value?.revealError()
-      return
-    }
-    saved=true
-    emit('saveBatch',entries.map(entry=>({...entry,...common})))
-    return
-  }
-  const item={...common,quantity:amount.value}
+  if(saved || Object.keys(errors.value).length || !purchase) return
+  const item={purchase,provider:provider.value?.key??'',quantity:amount.value,note:note.trim()}
   saved=true
   if(location) emit('saveAtLocation',{...item,warehouse:location.warehouse})
   else if(place) emit('save',{...item,place,organisation:custodian.value?.key??'',site,address:address.value})
@@ -122,7 +105,7 @@ function confirm(){
   <AdminFormDialog :visible="true" header="入库" :data="draft" confirm-function="save"
     :confirmation="{kind:'form',mode:'edit'}" :close-on-overlay-click="props.closeOnOverlayClick"
     :dialog-style="{maxHeight:'calc(100vh - 48px - var(--td-comp-margin-xs))',display:'flex',flexDirection:'column'}"
-    :width="multiple?'min(880px, 94vw)':'min(684px, 94vw)'" form-layout="custom" :label-width="120"
+    width="min(684px, 94vw)" form-layout="custom" :label-width="120"
     dialog-class-name="receipt-dialog" @confirm="confirm" @close="emit('close')">
     <div class="receipt-product">
       <Product :p="product" details/>
@@ -157,13 +140,12 @@ function confirm(){
     <t-form-item v-if="notPurchased" label="供货方" name="provider" required-mark v-bind="feedback('provider')">
       <OrganisationSelect title="供货方" data-provider v-model="draft.provider"/>
     </t-form-item>
-    <ReceiptSites v-if="multiple" ref="batch" :product="product" :provider="provider?.key??''" :attempted="attempted"/>
-    <t-form-item v-else-if="!location" label="存放位置" name="place" required-mark v-bind="feedback('place')">
+    <t-form-item v-if="!location" label="存放位置" name="place" required-mark v-bind="feedback('place')">
       <t-radio-group v-model="draft.place" aria-label="存放位置" data-place>
         <t-radio v-for="v in places" :key="v" :value="v">{{v}}</t-radio>
       </t-radio-group>
     </t-form-item>
-    <t-form-item v-if="!multiple && !location" label="详细位置" name="site" required-mark
+    <t-form-item v-if="!location" label="详细位置" name="site" required-mark
       v-bind="feedback(errors.organisation?'organisation':'site')">
       <div class="receipt-place">
         <div class="receipt-pickers">
@@ -188,7 +170,7 @@ function confirm(){
       </t-form-item>
     </template>
     <div class="receipt-end" :class="{inline:short && manual}">
-      <div v-if="!multiple">
+      <div>
         <t-form-item label="入库数量" name="quantity" required-mark v-bind="feedback('quantity')">
           <DecimalInput v-model="draft.quantity" plain :decimal-places="0"
             :input-props="{inputmode:'numeric'}" clearable placeholder="请输入入库数量"
