@@ -81,7 +81,7 @@ function submit(){
 </script>
 
 <template>
-  <NewSite v-if="adding" :product="product" :rows="rows" :example="exampleAddress" @close="cancelAdd" @add="include"/>
+  <NewSite v-if="adding" :product="product" :rows="rows" :comparison-variant="variant" :example="exampleAddress" @close="cancelAdd" @add="include"/>
   <AdminFormDialog v-else :visible="true" header="入库" :data="draft" confirm-function="save"
     :confirmation="choosing?{kind:'navigation',action:'select-category'}:{kind:'form',mode:'edit'}"
     close-on-overlay-click :dialog-style="{maxHeight:'calc(100vh - 52px)',display:'flex',flexDirection:'column'}"

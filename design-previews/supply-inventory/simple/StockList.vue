@@ -9,6 +9,7 @@ import ProductIdCopy from '@/components/ProductIdCopy.vue'
 import Product from './Product.vue'
 import StockOperation from './StockOperation.vue'
 import ReceiptDialog from '../receipt/ReceiptDialog.vue'
+import SplitReceiptDialog from '../receipt-split/ReceiptDialog.vue'
 import ReceiptSites from './ReceiptSites.vue'
 import { saveReceipt, saveReceipts, type Inbound } from './receive'
 import StockDetail from './StockDetail.vue'
@@ -42,7 +43,8 @@ const filters: ListFilter[] = [
   { key: 'product', label: '商品', searchScope: '商品名称/商品ID/规格ID' },
 ]
 const preview = new URLSearchParams(window.location.search)
-const variant = preview.get('variant') ?? '01'
+// The original comparison page links explicitly to the five earlier dialogs.
+const comparisonVariant = ['01','02','03','04','05'].find(id => id === preview.get('variant'))
 const modal = shallowRef<{ p: Sku; action: Operation; fixedSource?: Position; sample?: string } | null>(null)
 const resetting = ref(false)
 function navigate() {
@@ -194,8 +196,12 @@ function reset() {
       </main>
     </div>
   </div>
-  <ReceiptSites v-if="modal?.action==='入库' && !detailProduct" :product="modal.p" :variant="variant"
-    :sample="modal.sample" @save="receive" @close="modal=null"/>
+  <template v-if="modal?.action==='入库' && !detailProduct">
+    <ReceiptSites v-if="comparisonVariant" :product="modal.p" :variant="comparisonVariant"
+      :sample="modal.sample" @save="receive" @close="modal=null"/>
+    <SplitReceiptDialog v-else :product="modal.p" :sample="modal.sample ?? 'blank'"
+      @save="receive" @close="modal=null"/>
+  </template>
   <ReceiptDialog v-else-if="modal?.action==='入库'" close-on-overlay-click :product="modal.p" :total="count(modal.p)"
     :fixed-location="modal.fixedSource" @save="receive" @save-at-location="receive" @close="modal=null" />
   <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :fixed-source="modal.fixedSource"

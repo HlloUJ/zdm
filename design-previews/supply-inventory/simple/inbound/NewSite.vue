@@ -11,7 +11,7 @@ import type {ReceiptRow} from '../receiptBatch'
 import type {Sku} from '../stock'
 import Product from '../Product.vue'
 
-const props=defineProps<{product:Sku;rows:ReceiptRow[];example?:boolean}>()
+const props=defineProps<{product:Sku;rows:ReceiptRow[];example?:boolean;comparisonVariant?:string}>()
 const emit=defineEmits<{add:[destination:Destination];close:[]}>()
 const draft=reactive(blank())
 if(props.example) Object.assign(draft,{place:'供应商',organisation:'供应商/泉州五金厂',site:'其他'})
@@ -58,7 +58,7 @@ function submit() {
     :dialog-style="{maxHeight:'calc(100vh - 52px)',display:'flex',flexDirection:'column'}"
     width="min(660px, 94vw)" form-layout="custom" :label-width="104"
     dialog-class-name="receipt-dialog inbound-new" @confirm="submit" @close="emit('close')">
-    <div class="new-site-product"><Product :p="product" details/></div>
+    <div class="new-site-product" :data-variant="comparisonVariant"><Product :p="product" details/></div>
     <t-form-item name="place" label="存放位置" required-mark v-bind="feedback(!draft.place?'请选择存放位置':'')">
       <t-radio-group data-place v-model="draft.place" aria-label="存放位置" @change="resetSite()">
         <t-radio v-for="option in places" :key="option" :value="option">{{option}}</t-radio>

@@ -2,7 +2,7 @@ body {margin:0;background:var(--td-bg-color-page)}
 .receipt-closed {height:100vh;display:grid;place-content:center;justify-items:center;gap:20px}
 .direct-dialog .t-dialog__body,.inbound-new .t-dialog__body {min-height:0;overflow:auto}
 .direct-dialog .t-space-item,.inbound-new .t-space-item {min-width:0}
-.receipt-dialog .sku-spec-id {display:inline-flex;vertical-align:middle;align-items:center;white-space:nowrap}
+:is(.direct, .new-site-product:not([data-variant])) .sku-spec-id {display:inline-flex;vertical-align:middle;align-items:center;white-space:nowrap}
 .direct {
   --ink:var(--td-text-color-primary);
   --muted:var(--td-text-color-secondary);

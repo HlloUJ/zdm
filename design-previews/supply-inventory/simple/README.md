@@ -2,13 +2,23 @@
 
 [打开交互预览](review/index.html)　[成品现货库存管理](review/index.html#finished)　[配件库存管理](review/index.html#parts)
 
-成品现货和配件的列表共用多地点入库设计稿。详情页保留[单地点入库](../receipt/ReceiptDialog.vue)。数据只在当前预览页生效，刷新或点击列表下方的「重置体验」即可还原。
+成品现货和配件的列表共用 [16 分栏入库](review/index.html?sample=mixed#finished)。详情页保留[单地点入库](../receipt/ReceiptDialog.vue)。数据只在当前预览页生效，刷新或点击列表下方的「重置体验」即可还原。
 
-## 列表入库
+## 列表入库 · 16 分栏录入
 
-[切换试用五版入库稿](review/inbound.html)　[对比入口效果图](review/inbound-preview.png)　[新增地点](review/inbound-new.png)
+[直接试用混合入库](review/index.html?sample=mixed#finished)　[空白录入](review/receipt-16.png)　[多地点录入](review/receipt-mixed.png)　[漏填数量](review/receipt-note-required.png)　[窄屏](review/receipt-narrow.png)
 
-可从右上角选「混合入库」「从空白填写」「首次入库」或「新增地点」。切换设计稿或场景时重新载入示例。直接从[成品现货](review/index.html#finished)或[配件](review/index.html#parts)列表点「入库」，暂时打开 01 地点卡片的空白单据。
+- 从成品现货或配件列表点击「入库」，左侧展示该规格的存储地点，右侧默认显示第一处。切换地点时保留各处的数量、供应商与备注。填入已购买或未购买数量后，该地点计入底部合计，两个数量可以同时填写。
+- 填写「未购买入库」后，在该地点选择供应商。清空未购买数量会清除该处的供应商。备注按地点填写，同一地点两种状态的入库记录共用该处备注。
+- 如果某个地点只写了备注，点击「确认保存」会定位到第一处漏填地点，聚焦数量框并提示「请至少填写一项入库数量」。补填任一栏有效数量或清空备注后可解除提示。所有地点校验通过后才会整批更新模拟库存。取消整单不改变库存。
+- [首次入库](review/index.html?sample=first#finished)直接打开新增地点表单。已有库存时，点击左侧「新增地点」可继续添加。新地点排在列表顶部并自动选中。例如洞石长餐桌在中心仓填 6，再新增厦门湖里店填 4。[保存这两处](review/receipt-first.png)后，下次入库可以直接选择它们。
+- 混合入库示例使用岩板圆餐桌 1.5 米款。中心仓入库已购买 3 张，福建石材厂仓库入库已购买 2 张和未购买 3 张，新增厦门周转仓入库已购买 2 张。3 处合计入库 10 张，规格总库存从 35 变为 45，锁定库存仍为 5。保存后打开详情，库存分布显示 4 处地点，库存变动记录新增 4 条入库记录。
+
+### 早期方案对比
+
+[对比 11B 和 16](../receipt-split/review/index.html#16/mixed)　[前五版入库稿](review/inbound.html)　[原对比入口效果图](review/inbound-preview.png)
+
+以下编号仅用于早期弹框对比。日常从 01 库存列表进入时使用 16 分栏录入。
 
 | 设计稿 | 操作 | 效果图 |
 | --- | --- | --- |
@@ -17,12 +27,6 @@
 | [03 逐项展开](review/inbound.html#03/mixed) | 点击地点展开输入区，收起时仍能核对各状态的入库数量 | [查看](review/inbound-03.png) |
 | [04 分步填写](review/inbound.html#04/blank) | 先[选择地点](review/inbound-04-sites.png)，再集中填写，返回选择时保留原值 | [查看](review/inbound-04.png) |
 | [05 逐笔登记](review/inbound.html#05/mixed) | 左侧搜索和录入，右侧清单同步更新，点击已填地点可以修改 | [查看](review/inbound-05.png) |
-
-- 混合入库示例使用岩板圆餐桌 1.5 米款。中心仓入库已购买 3 张，福建石材厂仓库入库已购买 2 张和未购买 3 张，新增厦门周转仓入库已购买 2 张。3 处共入库 10 张，规格总库存从 35 变为 45，锁定库存仍为 5。
-- 每处均可单选或同时勾选两种购买状态。直接输入数量也会选中对应状态。每处的未购买数量单独指定供货方，整批共用一条备注。库存按地点汇总，模拟变动记录按地点和购买状态分别登记。
-- [已有地点和新增地点一起入库](review/receipt-mixed.png)时，点「新增地点」打开独立表单。地点添加到草稿后继续填写数量，可重复添加。已有地点和本次新增地点不能重复选择。
-- [首次入库](review/inbound.html#01/first)直接打开新增地点表单。例如洞石长餐桌在中心仓填 6，再新增厦门湖里店填 4。[确认保存](review/receipt-first.png)后下次入库能直接看到[这两处](review/receipt-narrow.png)。
-- 取消新增地点会回到当前草稿。确认保存时全部明细通过校验才更新模拟库存，取消整单不改库存。
 
 ## 盘点预览
 
@@ -39,7 +43,7 @@
 | 操作 | 装点猫自有 | 非装点猫自有 | 总库存 | 锁定库存 | 可售库存 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 初始 | 15 | 20 | 35 | 5 | 30 |
-| [入库](review/receipt.png) · 在福建石材厂仓库勾选「未购买」，填 3，供货方选福建石材厂 | 15 | 23 | 38 | 5 | 33 |
+| [入库](review/receipt.png) · 选福建石材厂仓库，在「未购买入库」填 3，供应商选福建石材厂 | 15 | 23 | 38 | 5 | 33 |
 | [购买变更](review/change-type.png) · 选该厂的非自有库存，转为装点猫自有，填 3 | 18 | 20 | 38 | 5 | 33 |
 | [出库](review/issue.png) · 选该仓的装点猫自有库存，填 3 | 15 | 20 | 35 | 5 | 30 |
 
@@ -49,8 +53,8 @@
 
 ## 这版的演示规则
 
-- 列表入库时默认不选购买状态和已有地点，新增地点的存放位置也留空。数量框只填正整数，右上角显示单位及本次入库前后的总库存。备注选填，最多 200 字。
-- 选「已购买」计入「装点猫自有」，即使货物仍寄存在工厂。选「未购买」计入「非装点猫自有」，需选择供货方。
+- 列表入库时各地点的数量默认为空。新增地点时存放位置也留空。数量框只填正整数，右上角显示单位及本次入库前后的总库存。备注选填，最多 200 字。
+- 已购买入库计入「装点猫自有」，即使货物仍寄存在工厂。未购买入库计入「非装点猫自有」，需选择供货方。
 - [供货方和存放单位可以不同](review/receipt-separate.png)。两者均可选平台外供应商或平台内三类租户。选装点猫仓库或门店可直接选具体地点。其他单位可选现有存放地或门店，也可选「其他」[手填省市区和详细地址](review/parts-receipt.png)。同一单位的不同手填地址分别记录，在库存分布中可直接核对。
 - 只记录装点猫可独立调配的数量。非自有货按对方已专门预留的数量入库。多方仍可同时销售的共享货源不维护数量，不计入总库存、锁定库存或可售库存。
 - 按规格、位置、库存类型和供货方区分余额。可售库存等于总库存减锁定库存。演示允许对同一位置的未锁定数量双向变更类型。出库和购买变更都受所选行的可用数量限制，保留原有订单锁定。
@@ -105,18 +109,20 @@
 
 ## 预览源码与复现
 
-StockList.vue 按入口区分列表与详情弹框。列表使用 [ReceiptSites.vue](ReceiptSites.vue) 和 [receiptBatch.ts](receiptBatch.ts)，五版共用 [地点与数量组件](inbound/)，receive.ts 在同一份模拟数据副本上核对全部明细后一次更新。明细入口通过 fixedLocation 指定已有地点，receive.ts 将购买状态、供货方和数量写入对应地点的模拟库存。出库、盘点和购买变更使用 StockOperation.vue。positiveQuantity.ts 为出库和调拨校验正整数，为盘点校验非负整数。TransferPreview.vue 使用 transferLocation.ts 中的地点选项，transfer.ts 仅在二次确认后更新模拟库存。stock.ts 处理预览中的数量及变动，listData.ts 复用 model.ts 里的商品示例，ledger.ts 从零回放变动并核对期末数量。detail.ts 提供地点联系人、锁定订单和订单负责人。DetailBody.vue 和 detailState.ts 管理详情导航与查询，distribution.ts 按存放位置汇总库存。DistributionSummary.vue 展示四项汇总，DistributionTable.vue 管理地点卡片和分页，LocationCard.vue 使用 TDesign Card 展示单个地点的库存，LocationAddress.vue 和 SiteComposition.vue 分别展示地点资料和购买明细。HeldOrders.vue 和 MovementTable.vue 共用 DetailList.vue。InventorySide.ts 把 inventoryPages.ts 中的两个本地入口接入侧栏。
+StockList.vue 按入口区分列表与详情弹框。列表直接复用 [16 分栏弹框](../receipt-split/ReceiptDialog.vue)、[分栏样式](../receipt-split/split.css)、[基础样式](../receipt-direct/styles.css)和[分地点草稿](../receipt-direct/draft.ts)。[新增地点](inbound/NewSite.vue)与 [receiptBatch.ts](receiptBatch.ts) 提供地点及库存快照。[receive.ts](receive.ts) 在同一份模拟数据副本上核对全部明细后一次更新。只有早期对比链接通过 variant 参数加载 [ReceiptSites.vue](ReceiptSites.vue)。明细入口通过 fixedLocation 指定已有地点，receive.ts 将购买状态、供货方和数量写入对应地点的模拟库存。出库、盘点和购买变更使用 StockOperation.vue。positiveQuantity.ts 为出库和调拨校验正整数，为盘点校验非负整数。TransferPreview.vue 使用 transferLocation.ts 中的地点选项，transfer.ts 仅在二次确认后更新模拟库存。stock.ts 处理预览中的数量及变动，listData.ts 复用 model.ts 里的商品示例，ledger.ts 从零回放变动并核对期末数量。detail.ts 提供地点联系人、锁定订单和订单负责人。DetailBody.vue 和 detailState.ts 管理详情导航与查询，distribution.ts 按存放位置汇总库存。DistributionSummary.vue 展示四项汇总，DistributionTable.vue 管理地点卡片和分页，LocationCard.vue 使用 TDesign Card 展示单个地点的库存，LocationAddress.vue 和 SiteComposition.vue 分别展示地点资料和购买明细。HeldOrders.vue 和 MovementTable.vue 共用 DetailList.vue。InventorySide.ts 把 inventoryPages.ts 中的两个本地入口接入侧栏。
 
 使用项目已锁定的依赖在任务工作树根目录运行以下命令。查看[离线渲染清单](review/list-render.json)。
 
 ```sh
 node design-previews/supply-inventory/simple/build.mjs
-node design-previews/supply-inventory/simple/render-list.mjs
+node design-previews/supply-inventory/simple/render-list.mjs --split
 ```
 
-渲染命令加 `--compare` 可单独复现对比入口。加 `--multi` 可复现[五版入库效果图](review/inbound-render.json)，覆盖 1745 × 860 的混合与首次入库、639 × 860 的五版布局和 639 × 720 的配件多地点入库。
+`--split` 复现[整合版效果图与模拟交互](review/receipt-render.json)，使用 Chromium、中文、缩放 100%、DPR 1，桌面 1745 × 860，窄屏 639 × 860。省略参数可复现整个 01 稿。加 `--compare` 可单独复现早期对比入口。加 `--multi` 可复现[五版入库效果图](review/inbound-render.json)，覆盖 1745 × 860 的混合与首次入库、639 × 860 的五版布局和 639 × 720 的配件多地点入库。
 
 ## 选版留档
+
+选定的 16 分栏入库和整合前的 01 保存在本地提交 `9cee1218`。该版本含[独立预览](../receipt-split/review/index.html#16/mixed)、[原图和渲染参数](../receipt-split/review/render.json)、11B 对照稿及对应源码，使用项目的 package-lock.json 锁定依赖。
 
 原始 01 方案来自提交 `940d686c182edfb03470d042e6181be48903d363`。保留[选版时的离线成品](review/archive/940d686c/index.html#finished/299661244026/1/locations)、[原对照图](review/archive/940d686c/details.html)与[渲染参数](review/archive/940d686c/list-render.json)。旧稿仅供追溯。当前入口兼容带旧方案编号的书签，始终显示顶部导航版。日常构建和出图只更新当前稿，跳过存档。
 
