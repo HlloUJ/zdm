@@ -116,6 +116,10 @@
       1745,
       1039
     ],
+    "detail-history-sticky": [
+      1745,
+      860
+    ],
     "detail-parts": [
       1745,
       860
@@ -226,6 +230,7 @@
     "distribution-hover",
     "detail-01-orders",
     "detail-01-history",
+    "detail-history-sticky",
     "detail-parts",
     "detail-narrow",
     "distribution-summary",

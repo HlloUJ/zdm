@@ -26,7 +26,7 @@ type Movement = SiteMovement & {
 type Transfer = {
   action:'调拨'; from:SiteMovement; to:SiteMovement; totalBefore:number; totalAfter:number
 }
-export type Change = (Movement | Transfer) & { time:string; note:string; by:string; orderId?:string }
+export type Change = (Movement | Transfer) & { time:string; note:string; by:string }
 
 // Reuse the product photos and opening balances only. Each position has an independent
 // balance for self-owned stock and for each partner's stock under our control.

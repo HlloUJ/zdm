@@ -309,14 +309,28 @@ async function filterMovement(type) {
 }
 async function checkHistoryRows() {
   const headers=await dataRows('thead th')
-  assert.ok(headers.includes('装点猫购买') && headers.at(-1)==='操作人')
-  assert.deepEqual(await dataRows('.zdm-standard-query .filter-fields label'),['变动时间','变动类型','订单ID'])
+  const place=headers.includes('存放位置')?'存放位置':'位置 / 合计'
+  assert.ok(headers.indexOf('装点猫购买')>0 && headers.indexOf(place)===headers.indexOf('装点猫购买')+1 &&
+    headers.at(-1)==='操作人')
+  assert.deepEqual(await dataRows('.zdm-standard-query .filter-fields label'),['变动时间','变动类型'])
   assert.deepEqual(await dataRows('[data-type]'),['调拨','购买变更','出库','购买变更','入库'])
   assert.deepEqual(await dataRows('[data-purchase-status]'),['已购买','已购买','未购买','已购买','已购买','未购买','已购买','未购买'])
   assert.deepEqual(await dataRows('[data-change-note]'),[
     '备注：中心仓补货','备注：买入后继续寄存','备注：工厂仓库发货','备注：转为装点猫自有','备注：工厂专留给装点猫',
   ])
-  assert.deepEqual(await dataRows('[data-order-id]'),['301008260010'])
+  assert.equal(await panel.locator('[data-order-id],[aria-label="复制订单ID"],[placeholder="请输入订单ID"]').count(),0)
+  assert.doesNotMatch(await panel.innerText(),/订单\s*ID/)
+  const tags=await panel.locator('.t-tag[data-type]').evaluateAll(elements=>elements.map(element=>{
+    const style=getComputedStyle(element)
+    return {name:element.innerText,color:style.color,background:style.backgroundColor}
+  }))
+  assert.deepEqual(tags.map(tag=>tag.name),await dataRows('[data-type]'))
+  assert.deepEqual(tags[1],tags[3])
+  assert.equal(new Set(tags.map(tag=>tag.color)).size,4)
+  assert.equal(new Set(tags.map(tag=>tag.background)).size,4)
+  const [changeRed,,changeBlue]=tags[1].color.match(/\d+/g).map(Number)
+  const [issueRed,,issueBlue]=tags[2].color.match(/\d+/g).map(Number)
+  assert.ok(changeBlue>changeRed && issueRed>issueBlue,'purchase changes use purple and issues use red')
   const times=await dataRows('[data-change-time]')
   assert.equal(times.length,5)
   times.forEach(time=>assert.match(time,/^\d\d:\d\d$/))
@@ -331,11 +345,52 @@ async function checkHistoryRows() {
       pair.every(tr=>{
         const status=tr.querySelectorAll('[data-purchase-status]')
         const delta=tr.querySelectorAll('[data-delta]')
-        return status.length>0 && status.length===delta.length && [...status].every((label,i)=>
+        return tr.querySelector('[data-warehouse]').closest('td').cellIndex===status[0].closest('td').cellIndex+1 &&
+          status.length===delta.length && [...status].every((label,i)=>
           label.querySelector(label.innerText==='已购买'?'svg.purchased':'svg.reserved') &&
           Math.abs(center(label)-center(delta[i]))<2)
       })
   })),'one date and note per movement, with a purchase icon for each aligned quantity')
+}
+async function checkHistoryPin(capture=false) {
+  const scroll=async y=>page.evaluate(async y=>{
+    window.scrollTo(0,y)
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+    const box=selector=>document.querySelector(selector).getBoundingClientRect()
+    const product=box('[data-overview]')
+    const query=box('.movement-list .zdm-official-list-page__grid-filters')
+    const head=box('.movement-list thead')
+    const rows=document.querySelectorAll('.movement-list [data-change]')
+    const row=i=>rows[i].closest('tr').getBoundingClientRect().top
+    return {y:scrollY,join:query.top-box('.top-nav').bottom-product.height,gap:query.top-product.bottom,
+      seam:head.top-query.bottom,head:head.top,first:row(0),step:row(1)-row(0),
+      visible:!!document.elementFromPoint(head.left+20,head.top+head.height/2)?.closest('thead')}
+  },y)
+  const start=await scroll(0)
+  const before=await scroll(start.join-5)
+  const pinned=await scroll(start.join+start.step)
+  assert.ok(start.gap>0 && Math.abs(before.gap-5)<=1 && Math.abs(pinned.gap)<=1,JSON.stringify({start,before,pinned}))
+  assert.ok(Math.abs(pinned.seam)<=1 && pinned.visible && pinned.first<pinned.head,JSON.stringify(pinned))
+  if (capture) {
+    const name='detail-history-sticky'
+    const {width,height}=page.viewportSize()
+    await page.screenshot({path:fileURLToPath(new URL(name+'.png',dir)),animations:'disabled'})
+    shotSizes[name]=[width,height]
+    shots.push(name)
+  }
+  const aligned=await panel.locator('.t-table__content').evaluate(content=>{
+    content.scrollLeft=content.scrollWidth
+    const headers=content.querySelector('thead tr').cells
+    const cells=content.querySelector('tbody tr').cells
+    const matches=[...headers].every((th,i)=>
+      Math.abs(th.getBoundingClientRect().left-cells[i].getBoundingClientRect().left)<=1)
+    content.scrollLeft=0
+    return matches
+  })
+  assert.ok(aligned,'pinned headers must follow the columns during horizontal scrolling')
+  const end=await scroll(await page.evaluate(()=>document.documentElement.scrollHeight))
+  assert.ok(end.y>pinned.y && Math.abs(end.head-pinned.head)<=1 && end.visible && end.first<pinned.first,JSON.stringify(end))
+  assert.deepEqual(await scroll(0),start)
 }
 async function checkSiteColumns() {
   const cards=panel.locator('[data-card]')
@@ -664,6 +719,7 @@ async function reviewNarrowDetail() {
       await switchTo('history')
       await assertSums([35,5,30])
       await checkHistoryRows()
+      await checkHistoryPin()
       await switchTo('locations')
       await detailAction('入库')
       await click(dialog,'取消')
@@ -683,10 +739,11 @@ async function renderDetail(width,height,capture) {
     assert.equal(await el('[data-design-switch],.t-drawer,.warehouse-panel,.contact-panel').count(),0)
     assert.equal(page.url(),stockView('finished',firstId,section))
     if (capture) await detailShot(detailImages[section])
+    if (section==='history') await checkHistoryPin(capture)
     if (capture && section==='history') {
       assert.ok(await panel.locator('.filter-fields').evaluate(fields=>
         getComputedStyle(fields).gridTemplateColumns.split(' ').length===3 &&
-        fields.querySelectorAll('.t-form__item').length===3))
+        fields.querySelectorAll('.t-form__item').length===2))
       const firstNote=panel.locator('[data-change-note]').first()
       await firstNote.hover()
       await page.waitForFunction(()=>{
@@ -769,7 +826,12 @@ async function reviewDetails(){
   await el('.t-select__list:visible').getByText(/^20\s*条/).click()
   await page.waitForFunction(()=>document.querySelectorAll('[data-change]').length===20)
   await panel.locator('[data-change]').last().scrollIntoViewIfNeeded()
-  assert.ok(await page.evaluate(()=>scrollY>0))
+  await page.waitForFunction(()=>{
+    const box=selector=>document.querySelector(selector).getBoundingClientRect()
+    const query=box('.movement-list .zdm-official-list-page__grid-filters')
+    return scrollY>0 && Math.abs(box('[data-overview]').bottom-query.top)<=1 &&
+      Math.abs(query.bottom-box('.movement-list thead').top)<=1
+  })
   const bottomNav=await details.locator('[data-section="orders"]').boundingBox()
   assert.ok(bottomNav.y>=64 && bottomNav.y<300)
   await switchTo('orders')
@@ -803,17 +865,6 @@ async function reviewDetails(){
   await switchTo('locations')
   await switchTo('history')
   await checkHistoryRows()
-  const orderId=panel.getByPlaceholder('请输入订单ID',{exact:true})
-  await orderId.fill(await panel.locator('[data-order-id]').first().innerText())
-  await orderId.press('Enter')
-  await panel.getByText(/共\s*1\s*条数据/).waitFor()
-  assert.deepEqual(await dataRows('[data-order-id]'),['301008260010'])
-  assert.deepEqual(await dataRows('[data-type]'),['出库'])
-  await orderId.fill('林晓')
-  await action('查询')
-  await panel.getByText('没有符合条件的记录').waitFor()
-  await action('重置')
-  assert.equal(await orderId.inputValue(),'')
   await filterMovement('购买变更')
   await panel.getByText(/共\s*6\s*条数据/).waitFor()
   assert.deepEqual(await dataRows('[data-type]'),Array(5).fill('购买变更'))

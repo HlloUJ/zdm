@@ -14,14 +14,10 @@ export function displayTime(timestamp: string) {
 export function demoHistory(p: Sku) {
   if (!p.bins.some(bin=>bin.quantity)) return []
   const past: Sku = { ...p, sites:{...p.sites}, bins: p.bins.map(bin=>({...bin,quantity:0,locked:0})), history:[] }
-  let shipment=0
   function record(action:Operation,index:number,amount:number,note:string) {
     if (!amount) return
     const bin = past.bins[index]
-    const change=save(past,{action,source:bin,amount},note)
-    if (!change) throw new Error('模拟出入库数据异常 '+p.id)
-    // Only the example order shipments have an order ID. Manual issues remain unlinked.
-    if (action==='出库') change.orderId='30'+p.id.slice(1)+String(++shipment).padStart(4,'0')
+    if (!save(past,{action,source:bin,amount},note)) throw new Error('模拟出入库数据异常 '+p.id)
   }
   const replenishment = Math.min(2,p.bins[0].quantity)
   const lastChange = Math.min(2,p.bins[2].quantity)

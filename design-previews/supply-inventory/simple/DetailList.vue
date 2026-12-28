@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watchPostEffect } from 'vue'
 import type { PrimaryTableCol, TableProps } from 'tdesign-vue-next'
 import { AdminListPage, type ListFilter } from '@/components/foundation'
 import { useWorkspace } from './detailState'
@@ -7,7 +7,7 @@ import { useWorkspace } from './detailState'
 type TableRow=Record<string,unknown>
 const props=defineProps<{
   data: (TableRow | TableRow[])[]; columns:PrimaryTableCol[]; rowKey:string; filters:ListFilter[]
-  compact?:boolean; empty:string; expandedRowKeys?:(number|string)[]
+  compact?:boolean; pinHeader?:boolean; empty:string; expandedRowKeys?:(number|string)[]
   span?:TableProps['rowspanAndColspan']
 }>()
 const { panel, apply, reset, scope, panelWidth } = useWorkspace()
@@ -30,6 +30,29 @@ const table=computed(()=>{
   }
 })
 const top=ref<HTMLElement>()
+// TDesign's horizontal scroller contains the original thead. Follow the sticky
+// filter's bottom edge vertically so the same cells stay aligned on horizontal scroll.
+watchPostEffect(cleanup=>{
+  if (!props.pinHeader || !top.value) return
+  const filters=top.value.querySelector('.zdm-official-list-page__grid-filters')
+  const grid=top.value.querySelector<HTMLTableElement>('.t-table__content table')
+  const head=grid?.tHead
+  if (!filters || !grid || !head) return
+  const sync=()=>{
+    const box=grid.getBoundingClientRect()
+    const shift=Math.min(filters.getBoundingClientRect().bottom-box.top,box.height-head.offsetHeight)
+    head.style.transform=shift>0 ? 'translateY('+shift+'px)' : ''
+  }
+  const observer=new ResizeObserver(sync)
+  observer.observe(filters)
+  observer.observe(grid)
+  window.addEventListener('scroll',sync,{passive:true})
+  cleanup(()=>{
+    observer.disconnect()
+    window.removeEventListener('scroll',sync)
+    head.style.transform=''
+  })
+})
 function changePage({current,pageSize}:{current:number;pageSize:number}) {
   const view=panel.value
   view.current=view.pageSize===pageSize ? current : 1
