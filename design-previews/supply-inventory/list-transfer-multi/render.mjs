@@ -26,6 +26,7 @@ const btn = name => dialog.getByRole('button', {name, exact:true})
 const input = key => ui('[data-amount="alloc-' + key + '"] input')
 const home = '装点猫中心仓', factory = '福建石材厂仓库', store = '泉州旗舰店', target = '厦门周转仓'
 const selectOption = name => el('.t-select__list:visible').getByText(name, {exact:true}).click()
+const subtotals = async () => (await ui('.alloc-subtotal').allInnerTexts()).map(t=>t.replace(/\s+/g,' '))
 const summary = async () => (await ui('[data-summary] b, [data-summary] strong').allInnerTexts()).map(Number)
 async function ready() {
   await page.mouse.move(2,2)
@@ -71,10 +72,9 @@ async function views() {
   await open('finished')
   await shot('list',null)
   await open()
-  await shot('08-v10')
-  assert.deepEqual(await ui('.alloc-subtotal').allInnerTexts(),['小计 4','小计 3'])
+  await shot('08-v11')
+  assert.deepEqual(await subtotals(),['小计 4','小计 3'])
   assert.match(await ui('[data-summary] span:last-child').innerText(),/合计调拨\s*10\s*张/)
-  assert.deepEqual(await ui('.alloc-place-icon').evaluateAll(icons=>icons.map(i=>i.getAttribute('aria-label'))),['装点猫仓库','装点猫门店'])
   console.log('宽屏三栏',await checkColumns(dialog))
   console.log(id, await summary(), JSON.stringify(await layout()))
   assert.deepEqual(await summary(),[2,2,5,5,10])
@@ -436,7 +436,7 @@ async function checkAnnotatedViews() {
   assert.deepEqual(await summary(),[1,2,5,0,5])
   assert.doesNotMatch(await dialog.innerText(),/本处调出/)
   assert.equal(await origin(home).locator('.option-amount').innerText(),'-5')
-  assert.deepEqual(await ui('.alloc-subtotal').allInnerTexts(),['小计 2','小计 0','小计 3'])
+  assert.deepEqual(await subtotals(),['小计 2','小计 0','小计 3'])
   await origin(factory).click()
   assert.deepEqual((await checkColumns(dialog)).widths,initial.widths)
   assert.equal(await note.inputValue(),'')
@@ -546,7 +546,7 @@ async function checkTenant(){
   assert.equal(single.widths[2],Math.round(514+Math.min(22,desktop.width*.0145)))
   assert.ok(width<1100,'单数量框规格收窄弹窗')
   console.log('单数量框规格',width,single.widths)
-  assert.deepEqual(await ui('.alloc-subtotal').allInnerTexts(),['小计 2','小计 3'])
+  assert.deepEqual(await subtotals(),['小计 2','小计 3'])
   assert.match(await ui('[data-summary] span:last-child').innerText(),/合计调拨\s*8\s*套/)
   await shot('parts')
   await open('parts')
@@ -602,29 +602,33 @@ async function checkColumns(modal) {
   assert.ok(detail/(list+detail+targets)<0.30 && targets>detail*(paired?2:1.8)-12,JSON.stringify(layout.widths))
   assert.ok(targets<=(paired?600:536) && list+detail+targets<=1080,'三栏应按实际输入区域收宽 '+JSON.stringify(layout.widths))
   assert.doesNotMatch(await modal.innerText(),/本处调出|购买状态\s*\/\s*供货方/)
+  assert.equal(await modal.locator('.alloc-place-info svg:not(button svg), .alloc-place-icon').count(),0)
   const dimensions=await modal.locator('[data-drop]').evaluateAll(drops=>drops.map((drop,index)=>{
+    const mode=drop.parentElement.dataset.layout
     const row=drop.getBoundingClientRect()
-    const border=getComputedStyle(drop)
-    const heading=drop.querySelector('.alloc-place-info')
+    const style=getComputedStyle(drop)
     const rect=selector=>drop.querySelector(selector).getBoundingClientRect()
-    const icon=rect('.alloc-place-icon'), name=rect('.alloc-strong')
-    const address=rect('.site-address'), fields=rect('.alloc-quantities')
-    const previous=drops[index-1]?.querySelector('.alloc-quantities').getBoundingClientRect()
+    const name=rect('.alloc-strong'), address=rect('.site-address'), fields=rect('.alloc-quantities')
+    const subtotal=rect('.alloc-subtotal'), remove=rect('button')
+    const prior=drops[index-1]?.getBoundingClientRect()
     const inputs=[...drop.querySelectorAll('.alloc-amount .t-input')]
+    const within=box=>box.left>=row.left-1 && box.right<=row.right+1 && box.top>=row.top-1 && box.bottom<=row.bottom+1
+    const grouped=mode==='pair' ? (parseFloat(style.borderWidth)===1 &&
+      (!prior || row.left-prior.right>=12 || row.top-prior.bottom>=12)) :
+      mode==='stack' ? (style.backgroundColor!=='rgba(0, 0, 0, 0)' && (!prior || row.top-prior.bottom>=12)) :
+      (style.borderBottomStyle==='solid' && parseFloat(style.borderBottomWidth)===1 && (!prior || row.top>=prior.bottom-1))
     return {
-      aligned:icon.right<name.left && Math.abs(name.left-address.left)<1 && Math.abs(name.left-fields.left)<1,
-      separate:address.top>=name.bottom && fields.top-address.bottom>=10 && row.bottom-fields.bottom>=12,
-      plain:getComputedStyle(heading).backgroundColor==='rgba(0, 0, 0, 0)' &&
-        [border.borderLeftWidth,border.borderRightWidth,border.borderBottomWidth].every(w=>parseFloat(w)===0),
-      divider:index===0 || (border.borderTopStyle==='solid' && parseFloat(border.borderTopWidth)===1 &&
-        name.top-previous.bottom>=24),
+      mode, grouped,
+      aligned:Math.abs(name.left-address.left)<1 && subtotal.right<=remove.left+1 && name.right<=subtotal.left+1,
+      separate:address.top>=name.bottom-1 && (fields.top-address.bottom>=10 || fields.left-address.right>=5) &&
+        [name,address,fields,subtotal,remove].every(within),
       widths:inputs.map(ctrl=>ctrl.getBoundingClientRect().width),
       actions:[...drop.querySelectorAll('button')].map(btn=>btn.getAttribute('aria-label'))
     }
   }))
   for (const item of dimensions) {
-    assert.ok(item.plain && item.divider,'白底、组间细线和留白 '+JSON.stringify(item))
-    assert.ok(item.aligned && item.separate,'名称、地址与数量对齐且不重叠 '+JSON.stringify(item))
+    assert.ok(item.grouped,'调入位置应有独立边界 '+JSON.stringify(item))
+    assert.ok(item.aligned && item.separate,'名称、地址、数量、小计与操作不重叠 '+JSON.stringify(item))
     assert.ok(item.widths.length && item.widths.every(w=>w>=216 && w<=256),JSON.stringify(item))
     assert.equal(item.actions.length,1)
     assert.match(item.actions[0],/^移除/)
@@ -632,10 +636,86 @@ async function checkColumns(modal) {
   return layout
 }
 
+const modes = [['pair','A 并排对照'],['stack','B 上下分组'],['table','C 明细表格']]
+async function switchLayout(move,mode) {
+  await el('nav a[data-layout="'+mode+'"]').click()
+  await move.locator('.alloc-incoming[data-layout="'+mode+'"]').waitFor()
+  assert.equal(await el('nav a[aria-current]').getAttribute('data-layout'),mode)
+  await ready()
+}
+async function compareLayouts(move) {
+  const crops=[]
+  const warehouse=move.locator('[data-origin="'+home+'"]')
+  const supplier=move.locator('[data-origin="'+factory+'"]')
+  const area=move.locator('.alloc-destinations')
+  const firstBox=await move.boundingBox()
+  for (const [mode,label] of modes) {
+    await switchLayout(move,mode)
+    assert.deepEqual(await move.boundingBox(),firstBox)
+    for(const [src,count] of [[warehouse,2],[supplier,4]]) {
+      await src.click()
+      await ready()
+      await checkColumns(move)
+      assert.equal(await move.locator('[data-amount]').count(),count)
+      const list=move.locator('.alloc-incoming')
+      const size=await list.evaluate(e=>[e.clientWidth,e.clientHeight,e.scrollWidth,e.scrollHeight])
+      console.log(label,count,size)
+      assert.ok(size[2]<=size[0]+1 && size[3]<=size[1]+1,'两处调入应完整显示 '+JSON.stringify(size))
+      const box=await area.boundingBox(), noteBox=await area.locator('.alloc-note').boundingBox()
+      const clip={ x:Math.floor(box.x+20),y:Math.floor(box.y),width:Math.ceil(box.width-18),height:Math.ceil(noteBox.y-box.y-14) }
+      const png=await page.screenshot({clip,animations:'disabled',caret:'hide'})
+      crops.push({label,count,src:'data:image/png;base64,'+png.toString('base64')})
+      if(count===4) await shot('08-'+mode,move)
+    }
+  }
+  const noteBox=move.locator('.alloc-note textarea')
+  const qty=move.locator('[data-amount="alloc-2-2"] input')
+  await qty.fill('3')
+  await noteBox.fill('按调入位置核对数量')
+  for (const [mode] of modes) {
+    await switchLayout(move,mode)
+    assert.equal(await qty.inputValue(),'3')
+    assert.equal(await noteBox.inputValue(),'按调入位置核对数量')
+    assert.equal(await move.locator('.entry-heading h3').innerText(),factory)
+    assert.deepEqual(await move.locator('[data-summary] b,[data-summary] strong').allInnerTexts(),['2','2','6','5','11'])
+    assert.ok((await el('.open').getAttribute('href')).endsWith((mode==='pair'?'':'&layout='+mode)+'#finished/transfer-mixed'))
+  }
+  await qty.fill('5')
+  for (const [mode] of modes) {
+    await switchLayout(move,mode)
+    assert.equal(await move.locator('[data-invalid]').count(),1)
+    assert.ok(await move.getByRole('button',{name:'确认调拨'}).isDisabled())
+    assert.equal(await qty.inputValue(),'5')
+    assert.equal(await move.locator('.alloc-subtotal b').first().innerText(),'—')
+  }
+  await switchLayout(move,'pair')
+  await qty.fill('2')
+  await noteBox.fill('已购买和未购买的货品分开清点')
+  await layoutSheet(crops)
+}
+
+// Present the same two sources in each layout at the original pixel scale.
+async function layoutSheet(crops) {
+  const sheet=await context.newPage()
+  await sheet.setViewportSize({width:1874,height:900})
+  await sheet.setContent(`<!doctype html><meta charset="utf-8"><style>
+    *{box-sizing:border-box}body{margin:0;font:16px/24px "PingFang SC","Microsoft YaHei",sans-serif;color:#20242c;background:#f4f5f7}
+    main{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#e3e5eb}
+    section{background:white;padding:24px 21px 4px}h2{font-size:19px;line-height:28px;margin:0 0 24px}
+    img{display:block;max-width:100%}h3{font-weight:400;color:#717784;font-size:14px;margin:0 0 10px}
+    h3:not(:first-of-type){padding-top:20px;border-top:1px solid #e3e5eb}
+  </style><main>${modes.map(([,label])=>`<section><h2>${label}</h2>${crops.filter(c=>c.label===label).map(c=>
+    `<h3>${c.count===2?'装点猫中心仓 · 仅已购买':'福建石材厂仓库 · 已购买与未购买'}</h3><img src="${c.src}">`).join('')}</section>`).join('')}</main>`)
+  await sheet.locator('main').screenshot({path:fileURLToPath(new URL('layouts.png',review))})
+  const {width,height}=await sheet.locator('main').boundingBox()
+  shots.layouts=[Math.ceil(width),Math.ceil(height),'调入位置排版对照']
+  await sheet.close()
+}
+
 async function checkEntry() {
   await page.setViewportSize({width:1184,height:860})
   await page.goto(new URL('compare.html#08',review).href)
-  assert.equal(await el('nav a').count(),0)
+  assert.deepEqual(await el('nav a').allInnerTexts(),modes.map(([,label])=>label))
   assert.equal(await el('.plan').innerText(),'08 按调出位置分配')
   const panel=page.frameLocator('iframe')
   const move=panel.locator('.allocation-dialog:visible')
@@ -675,6 +755,13 @@ async function checkEntry() {
     await checkColumns(move)
     assert.ok(box.x>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1)
     assert.ok(box.width<=Math.min(width*0.96+1,1160),'按内容和可用宽度限制弹窗 '+box.width)
+    if(width===1024) {
+      for(const mode of ['stack','table','pair']) {
+        await switchLayout(move,mode)
+        await checkColumns(move)
+        assert.ok(await move.locator('.alloc-scroll').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'窄屏调入明细 '+mode)
+      }
+    }
     if(width===1745) {
       const destinations=move.locator('.alloc-incoming')
       const panel=await destinations.boundingBox()
@@ -682,6 +769,7 @@ async function checkEntry() {
       assert.equal(panel.width,578)
       assert.ok(await destinations.evaluate(e=>e.scrollHeight<=e.clientHeight+1))
       await shot('wide',null)
+      await compareLayouts(move)
     }
     assert.ok(await move.locator('.alloc-scroll').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'调入明细宽度 '+width)
   }
@@ -708,9 +796,11 @@ async function checkEntry() {
   const field = move.locator('[data-amount="alloc-2-2"] input')
   await field.fill('4')
   await move.locator('[data-summary] strong').filter({hasText:'12'}).waitFor()
+  await switchLayout(move,'table')
   await el('button').click()
   await move.locator('[data-summary] strong').filter({hasText:'10'}).waitFor()
   assert.equal(await field.inputValue(),'2')
+  await move.locator('.alloc-incoming[data-layout="table"]').waitFor()
   for(const previous of ['06','07','09','10']) {
     await page.goto(url+'?plan='+previous+'#finished/transfer-mixed')
     await ui('[data-plan="08"]').waitFor()

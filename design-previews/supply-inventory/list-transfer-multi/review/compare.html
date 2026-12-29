@@ -12,7 +12,10 @@
   header, .actions, a, button { display:flex; align-items:center }
   header { min-height:52px; background:white; border-bottom:1px solid #ddd; padding:0 22px; gap:22px; white-space:nowrap }
   h1 { font-size:16px; font-weight:600; line-height:24px; margin:0; padding-right:21px; border-right:1px solid #e7e7e7 }
-  .plan { color:#0052d9; font-weight:600 }
+  .plan { font-weight:600 }
+  nav { display:flex; gap:20px; align-self:stretch }
+  nav a { color:rgba(0,0,0,.65); line-height:24px; padding-top:2px; border-bottom:2px solid transparent }
+  nav a[aria-current] { color:#0052d9; border-color:currentColor; font-weight:600 }
   a { color:inherit; text-decoration:none; gap:6px }
   .actions { margin-left:auto; gap:12px }
   button, select { font:inherit; color:inherit; border-radius:3px; cursor:pointer; background:white; height:32px }
@@ -23,18 +26,29 @@
   :focus-visible { outline:2px solid #266fe8; outline-offset:-2px }
   .open { color:#0052d9; gap:4px }
   iframe { flex:1 1 0; min-height:0; border:0; width:100%; display:block }
-  @media(max-width:690px) {
-    header { gap:12px; padding:0 12px }
+  @media(max-width:910px) {
+    header { gap:16px; padding:0 12px }
     h1 { display:none }
+    nav { gap:16px }
     .actions { gap:8px }
   }
-  @media(max-width:460px) { .open span { display:none } }
+  @media(max-width:740px) { .plan,.open span { display:none } }
+  @media(max-width:565px) {
+    header { flex-wrap:wrap; gap:0 12px; padding-top:6px }
+    nav { order:1; width:100%; min-height:40px; justify-content:space-between }
+    .plan { display:block; max-width:calc(100vw - 240px); overflow:hidden; text-overflow:ellipsis }
+  }
 </style>
 </head>
 <body>
 <header>
   <h1>多地点调拨</h1>
   <span class="plan">08 按调出位置分配</span>
+  <nav aria-label="调入位置排版">
+    <a href="#08" data-layout="pair">A 并排对照</a>
+    <a href="#08-B" data-layout="stack">B 上下分组</a>
+    <a href="#08-C" data-layout="table">C 明细表格</a>
+  </nav>
   <div class="actions">
     <select aria-label="预览场景">
       <option value="finished/transfer-mixed">多对多示例</option>
@@ -58,14 +72,30 @@
   const scene = document.querySelector('select')
   const open = document.querySelector('.open')
   const frame = document.querySelector('iframe')
+  const tabs = [...document.querySelectorAll('nav a')]
   let view = 0
-  function show() {
+  function selectLayout() {
+    const selected = tabs.find(a => a.hash === location.hash) || tabs[0]
+    for (const tab of tabs) {
+      if (tab === selected) tab.setAttribute('aria-current','page')
+      else tab.removeAttribute('aria-current')
+    }
+    const layout = selected.dataset.layout
     const sample = ['split','merge'].includes(scene.value)
-    const url = 'index.html?plan=08' + (sample ? '&sample=' + scene.value : '')
+    const url = 'index.html?plan=08' + (sample ? '&sample=' + scene.value : '') +
+      (layout === 'pair' ? '' : '&layout=' + layout)
     const path = sample ? 'finished/transfer-mixed' : scene.value
     open.href = url + '#' + path
+    // Local file frames have an opaque origin. Only the presentation choice is sent.
+    frame.contentWindow?.postMessage({ type:'preview-transfer-layout',layout },'*')
+    return { url, path }
+  }
+  function show() {
+    const {url,path} = selectLayout()
     frame.src = url + '&view=' + (++view) + '#' + path
   }
+  window.addEventListener('hashchange',selectLayout)
+  frame.addEventListener('load',selectLayout)
   document.querySelector('button').addEventListener('click',show)
   scene.addEventListener('change',show)
   show()

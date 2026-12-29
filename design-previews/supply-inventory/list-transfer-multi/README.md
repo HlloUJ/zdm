@@ -2,13 +2,25 @@
 
 [打开 08 预览](review/compare.html#08)　[空白调拨](review/index.html#finished/transfer)　[成品现货列表](review/index.html#finished)　[配件列表](review/index.html#parts)
 
-08 沿用三栏布局，当前为第十版，待确认。[宽屏效果](review/wide.png)　[弹窗详情](review/08-v10.png)　[较窄窗口](review/compare.png)。仅使用离线模拟数据，刷新或切换场景会重置预览。
+08 沿用三栏布局，当前为第十一版，仅右栏排版待选择。[宽屏效果](review/wide.png)　[弹窗详情](review/08-v11.png)　[较窄窗口](review/compare.png)。仅使用离线模拟数据，刷新或切换场景会重置预览。
+
+## 调入位置排版
+
+[两种库存状态下的三版对照](review/layouts.png)使用同一份多对多示例。切换预览顶部的 A、B、C 时，当前调出位置、各处数量、备注及数量校验状态都会保留。切换场景或点击重置会重新载入示例。
+
+| 排版 | 每个调入位置如何分组 | 效果图 |
+| --- | --- | --- |
+| [A 并排对照](review/compare.html#08) | 默认排版。每行展示两个位置，位置名称、地址、小计和数量框放在各自的细边框内。仅一个位置时占满一行。 | [弹窗](review/08-pair.png) |
+| [B 上下分组](review/compare.html#08-B) | 每处占一整块浅底，组间留白。仅一种购买状态时横向填写，两种状态时并排填写。 | [弹窗](review/08-stack.png) |
+| [C 明细表格](review/compare.html#08-C) | 每处一行，按位置名称、调拨数量和小计对齐。两种购买状态在同一行内上下排列，滚动时保留表头。 | [弹窗](review/08-table.png) |
+
+三种排版共用同一套调拨数据和输入控件，均去掉调入位置名称前的图标。预览栏的切换仅用于设计比较。
 
 ## 三栏布局
 
 - 左栏选择调出位置，中栏展示该位置的仓储信息和库存明细，右栏添加调入地点、分配数量和填写本处备注。切换左栏时，中栏和右栏一起更新。
 - 弹窗按三栏内容宽度自适应，最大不超过窗口宽度的 96%。同一规格按各调出位置中需要的最多数量框预留一列或两列。切换位置、添加或移除地点时，弹窗宽度保持稳定。
-- [双列调拨](review/08-v10.png)在宽屏下为调入地点预留 578 像素，[单列调拨](review/parts.png)预留 514 像素。较窄的窗口会相应压缩。调入位置用白底和细分隔线分组。每组左侧用图标区分仓库、门店或供应商，名称、地址与数量框左对齐，右侧显示小计和移除按钮。
+- [双列调拨](review/08-v11.png)在宽屏下为调入地点预留 578 像素，[单列调拨](review/parts.png)预留 514 像素。较窄的窗口会相应压缩。宽度不足时，A 改为一行一处，C 将数量移至位置下方。
 - [调入地点为空](review/blank-compact.png)时显示标准空状态。[地点较多时](review/three.png)可在右栏内滚动，添加入口和备注保留在列表外。
 - 桌面三栏并排，低矮窗口将整批合计和操作按钮排在同一行。窗口宽度不超过 970 像素时，调出位置横排，详情和调入地点依次显示在下方。
 
@@ -48,9 +60,9 @@
 
 ## 选版和复现
 
-[第九版效果图](review/08-v9.png)及其预览保存在本地提交 `30573418b988746bb0c65eaf2212a63a58abf61c`。[第八版效果图](review/08-v8.png)及其预览保存在本地提交 `01e532955d6eb9631e43513f6de940598302f889`。[第七版效果图](review/08-v7.png)及其预览保存在本地提交 `ec55ca995b434ee5e7e8effe9d39c5588dacdf8d`。[第六版效果图](review/08-v6.png)及其预览保存在本地提交 `33bc7743b3b8e99f73d3dca93aa9b41feab2a74c`。[第五版效果图](review/08-v5.png)及其预览保存在本地提交 `b2938c04d1a2dc281a4dcb2b75e46ae51c51356e`。[第四版效果图](review/08-v4.png)及其预览保存在本地提交 `495e18943a58be45945fb85601c2e7a5e77d8c5d`。[第三版效果图](review/08-v3.png)及其预览保存在本地提交 `d19d2d3073df52e3909ce51a5fa82cf27bdec45f`。[第二版效果图](review/08-v2.png)对应的源码和预览保存在本地提交 `7cf42e34cf6bb1c57af34922461949bb94ef92c7`。[08 原始效果图](review/08.png)的完整底稿与当时的依赖、素材、模拟数据、展示源码及渲染记录保存在 Git 提交 `da542368c804ff4ee4520c1fa5a2999135d78346`。原稿在该版本的 `review/compare.html#08` 查看。详情页单地点调拨与已确认的列表出库稿保持原样。
+[第十版效果图](review/08-v10.png)及其预览保存在本地提交 `5254b3a5184c9fdf2174e3af6f7a0b777aa3109a`。[第九版效果图](review/08-v9.png)及其预览保存在本地提交 `30573418b988746bb0c65eaf2212a63a58abf61c`。[第八版效果图](review/08-v8.png)及其预览保存在本地提交 `01e532955d6eb9631e43513f6de940598302f889`。[第七版效果图](review/08-v7.png)及其预览保存在本地提交 `ec55ca995b434ee5e7e8effe9d39c5588dacdf8d`。[第六版效果图](review/08-v6.png)及其预览保存在本地提交 `33bc7743b3b8e99f73d3dca93aa9b41feab2a74c`。[第五版效果图](review/08-v5.png)及其预览保存在本地提交 `b2938c04d1a2dc281a4dcb2b75e46ae51c51356e`。[第四版效果图](review/08-v4.png)及其预览保存在本地提交 `495e18943a58be45945fb85601c2e7a5e77d8c5d`。[第三版效果图](review/08-v3.png)及其预览保存在本地提交 `d19d2d3073df52e3909ce51a5fa82cf27bdec45f`。[第二版效果图](review/08-v2.png)对应的源码和预览保存在本地提交 `7cf42e34cf6bb1c57af34922461949bb94ef92c7`。[08 原始效果图](review/08.png)的完整底稿与当时的依赖、素材、模拟数据、展示源码及渲染记录保存在 Git 提交 `da542368c804ff4ee4520c1fa5a2999135d78346`。原稿在该版本的 `review/compare.html#08` 查看。详情页单地点调拨与已确认的列表出库稿保持原样。
 
-本版复用项目 Vue 3、TDesign 组件和图标、项目字体、[商品素材](../../selection-grid/assets/)和[锁定依赖](../../../package-lock.json)。[Vue 入口](main.ts)继续使用[列表](../simple/StockList.vue)的预览注入点。调整范围包括[调拨弹框](AllocationDialog.vue)、[调拨三栏](BySite.vue)、[调入明细](Grid.vue)、[地点及移除按钮](TargetName.vue)、[选择调入位置](TargetEditor.vue)、[数量框](Amount.vue)、[模拟分配](draft.ts)及[样式](allocation.css)。沿用[详情调拨模拟](../simple/transfer.ts)和[确认页](Review.vue)。
+本版复用项目 Vue 3、TDesign 组件和图标、项目字体、[商品素材](../../selection-grid/assets/)和[锁定依赖](../../../package-lock.json)。[Vue 入口](main.ts)继续使用[列表](../simple/StockList.vue)的预览注入点。本轮改动集中在[排版切换](destinationLayout.ts)、[预览入口](review/compare.html)、[调入明细](Grid.vue)、[地点及移除按钮](TargetName.vue)和[样式](allocation.css)。沿用[调拨弹框](AllocationDialog.vue)、[调拨三栏](BySite.vue)、[选择调入位置](TargetEditor.vue)、[数量框](Amount.vue)、[模拟分配](draft.ts)、[详情调拨模拟](../simple/transfer.ts)和[确认页](Review.vue)。
 
 在当前版本的工作树根目录执行以下命令。
 
@@ -59,4 +71,4 @@ node design-previews/supply-inventory/simple/build.mjs --multi-transfer
 node design-previews/supply-inventory/list-transfer-multi/render.mjs
 ```
 
-[离线检查](render.mjs)覆盖 08 入口、场景切换、不同屏宽和单列双列规格的弹窗尺寸、地点分隔和间距、各处小计与合计的单位、空白提交的 Toast、调入地点滚动、调出位置清单、库存分块、与出库的库存数据及备注留白对照、与详情调拨数量输入的对照、三个弹框左侧文案和单位、单一和混合购买状态、未购买全部锁定、调入空状态、分位置备注与模拟变动记录、可售上限、逐处添加、多个来源共用去向、切换保留、数量框宽度、直接移除及其他来源的保留、输入和清空、确认后库存分布和锁定订单。[渲染记录](review/render.json)包含浏览器版本、视口、缩放比例与像素比。
+[离线检查](render.mjs)覆盖 08 入口、三种排版的分组边界和切换时输入与超限状态的保留、场景切换、不同屏宽和单列双列规格的弹窗尺寸、地点分隔和间距、各处小计与合计的单位、空白提交的 Toast、调入地点滚动、调出位置清单、库存分块、与出库的库存数据及备注留白对照、与详情调拨数量输入的对照、三个弹框左侧文案和单位、单一和混合购买状态、未购买全部锁定、调入空状态、分位置备注与模拟变动记录、可售上限、逐处添加、多个来源共用去向、切换保留、数量框宽度、直接移除及其他来源的保留、输入和清空、确认后库存分布和锁定订单。[渲染记录](review/render.json)包含浏览器版本、视口、缩放比例与像素比。

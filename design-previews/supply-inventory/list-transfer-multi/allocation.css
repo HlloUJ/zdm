@@ -63,48 +63,113 @@
 .alloc-split .site-address svg { margin-top:2px }
 .alloc-destinations {
   --field-width:256px;
-  --field-gap:32px;
-  --marker-width:32px;
-  --focus-inset:2px;
-  --content-width:480px;
-  /* The pane is an inline-size container. Supply its natural width to the dialog. */
-  contain-intrinsic-inline-size:calc(var(--content-width) + var(--marker-width) + var(--focus-inset))
+  --content-width:514px;
+  /* Size shared by all layouts so comparison never moves the modal. */
+  contain-intrinsic-inline-size:var(--content-width)
 }
-.alloc-destinations.alloc-paired { --content-width:calc(2 * var(--field-width) + var(--field-gap)) }
+.alloc-destinations.alloc-paired { --content-width:578px }
 .alloc .alloc-title { min-height:24px; margin-bottom:12px }
-.alloc-incoming [data-drop] { padding:8px var(--focus-inset) 20px 0 }
-.alloc-incoming [data-drop] + [data-drop] { border-top:1px solid var(--rule); padding-top:20px }
-.alloc-place-info {
-  display:grid; align-items:center; row-gap:2px;
-  grid-template-columns:var(--marker-width) minmax(0,1fr) auto 24px
+.alloc-incoming {
+  --field-gap:32px;
+  --place-gap:16px;
+  --place-inset:16px;
+  display:grid; grid-template-columns:minmax(0,1fr); gap:var(--place-gap);
+  align-content:start; grid-auto-rows:max-content
 }
-.alloc-place-info .alloc-place-icon { font-size:20px; color:var(--brand) }
-.alloc-place-info .alloc-strong { font:var(--td-font-title-medium); margin-right:12px }
-.alloc-place-info .site-address { grid-column:2/-1; margin:0; min-width:0 }
-.alloc-place-info .site-address span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.alloc-place-info .t-button { color:var(--muted) }
+.alloc-incoming [data-drop] { min-width:0; border-radius:var(--td-radius-medium) }
+.alloc-place-info {
+  display:grid; align-items:center; gap:4px 10px; min-width:0;
+  grid-template-columns:minmax(0,1fr) auto 24px
+}
+.alloc-identity { display:contents }
+.alloc-identity .alloc-strong { font:var(--td-font-mark-medium); min-width:0; overflow-wrap:anywhere }
+.alloc-place-info .site-address { grid-column:1/-1; grid-row:2; min-width:0; margin:0 }
+.alloc-place-info .site-address span { overflow-wrap:anywhere; text-wrap:balance }
+.alloc-place-info .t-button { grid-area:1/3; color:var(--muted) }
 .alloc-place-info .t-button:hover { color:var(--td-error-color) }
 .alloc-subtotal {
-  margin-right:12px; padding-right:16px; border-right:1px solid var(--rule);
-  white-space:nowrap; font:var(--small); color:var(--muted); font-variant-numeric:tabular-nums
+  grid-area:1/2; display:flex; align-items:baseline; gap:6px; white-space:nowrap;
+  font:var(--small); color:var(--muted); font-variant-numeric:tabular-nums
 }
-.alloc-subtotal b { margin-left:4px; font:var(--td-font-title-medium); line-height:1; color:var(--ink) }
+.alloc-subtotal b { font:var(--td-font-title-medium); color:var(--ink) }
 .alloc-quantities {
-  display:grid; grid-template-columns:repeat(2,minmax(0,var(--field-width)));
-  gap:14px var(--field-gap); margin:14px 0 0 var(--marker-width)
+  display:flex; flex-wrap:wrap; gap:14px var(--field-gap); margin-top:14px; min-width:0
 }
+.alloc-quantities [data-balance] { flex:1 0 min(216px,100%); max-width:var(--field-width); min-width:0 }
 .alloc-quantities label { display:block; margin-bottom:6px; font:var(--small); overflow-wrap:anywhere }
-/* Use the surrounding whitespace for field messages, keeping the note in place. */
-.alloc-incoming [data-drop]:has(.error) { padding-bottom:6px }
-.alloc-incoming [data-drop]:has(.error) .alloc-quantities { margin-top:10px }
-.alloc-incoming [data-drop]:has(.error) + [data-drop] { padding-top:12px }
 .alloc-incoming:has(.error) + .alloc-note { margin-top:12px }
-.alloc-incoming [data-drop] > .error { margin-left:var(--marker-width) }
-@container (max-width:560px){
-  .alloc-incoming { --marker-width:28px; --field-gap:20px }
+
+/* A · Two destinations share a row. A single one can use both input columns. */
+.alloc-incoming[data-layout="pair"] { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.alloc-incoming[data-layout="pair"] [data-drop] {
+  padding:var(--place-inset); border:1px solid var(--td-component-border); background:var(--td-bg-color-container)
 }
-@container (max-width:484px){
-  .alloc-quantities { grid-template-columns:minmax(0,var(--field-width)) }
+.alloc-incoming[data-layout="pair"] [data-drop]:only-child { grid-column:1/-1 }
+.alloc-incoming[data-layout="pair"] [data-drop]:not(:only-child) .site-address { min-height:40px }
+.alloc-incoming[data-layout="pair"] [data-drop]:focus-within { border-color:var(--td-brand-color-5) }
+
+/* B · Whitespace separates full-width destinations; no separate header strip. */
+.alloc-incoming[data-layout="stack"] [data-drop] {
+  padding:14px var(--place-inset); background:var(--td-bg-color-secondarycontainer)
+}
+.alloc-incoming[data-layout="stack"] .alloc-quantities { margin-top:12px }
+.alloc-incoming[data-layout="stack"] [data-balance]:only-child {
+  display:flex; align-items:baseline; gap:16px; max-width:100%
+}
+.alloc-incoming[data-layout="stack"] [data-balance]:only-child .alloc-amount { flex:0 1 var(--field-width) }
+.alloc-incoming[data-layout="stack"] [data-balance]:only-child label { flex:none; max-width:42%; margin:0 }
+
+/* C · One row per location. Keep a shared heading visible when the list scrolls. */
+.alloc-incoming[data-layout="table"] {
+  --quantity-width:clamp(292px,52cqw,314px);
+  --columns:minmax(0,1fr) var(--quantity-width) 36px 24px;
+  gap:0; padding:0; scroll-padding-top:36px
+}
+.alloc-column-head,.alloc-incoming[data-layout="table"] [data-drop] {
+  display:grid; grid-template-columns:var(--columns); align-items:center;
+  column-gap:10px; padding-inline:12px 6px
+}
+.alloc-column-head {
+  position:sticky; top:0; z-index:1; min-height:36px; background:var(--td-bg-color-secondarycontainer);
+  color:var(--muted); font:var(--small)
+}
+.alloc-column-head span:last-child { text-align:right }
+.alloc-incoming[data-layout="table"] [data-drop] {
+  padding-block:16px; border-radius:0; border-bottom:1px solid var(--td-component-border)
+}
+.alloc-incoming[data-layout="table"] [data-drop]:focus-within { background:var(--td-bg-color-secondarycontainer) }
+.alloc-incoming[data-layout="table"] .alloc-place-info { display:contents }
+.alloc-incoming[data-layout="table"] .alloc-identity { display:block; min-width:0; grid-area:1/1; padding-right:6px }
+.alloc-incoming[data-layout="table"] .site-address { margin-top:4px }
+.alloc-incoming[data-layout="table"] .alloc-subtotal { grid-area:1/3; justify-content:flex-end }
+.alloc-incoming[data-layout="table"] .alloc-subtotal .alloc-sub { display:none }
+.alloc-incoming[data-layout="table"] .alloc-place-info .t-button { grid-area:1/4 }
+.alloc-incoming[data-layout="table"] .alloc-quantities { grid-area:1/2; margin:0; gap:12px }
+.alloc-incoming[data-layout="table"] [data-balance] {
+  flex-basis:100%; max-width:none; display:grid; align-items:center; gap:8px;
+  grid-template-columns:68px minmax(0,1fr)
+}
+.alloc-incoming[data-layout="table"] label { margin:0 }
+.alloc-incoming[data-layout="table"] label .alloc-sub { display:block }
+.alloc-incoming[data-layout="table"] [data-drop] > .error { grid-area:2/2; padding-left:76px }
+
+@container (max-width:546px) {
+  .alloc-incoming { --field-gap:16px; --place-gap:12px; --place-inset:12px }
+  .alloc-incoming[data-layout="table"] { --columns:minmax(0,1fr) 292px 30px 24px }
+  .alloc-column-head,.alloc-incoming[data-layout="table"] [data-drop] { column-gap:6px; padding-inline:8px 2px }
+}
+@container (max-width:491px) {
+  .alloc-incoming[data-layout="pair"] { grid-template-columns:minmax(0,1fr) }
+  .alloc-incoming[data-layout="pair"] [data-drop]:not(:only-child) .site-address { min-height:0 }
+  .alloc-incoming[data-layout="table"] { --columns:minmax(0,1fr) 42px 24px }
+  .alloc-column-head span:nth-child(2) { display:none }
+  .alloc-incoming[data-layout="table"] .alloc-subtotal { grid-area:1/2 }
+  .alloc-incoming[data-layout="table"] .alloc-place-info .t-button { grid-area:1/3 }
+  .alloc-incoming[data-layout="table"] .alloc-quantities { grid-area:2/1/auto/-1; margin-top:12px }
+  .alloc-incoming[data-layout="table"] [data-drop] > .error { grid-area:3/1/auto/-1; padding-left:0 }
+  .alloc-incoming[data-layout="table"] [data-balance] { grid-template-columns:68px minmax(0,var(--field-width)) }
+  .alloc-incoming[data-layout="stack"] [data-balance]:only-child { display:block; max-width:var(--field-width) }
+  .alloc-incoming[data-layout="stack"] [data-balance]:only-child label { max-width:none; margin-bottom:6px }
 }
 .alloc-review { max-height:calc(100dvh - 208px) }
 .alloc-section { margin-top:var(--td-comp-margin-l) }
@@ -137,14 +202,14 @@
   .alloc .sums { margin-left:0 }
 }
 @media(max-height:879px){
-  .alloc-incoming [data-drop] { padding-block:6px 16px }
-  .alloc-incoming [data-drop] + [data-drop] { padding-top:16px }
-  .alloc-quantities { margin-top:12px }
+  .alloc-incoming { --place-gap:12px }
+  .alloc-incoming[data-layout="stack"] [data-drop] { padding-block:12px }
+  .alloc-incoming[data-layout="stack"] .alloc-quantities { margin-top:10px }
+  .alloc-incoming[data-layout="table"] [data-drop] { padding-block:12px }
 }
-@media(max-height:760px){
-  .alloc-incoming [data-drop] { padding-block:4px 12px }
-  .alloc-incoming [data-drop] + [data-drop] { padding-top:12px }
-  .alloc-quantities { margin-top:10px }
+@media(max-height:760px) {
+  .alloc-incoming[data-layout="pair"] [data-drop] { padding-block:10px }
+  .alloc-incoming[data-layout="pair"] .alloc-quantities { margin-top:10px; row-gap:10px }
 }
 @media(max-width:1150px){
   .alloc-split { --gutter:12px; grid-template-columns:max(154px,16%) 252px minmax(0,1fr) }
