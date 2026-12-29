@@ -13,7 +13,7 @@ const invalid = (d:Drop)=>s.value.lines.some(l=>qty(d,l)>0 && b.left(l)<0)
   <div v-if="!b.shown.length" class="alloc-blank">
     <t-empty title="暂无调入地点"/>
   </div>
-  <div v-else class="alloc-incoming alloc-scroll" :aria-label="s.name+'的调入地点及数量'" role="group">
+  <div v-else class="alloc-incoming alloc-scroll" :aria-label="s.name+'的调入位置及数量'" role="group">
     <section v-for="d in b.shown" :key="d.id" :data-drop="d.id" :aria-label="b.name(d)"
       :data-empty="b.attempted && !b.atTarget(d)||undefined">
       <TargetName :drop="d" :invalid="invalid(d)"/>

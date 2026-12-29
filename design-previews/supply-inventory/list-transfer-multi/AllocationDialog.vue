@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, provide, ref } from 'vue'
+import { nextTick, provide, ref } from 'vue'
 import { AdminConfirmDialog, AdminFormDialog, adminFeedback } from '@/components/foundation'
 import { operationConfirmation } from '@/components/foundation/actions/confirmation'
-import { rejectFormSubmission } from '@/utils/submitValidation'
 import Product from '../simple/Product.vue'
 import { count, type Sku } from '../simple/stock'
 import { draftKey, plan, useDraft } from './draft'
@@ -14,14 +13,12 @@ const props=defineProps<{product:Sku;example:boolean}>()
 const emit=defineEmits<{close:[]}>()
 const b=useDraft(props.product,props.example)
 provide(draftKey,b)
-const form=ref<InstanceType<typeof AdminFormDialog>>()
 const unit=props.product.unit
 const action=operationConfirmation('调拨')
 const element=ref<HTMLElement>()
-const prompt=computed(()=>b.attempted || b.overflow ? b.invalid : '')
 async function next() {
   if (!b.review()) {
-    rejectFormSubmission(form.value)
+    adminFeedback.warning(b.invalid)
     await nextTick()
     const issue = element.value?.querySelector<HTMLElement>('[data-invalid], [data-empty]') ??
       element.value?.querySelector<HTMLElement>('[data-add-target]')
@@ -43,7 +40,7 @@ function finish(){
 
 <template>
   <TargetEditor v-if="b.addingFrom"/>
-  <AdminFormDialog v-else-if="!b.checking" visible header="调拨库存" ref="form" :data="b"
+  <AdminFormDialog v-else-if="!b.checking" visible header="调拨库存" :data="b"
     width="var(--alloc-width, fit-content)" :dialog-style="{ display:'var(--alloc-display, flex)', flexDirection:'column', maxWidth:'96vw', maxHeight:'calc(100dvh - 72px)' }"
     dialog-class-name="split-dialog allocation-dialog" form-layout="custom" confirm-function="submit" :confirmation="action"
     :confirm-btn="{disabled:b.overflow}" close-on-overlay-click
@@ -57,7 +54,6 @@ function finish(){
         <BySite/>
       </div>
       <div class="batch">
-        <span v-if="prompt" class="alloc-error" role="alert">{{prompt}}</span>
         <div class="sums" data-summary aria-live="polite">
           <span>调出地点 <b>{{b.out.length}}</b> 处</span>
           <span>调入地点 <b>{{b.incoming.length}}</b> 处</span>

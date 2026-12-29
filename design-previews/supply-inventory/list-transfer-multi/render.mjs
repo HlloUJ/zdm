@@ -71,7 +71,10 @@ async function views() {
   await open('finished')
   await shot('list',null)
   await open()
-  await shot('08-v9')
+  await shot('08-v10')
+  assert.deepEqual(await ui('.alloc-subtotal').allInnerTexts(),['小计 4','小计 3'])
+  assert.match(await ui('[data-summary] span:last-child').innerText(),/合计调拨\s*10\s*张/)
+  assert.deepEqual(await ui('.alloc-place-icon').evaluateAll(icons=>icons.map(i=>i.getAttribute('aria-label'))),['装点猫仓库','装点猫门店'])
   console.log('宽屏三栏',await checkColumns(dialog))
   console.log(id, await summary(), JSON.stringify(await layout()))
   assert.deepEqual(await summary(),[2,2,5,5,10])
@@ -219,7 +222,14 @@ async function checkAllocation() {
   await ui('.error').first().waitFor()
   assert.ok(await btn('确认调拨').isDisabled())
   await shot('overflow')
-  assert.ok(await ui('.alloc-destinations, .alloc-scroll').evaluateAll(nodes=>nodes.every(e=>e.scrollHeight<=e.clientHeight+1)),'超限时两处调入和备注应完整显示')
+  for (const height of [desktop.height,808]) {
+    await page.setViewportSize({...desktop,height})
+    await ready()
+    assert.ok(await ui('.alloc-destinations, .alloc-scroll').evaluateAll(nodes=>nodes.every(e=>e.scrollHeight<=e.clientHeight+1)),'超限时两处调入和备注应完整显示 '+height)
+    assert.equal(await ui('.alloc-amount .error').count(),2)
+    assert.equal(await ui('.batch .alloc-error').count(),0)
+  }
+  await page.setViewportSize(desktop)
   await origin(factory).click()
   assert.match(await origin(home).innerText(),/数量超限/)
   assert.ok(await btn('确认调拨').isDisabled())
@@ -263,8 +273,19 @@ async function checkEdges(){
   assert.equal(await ui('.alloc-destinations [data-add-target]').count(),1)
   assert.deepEqual(await ui('.option-meta').allInnerTexts(),['可调拨 6','可调拨 2','可调拨 22'])
   assert.deepEqual(await summary(),[0,0,0,0,0])
+  await ready()
+  const totalsBox=await ui('[data-summary]').boundingBox()
   await go()
-  await ui('.alloc-error').filter({hasText:'请添加调入地点'}).waitFor()
+  const toast=el('.t-message:visible').filter({hasText:'请添加调入地点'})
+  await toast.waitFor()
+  await shot('toast',null)
+  assert.equal(await el('.t-message:visible').count(),1)
+  assert.equal(await ui('.batch .alloc-error').count(),0)
+  assert.doesNotMatch(await dialog.innerText(),/请添加调入地点/)
+  assert.deepEqual(await ui('[data-summary]').boundingBox(),totalsBox)
+  await toast.waitFor({state:'hidden',timeout:6500})
+  assert.deepEqual(await summary(),[0,0,0,0,0])
+  console.log('未添加调入地点时仅显示一条 Toast，汇总位置不变')
   await add(target)
   const f=qtyAt(1,0)
   for(const value of ['0','1e2','0.2','-2','01']) {
@@ -415,7 +436,7 @@ async function checkAnnotatedViews() {
   assert.deepEqual(await summary(),[1,2,5,0,5])
   assert.doesNotMatch(await dialog.innerText(),/本处调出/)
   assert.equal(await origin(home).locator('.option-amount').innerText(),'-5')
-  assert.deepEqual(await ui('.alloc-subtotal').allInnerTexts(),['小计 2 张','小计 0 张','小计 3 张'])
+  assert.deepEqual(await ui('.alloc-subtotal').allInnerTexts(),['小计 2','小计 0','小计 3'])
   await origin(factory).click()
   assert.deepEqual((await checkColumns(dialog)).widths,initial.widths)
   assert.equal(await note.inputValue(),'')
@@ -525,6 +546,8 @@ async function checkTenant(){
   assert.equal(single.widths[2],Math.round(514+Math.min(22,desktop.width*.0145)))
   assert.ok(width<1100,'单数量框规格收窄弹窗')
   console.log('单数量框规格',width,single.widths)
+  assert.deepEqual(await ui('.alloc-subtotal').allInnerTexts(),['小计 2','小计 3'])
+  assert.match(await ui('[data-summary] span:last-child').innerText(),/合计调拨\s*8\s*套/)
   await shot('parts')
   await open('parts')
   await el('[data-actions="P200406"] [data-list-transfer]').click()
@@ -556,6 +579,8 @@ async function checkTenant(){
 }
 
 async function checkColumns(modal) {
+  assert.match(await modal.locator('.alloc-title h3').innerText(),/^调入位置/)
+  assert.equal((await modal.locator('[data-add-target]').innerText()).trim(),'添加调入地点')
   const layout=await modal.evaluate(d=>{
     const rect=q=>d.querySelector(q).getBoundingClientRect()
     const left=rect('.site-browser'), middle=rect('.alloc-origin'), right=rect('.alloc-destinations')
@@ -580,21 +605,26 @@ async function checkColumns(modal) {
   const dimensions=await modal.locator('[data-drop]').evaluateAll(drops=>drops.map((drop,index)=>{
     const row=drop.getBoundingClientRect()
     const border=getComputedStyle(drop)
-    const heading=drop.querySelector('.alloc-place-info').getBoundingClientRect()
-    const fields=drop.querySelector('.alloc-quantities').getBoundingClientRect()
+    const heading=drop.querySelector('.alloc-place-info')
+    const rect=selector=>drop.querySelector(selector).getBoundingClientRect()
+    const icon=rect('.alloc-place-icon'), name=rect('.alloc-strong')
+    const address=rect('.site-address'), fields=rect('.alloc-quantities')
+    const previous=drops[index-1]?.querySelector('.alloc-quantities').getBoundingClientRect()
     const inputs=[...drop.querySelectorAll('.alloc-amount .t-input')]
     return {
-      header:heading.height, gap:fields.top-heading.bottom, end:row.bottom-fields.bottom,
-      outlined:['Top','Bottom','Left','Right'].every(edge=>border['border'+edge+'Style']==='solid' && parseFloat(border['border'+edge+'Width'])>=1),
-      separation:index ? row.top-drops[index-1].getBoundingClientRect().bottom : null,
-      inset:fields.left-row.left,
+      aligned:icon.right<name.left && Math.abs(name.left-address.left)<1 && Math.abs(name.left-fields.left)<1,
+      separate:address.top>=name.bottom && fields.top-address.bottom>=10 && row.bottom-fields.bottom>=12,
+      plain:getComputedStyle(heading).backgroundColor==='rgba(0, 0, 0, 0)' &&
+        [border.borderLeftWidth,border.borderRightWidth,border.borderBottomWidth].every(w=>parseFloat(w)===0),
+      divider:index===0 || (border.borderTopStyle==='solid' && parseFloat(border.borderTopWidth)===1 &&
+        name.top-previous.bottom>=24),
       widths:inputs.map(ctrl=>ctrl.getBoundingClientRect().width),
       actions:[...drop.querySelectorAll('button')].map(btn=>btn.getAttribute('aria-label'))
     }
   }))
   for (const item of dimensions) {
-    assert.ok(item.outlined && (item.separation===null || item.separation>=12),JSON.stringify(item))
-    assert.ok(item.header>=36 && item.inset>=12 && item.gap>=10 && item.end>=12,JSON.stringify(item))
+    assert.ok(item.plain && item.divider,'白底、组间细线和留白 '+JSON.stringify(item))
+    assert.ok(item.aligned && item.separate,'名称、地址与数量对齐且不重叠 '+JSON.stringify(item))
     assert.ok(item.widths.length && item.widths.every(w=>w>=216 && w<=256),JSON.stringify(item))
     assert.equal(item.actions.length,1)
     assert.match(item.actions[0],/^移除/)

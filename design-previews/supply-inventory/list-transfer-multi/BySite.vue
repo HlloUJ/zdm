@@ -57,9 +57,9 @@ const stockGroups=computed(()=>stockTypes.map(type=>({
         </div>
       </section>
     </section>
-    <section class="entry-panel alloc-destinations" :class="{ 'alloc-paired':paired }" :key="'to-'+site.name" :aria-label="site.name+'的调入地点和备注'">
+    <section class="entry-panel alloc-destinations" :class="{ 'alloc-paired':paired }" :key="'to-'+site.name" :aria-label="site.name+'的调入位置和备注'">
       <div class="alloc-between alloc-title">
-        <h3>调入地点<span class="site-count">{{b.shown.length}} 处</span></h3>
+        <h3>调入位置<span class="site-count">{{b.shown.length}} 处</span></h3>
         <AddTarget/>
       </div>
       <Grid/>
