@@ -73,7 +73,7 @@ async function shot(name) {
 async function add(site) {
   const editor = el('.alloc-editor:visible')
   await transfer.locator('[data-add-target]').click()
-  await click(editor.locator('[data-place]'), site === warehouse ? '装点猫仓库' : '装点猫门店')
+  await click(editor.locator('[data-place]'), [warehouse,home].includes(site) ? '装点猫仓库' : '装点猫门店')
   await editor.locator('[data-site] input').click()
   await click(el('.t-select__list:visible'), site)
   await editor.locator('[data-address]').waitFor()
@@ -184,14 +184,14 @@ async function integrated() {
   console.log('配件各入口、切换商品类型、刷新还原模拟数据通过')
 }
 
-// Reuse the approved framing so the entry and confirmation can be compared directly.
+// Compare the complete preview and the standalone dialog at the same viewport.
 async function compare(panel, name) {
   const box = await panel.boundingBox()
   const clip = {x:Math.floor(box.x)-12, y:Math.floor(box.y)-12,
     width:Math.ceil(box.width)+25, height:Math.ceil(box.height)+25}
   const current = await page.screenshot({clip, animations:'disabled', caret:'hide'})
-  const approved = await readFile(new URL('../list-transfer-multi/review/'+name+'.png', import.meta.url))
-  console.log(name, '与已确认调拨稿截图一致', current.equals(approved))
+  const standalone = await readFile(new URL('../list-transfer-multi/review/'+name+'.png', import.meta.url))
+  console.log(name, '与独立调拨预览截图一致', current.equals(standalone))
 }
 
 async function views() {
@@ -213,7 +213,7 @@ async function views() {
   await shot('transfer')
   await open('?sample=entry-origin#finished/transfer-mixed',1425,860)
   await incoming.waitFor()
-  await compare(transfer,'08-v17')
+  await compare(transfer,'entry-assigned')
   await submit(transfer,'调拨')
   await review.waitFor()
   await ready()
@@ -254,6 +254,45 @@ async function views() {
   console.log('确认稿分组、悬停浅灰、组内虚线、长表无滚动条及历史对比参数隔离通过')
 }
 
+async function checkCards(...values) {
+  assert.deepEqual(await transfer.locator('[data-assigned] > span:last-child').allInnerTexts(), values)
+  assert.equal(await incoming.locator('.alloc-max,[id$="-max"]').count(),0)
+  assert.doesNotMatch(await transfer.locator('.alloc-destinations').innerText(),/（可调拨数）/)
+  assert.ok(await incoming.locator('[data-balance] input').evaluateAll(inputs=>inputs.every(input=>{
+    const description = document.getElementById(input.getAttribute('aria-describedby'))
+    return input.getAttribute('aria-invalid')==='true'
+      ? description?.getAttribute('role')==='alert'
+      : description?.dataset.assigned===input.closest('[data-balance]').dataset.balance
+  })))
+}
+
+async function singleDestination() {
+  await open('#finished/transfer',1425,860)
+  const origin = name => transfer.locator('[data-origin="'+name+'"]').click()
+  await checkCards('0 / 6')
+  await origin('泉州旗舰店')
+  await checkCards('0 / 2')
+  await add(warehouse)
+  await checkCards('0 / 2')
+  await newest.first().fill('1')
+  await checkCards('1 / 2')
+  await origin(factory)
+  await checkCards('0 / 4','0 / 18')
+  await add(home)
+  await newest.first().fill('1')
+  await checkCards('1 / 4','0 / 18')
+  await newest.last().fill('1')
+  await checkCards('1 / 4','1 / 18')
+  await origin('泉州旗舰店')
+  await checkCards('1 / 2')
+  await origin(factory)
+  await checkCards('1 / 4','1 / 18')
+  await shot('transfer-single')
+  await submit(transfer,'移除'+home)
+  await checkCards('0 / 4','0 / 18')
+  console.log('未添加、单个位置、切换与移除后每块库存始终显示累计调拨，数量框无后缀')
+}
+
 // The last increase, not the order of the destination cards, identifies the field to correct.
 async function allocationLimits() {
   const move = transfer.getByRole('button',{name:'调拨',exact:true})
@@ -262,7 +301,6 @@ async function allocationLimits() {
   const field = (index,line='0') => drops.nth(index).locator('[data-balance="'+line+'"] input')
   const message = incoming.locator('.alloc-amount .error')
   const invalid = incoming.locator('input[aria-invalid="true"]')
-  const limits = () => incoming.locator('.alloc-max').allInnerTexts()
   const used = key => transfer.locator('[data-assigned="'+key+'"] b').innerText()
   async function checkError(input, amount, limit) {
     assert.equal(await invalid.count(),1)
@@ -279,7 +317,7 @@ async function allocationLimits() {
   await page.waitForURL(url.href+'?sample=overflow#finished/transfer-mixed')
   await incoming.waitFor()
   await checkError(field(0),7,6)
-  assert.deepEqual(await limits(),['/6（可调拨数）','/6（可调拨数）'])
+  await checkCards('7 / 6')
   assert.deepEqual(await numbers(incoming.locator('.alloc-subtotal b')),[3,4])
   assert.deepEqual(await numbers(transfer.locator('[data-summary] b,[data-summary] strong')),[1,2,7,0,7])
   await shot('transfer-overflow')
@@ -290,7 +328,7 @@ async function allocationLimits() {
   await field(0).fill('1')
   await field(1).fill('1')
   assert.equal(await used(0),'2')
-  assert.deepEqual(await limits(),['/6（可调拨数）','/6（可调拨数）'])
+  await checkCards('2 / 6')
   await field(0).fill('4')
   await field(1).fill('5')
   await checkError(field(1),9,6)
@@ -333,6 +371,7 @@ async function allocationLimits() {
 }
 
 try {
+  await singleDestination()
   await allocationLimits()
   await integrated()
   await views()

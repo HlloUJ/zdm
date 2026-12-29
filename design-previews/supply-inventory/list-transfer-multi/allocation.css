@@ -8,11 +8,10 @@
 .alloc-scroll { min-width:0; min-height:110px; flex:1 1 0 }
 .alloc-blank { display:grid; place-items:center; flex:1 0 110px }
 .alloc-strong { font:var(--td-font-mark-medium); color:var(--ink); overflow-wrap:anywhere }
-.alloc-sub, .alloc-max, .alloc .detail-secondary, .alloc-review .detail-secondary { color:var(--muted); font:var(--small) }
+.alloc-sub, .alloc .detail-secondary, .alloc-review .detail-secondary { color:var(--muted); font:var(--small) }
 .alloc-error { color:var(--td-error-color); font:var(--small) }
 .alloc-amount { min-width:0 }
 .alloc-amount .error { display:block; white-space:normal; overflow-wrap:anywhere }
-.alloc .alloc-max { white-space:nowrap; font-variant-numeric:tabular-nums }
 .alloc-note { flex:none; margin-top:28px }
 .alloc .batch { gap:10px; flex-wrap:wrap }
 .alloc-body { display:flex; flex-direction:column }

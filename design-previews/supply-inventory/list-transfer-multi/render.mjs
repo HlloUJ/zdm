@@ -28,6 +28,12 @@ const home = '装点猫中心仓', factory = '福建石材厂仓库', store = '�
 const selectOption = name => el('.t-select__list:visible').getByText(name, {exact:true}).click()
 const subtotals = async () => (await ui('.alloc-subtotal').allInnerTexts()).map(t=>t.replace(/\s+/g,' '))
 const summary = async () => (await ui('[data-summary] b, [data-summary] strong').allInnerTexts()).map(Number)
+async function assertAssigned(...expected) {
+  const values=await ui('[data-assigned] > span:last-child').allInnerTexts()
+  assert.deepEqual(values,expected)
+  assert.equal(await ui('.alloc-amount .alloc-max, .alloc-amount [id$="-max"]').count(),0)
+  assert.doesNotMatch(await ui('.alloc-destinations').innerText(),/（可调拨数）/)
+}
 async function ready() {
   await page.mouse.move(2,2)
   await page.evaluate(async () => {
@@ -339,7 +345,7 @@ async function checkEdges(){
   await origin(home).click()
   await removeTarget(second)
   assert.equal(await qtyAt(1,0).inputValue(),'2')
-  assert.equal(await ui('.alloc-max').innerText(),'/6（可调拨数）')
+  await assertAssigned('2 / 6')
   assert.deepEqual(await summary(),[2,1,3,0,3])
   await note.fill('仅中心仓备注')
   await go()
@@ -551,7 +557,8 @@ async function checkOriginReview() {
   assert.equal(await btn('确认调拨').count(),0)
   assert.ok(await btn('调拨').isEnabled())
   assert.deepEqual(await summary(),[2,3,4,1,5])
-  await shot('08-v17')
+  await assertAssigned('1 / 4','1 / 2')
+  await shot('entry-assigned')
   const paid=ui('[data-drop] input').first()
   await paid.fill('5')
   assert.ok(await btn('调拨').isDisabled())
@@ -665,12 +672,9 @@ async function checkAnnotatedViews() {
   await modalButton(issue,'取消').click()
   await first.getByText('详情',{exact:true}).click()
   await el('[data-transfer="'+home+'"][data-source="0"]').click()
-  const limitStyle=locator=>locator.evaluate(e=>{
-    const style=getComputedStyle(e)
-    return [e.innerText,style.fontSize,style.color,style.lineHeight,style.fontVariantNumeric,style.whiteSpace]
-  })
-  const suffix=await limitStyle(el('.transfer-preview:visible #transfer-limit'))
+  assert.equal(await el('.transfer-preview:visible #transfer-limit').innerText(),'/6（可调拨数）')
   await open('finished/transfer',viewport)
+  await assertAssigned('0 / 6')
   const initial=await checkColumns(dialog)
   assert.ok(initial.listHeight>=200,JSON.stringify(initial))
   await shot('blank-compact')
@@ -679,14 +683,12 @@ async function checkAnnotatedViews() {
   await add(target)
   await qtyAt(1,0).focus()
   assert.equal(await qtyAt(1,0).getAttribute('placeholder'),'请输入调拨数量')
-  assert.deepEqual(await limitStyle(ui('.alloc-max')),suffix)
+  await assertAssigned('0 / 6')
   assert.deepEqual(await checkColumns(dialog),initial)
   await shot('single')
   await qtyAt(1,0).fill('2')
   await add(second)
-  const sharedLimit=['/6（可调拨数）','/6（可调拨数）']
-  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),sharedLimit)
-  assert.equal(await ui('[data-assigned] b').innerText(),'2')
+  await assertAssigned('2 / 6')
   const addresses=ui('.alloc-incoming .site-address')
   assert.equal(await addresses.count(),2)
   for (const address of await addresses.all()) {
@@ -694,11 +696,9 @@ async function checkAnnotatedViews() {
     assert.equal(await address.innerText(),await address.getAttribute('title'))
   }
   await qtyAt(2,0).fill('4')
-  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),sharedLimit)
-  assert.equal(await ui('[data-assigned] b').innerText(),'6')
+  await assertAssigned('6 / 6')
   await qtyAt(2,0).fill('')
-  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),sharedLimit)
-  assert.equal(await ui('[data-assigned] b').innerText(),'2')
+  await assertAssigned('2 / 6')
   console.log('三个弹框左侧文案及单位、详情调拨后缀、共享可调拨上限与合计更新通过')
   await note.fill(homeNote)
   const before=await checkColumns(dialog)
@@ -789,6 +789,7 @@ async function checkStockPresentation(){
   await expectOrigin(factory,'海禾石材园',[7,3,4,4,0],true)
   assert.deepEqual(await stock.locator('dd').allInnerTexts(),['5','1','4','2','2','0'])
   await add(target)
+  await assertAssigned('0 / 4','0 / 0')
   assert.ok(await qtyAt(1,3).isDisabled())
   console.log('调拨按购买状态分块，库存数值和备注与出库一致，锁定数量禁止调出')
 }
