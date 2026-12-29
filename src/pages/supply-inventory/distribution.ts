@@ -29,11 +29,19 @@ function bySite(positions:Position[]){
 export type SiteBalance=ReturnType<typeof bySite>[number]
 
 export function distribution(positions:Position[]){
-  const groups=places.map(name=>{
+  const groups=places.flatMap(name=>{
+    // A stocktake can leave reservations at an empty site. Filter locations, not ledger totals.
     const matching=positions.filter(row=>row.place===name)
-    return {name,sites:bySite(matching),entries:matching.length,...sum(matching)}
+    const sites=bySite(matching).filter(site=>site.total>0)
+    if (!sites.length) return []
+    const entries=sites.reduce((count,site)=>count+site.rows.length,0)
+    return [{name,sites,entries,...sum(matching)}]
   })
-  const overall={name:locationScopes[0],sites:groups.flatMap(group=>group.sites),entries:positions.length,...sum(groups)}
+  if (!groups.length) return []
+  const overall={
+    name:locationScopes[0], sites:groups.flatMap(group=>group.sites),
+    entries:groups.reduce((count,group)=>count+group.entries,0), ...sum(positions),
+  }
   return [overall,...groups]
 }
 export type LocationSummary=ReturnType<typeof distribution>[number]

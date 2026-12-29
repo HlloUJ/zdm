@@ -24,7 +24,8 @@ async function checkPositiveQuantity(amount: Locator) {
   await amount.clear();
 }
 
-async function openInventory(page: Page, kind: 'finished' | 'accessory', unpaid = false) {
+async function openInventory(page: Page, kind: 'finished' | 'accessory',
+  { unpaid = false, first = false, paged = false } = {}) {
   await page.addInitScript(() => {
     localStorage.setItem('zdm-admin-token', 'dev-token');
     localStorage.setItem('zdm-admin-user', JSON.stringify({
@@ -36,17 +37,28 @@ async function openInventory(page: Page, kind: 'finished' | 'accessory', unpaid 
     name, ref: 'warehouse:' + (index + 1), place: '装点猫仓库', custodian: '', address: '泉州市', contact: '', phone: '',
   }));
   const writes: unknown[] = [];
-  const balances = sites.map((site, index) => ({
+  const balances = (first ? [] : sites).map((site, index) => ({
     id: index + 1, skuId: 101, site, provider: unpaid && !index ? '测试工厂' : '',
     providerKey: unpaid && !index ? 'supplier:1' : '', quantity: index ? 2 : 8, locked: index ? 0 : 2,
   }));
   const snapshot = {
     products: { records: [{ id: 101, productId: 55, name: '测试商品', label: '白', photo: null, revision: 7 }], total: 1, page: 1 },
     photos: {}, balances, directory: { sites, parties: [{key:'supplier:1',name:'测试工厂',type:'供应商'}] },
-    holds: [{ balanceId: 1, number: 'XS000001', store: '泉州旗舰店', responsible: '林晓', phone: '100 0000 0000', quantity: 2 }],
+    holds: first ? [] : [{ balanceId: 1, number: 'XS000001', store: '泉州旗舰店', responsible: '林晓', phone: '100 0000 0000', quantity: 2 }],
   };
   await page.route('**/api/admin/supply-inventory/' + kind + '**', route => {
     const request = route.request();
+    const url = new URL(request.url());
+    if (paged && url.pathname.endsWith('/' + kind)) {
+      const keyword = url.searchParams.get('keyword');
+      const current = Number(url.searchParams.get('page'));
+      const product = snapshot.products.records[0];
+      const extra = { ...product, name: '石桌', productId: 66, id: 111 };
+      const hits = keyword ? [extra].filter(row => [row.name, row.productId, row.id].some(v => String(v).includes(keyword)))
+        : [...Array.from({ length: 10 }, (_, i) => ({ ...product, id: product.id + i })), extra];
+      const products = { records: hits.slice((current - 1) * 10, current * 10), total: hits.length, page: current };
+      return route.fulfill({ json: { code: 0, data: { ...snapshot, products } } });
+    }
     if (request.url().includes('/history?')) {
       return route.fulfill({ json: { code: 0, data: { total: 1, page: 1, records: [{
         id: 8, action: '购买变更', warehouse: '中心仓', before: 8, after: 8, provider: '测试工厂',
@@ -57,6 +69,10 @@ async function openInventory(page: Page, kind: 'finished' | 'accessory', unpaid 
       const body = request.postDataJSON();
       writes.push(body);
       for (const line of body.lines) {
+        if (first && !balances.some(b => b.site.ref === line.siteRef)) {
+          const site = sites.find(item => item.ref === line.siteRef)!;
+          balances.push({ id: balances.length + 1, skuId: 101, site, provider: '', providerKey: '', quantity: 0, locked: 0 });
+        }
         const balance = balances.find(b => b.id === line.balanceId || b.site.ref === line.siteRef)!;
         if (body.action === '购买变更') {
           balance.providerKey = line.providerKey;
@@ -66,14 +82,90 @@ async function openInventory(page: Page, kind: 'finished' | 'accessory', unpaid 
         balance.quantity = body.action === '盘点' ? line.quantity : balance.quantity + line.quantity;
       }
       const total = balances.reduce((sum, b) => sum + b.quantity, 0);
-      return route.fulfill({ json: { code: 0, data: { total, available: total - 2 } } });
+      return route.fulfill({ json: { code: 0, data: { total, available: total - (first ? 0 : 2) } } });
     }
     return route.fulfill({ json: { code: 0, data: snapshot } });
   });
   await page.goto('/supply-chain/' + (kind === 'finished' ? 'finished-stock' : kind) + '-inventory');
-  await expect(page.locator('[data-total="101"]')).toHaveText('10');
-  await expect(page.locator('[data-available="101"]')).toHaveText('8');
+  await expect(page.locator('[data-total="101"]')).toHaveText(first ? '0' : '10');
+  await expect(page.locator('[data-available="101"]')).toHaveText(first ? '0' : '8');
   return writes;
+}
+
+for (const kind of ['finished', 'accessory'] as const) {
+  test(kind + ' 列表按名称和两种 ID 即时查询，回到第一页并支持清除', async ({ page }) => {
+    await openInventory(page, kind, { paged: true });
+    const main = page.locator('main.stock-page');
+    const input = main.getByPlaceholder('请输入商品名称/商品ID/规格ID');
+    await expect(main.getByRole('button', { name: /查询|重置/ })).toHaveCount(0);
+    await main.locator('.t-pagination__number').getByText('2', { exact: true }).click();
+    await expect(main.locator('[data-total="101"]')).toHaveCount(0);
+    await expect(main.locator('[data-total="111"]')).toBeVisible();
+    for (const keyword of ['石桌', '66', '111']) {
+      const sent = page.waitForRequest(request => {
+        const url = new URL(request.url());
+        return url.pathname.endsWith('/supply-inventory/' + kind) && url.searchParams.get('keyword') === keyword;
+      });
+      await input.fill(' ' + keyword + ' ');
+      expect(new URL((await sent).url()).searchParams.get('page')).toBe('1');
+      await expect(main.locator('[data-total="111"]')).toBeVisible();
+      await expect(main.locator('.t-pagination__number.t-is-current')).toHaveText('1');
+    }
+    await input.fill('无此商品');
+    await expect(main.getByText('没有找到对应商品')).toBeVisible();
+    await input.hover();
+    await main.locator('.t-input__suffix-clear').click();
+    await expect(input).toHaveValue('');
+    await expect(main.locator('[data-total="101"]')).toBeVisible();
+  });
+
+  test(kind + ' 无库存时隐藏空分类，首次从分栏新增地点并在保存后显示有货地点', async ({ page }) => {
+    const writes = await openInventory(page, kind, { first: true });
+    const detail = page.locator('[data-detail="101"]');
+    const locations = page.getByRole('navigation', { name: '按存放位置查看库存' });
+    await detail.click();
+    await expect(page.getByText('该规格暂无库存')).toBeVisible();
+    await expect(locations).toHaveCount(0);
+    await page.locator('[data-back-to-list]').click();
+    await page.locator('[data-actions="101"]').getByText('入库').click();
+    const dialog = page.locator('.split-dialog');
+    const add = dialog.locator('[data-add-site]');
+    const save = dialog.getByRole('button', { name: '确认保存' });
+    const empty = dialog.getByText('请先新增地点，再填写入库数量');
+    await expect(empty).toBeVisible();
+    await expect(save).toBeDisabled();
+    await expect(dialog.locator('[data-qty]')).toHaveCount(0);
+    await add.click();
+    await page.locator('.inbound-new').getByRole('button', { name: '取消' }).click();
+    await expect(empty).toBeVisible();
+    async function addSite(name: string) {
+      await add.click();
+      const form = page.locator('.inbound-new');
+      await form.getByText('装点猫仓库', { exact: true }).click();
+      await form.locator('[data-site] input').click();
+      await page.locator('.t-select-option:visible').getByText(name, { exact: true }).click();
+      await form.getByRole('button', { name: '确认新增' }).click();
+      await expect(dialog.locator('[data-active-site]')).toHaveAttribute('data-active-site', name);
+    }
+    await addSite('周转仓');
+    await dialog.locator('[data-qty="paid"] input').fill('7');
+    await dialog.locator('[data-remove-site]').click();
+    await expect(empty).toBeVisible();
+    await expect(save).toBeDisabled();
+    expect(writes).toEqual([]);
+    await addSite('中心仓');
+    await dialog.locator('[data-qty="paid"] input').fill('3');
+    await expect(dialog.locator('[data-after]')).toHaveText('3');
+    await save.click();
+    await expect(page.locator('[data-total="101"]')).toHaveText('3');
+    expect(writes).toEqual([{ revision: 7, action: '入库', lines: [
+      { siteRef: 'warehouse:1', purchased: true, providerKey: '', quantity: 3, note: '' },
+    ] }]);
+    await detail.click();
+    await expect(locations.locator('[data-group]')).toHaveCount(1);
+    await expect(locations.locator('[data-group="装点猫仓库"]')).toContainText('1 处 · 1 条明细');
+    await expect(page.locator('[data-card="中心仓"]')).toBeVisible();
+  });
 }
 
 test('多地点入库逐处校验备注和数量，合并提交后刷新库存', async ({ page }) => {
@@ -138,7 +230,7 @@ test('配件详情按实际数量盘点，缺货警告不阻止提交，保留�
 
 for (const [kind, wasPaid] of [['finished', false], ['accessory', true]] as const) {
   test(kind + ' 购买变更按明细总数校验，保留锁定和地点合计', async ({ page }) => {
-    const writes = await openInventory(page, kind, !wasPaid);
+    const writes = await openInventory(page, kind, { unpaid: !wasPaid });
     await page.locator('[data-detail="101"]').click();
     await expect(page.locator('[data-overview]').getByText('购买变更')).toHaveCount(0);
     await page.locator('[data-convert="中心仓"]').click();

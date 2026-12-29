@@ -21,7 +21,7 @@ const { rows, active, notes, needsQuantity, used, paid, unpaid, base, sum, overf
   useDirectReceipt(props.product)
 provide(directoryKey,props.product.directory)
 const {lookup}=props.product.directory
-const adding = ref(!rows.value.length)
+const adding = ref(false)
 const attempted = ref(false)
 const list = ref<HTMLElement>()
 const panel = ref<HTMLElement>()
@@ -80,19 +80,22 @@ function finishAdd(destination: Destination) {
   attempted.value = false
   nextTick(() => panel.value?.querySelector<HTMLInputElement>('[data-qty=paid] input')?.focus())
 }
+function focusLocation() {
+  nextTick(() => {
+    const target = activeButton() ?? list.value?.parentElement?.querySelector<HTMLElement>('[data-add-site]')
+    target?.focus()
+  })
+}
 function closeAdd() {
-  if (!rows.value.length) return emit('close')
   adding.value = false
+  focusLocation()
 }
 function remove(row: ReceiptRow) {
   if (!row.added) return
   const index = locations.value.indexOf(row)
   discard(row)
-  if (!rows.value.length) adding.value = true
-  else {
-    active.value = locations.value[Math.min(index, locations.value.length - 1)].id
-    nextTick(() => activeButton()?.focus())
-  }
+  if (locations.value.length) active.value = locations.value[Math.min(index, locations.value.length - 1)].id
+  focusLocation()
 }
 async function submit() {
   attempted.value = true
@@ -113,7 +116,7 @@ async function submit() {
 
 <template>
   <NewSite v-if="adding" :product="product" :rows="rows" @add="finishAdd" @close="closeAdd"/>
-  <AdminFormDialog v-else :visible="true" header="入库" :data="notes" confirm-function="save" :confirm-btn="{loading:saving}"
+  <AdminFormDialog v-else :visible="true" header="入库" :data="notes" confirm-function="save" :confirm-btn="{loading:saving, disabled: !rows.length}"
     :confirmation="{kind:'form',mode:'edit'}" close-on-overlay-click
     width="min(1016px,94vw)" :dialog-style="{display:'flex',flexDirection:'column',maxHeight:'calc(100dvh - 96px)'}"
     dialog-class-name="inventory-dialog receipt-dialog split-dialog" form-layout="custom"
@@ -214,6 +217,7 @@ async function submit() {
               </label>
             </div>
           </div>
+          <t-empty v-else class="entry-empty" title="请先新增地点，再填写入库数量"/>
         </section>
       </div>
       <div class="batch">

@@ -2,8 +2,10 @@
 import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Text as TText, type PrimaryTableCol } from 'tdesign-vue-next'
+import { SearchIcon } from 'tdesign-icons-vue-next'
+import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions'
-import { AdminListPage, adminFeedback, type FilterValues, type ListFilter } from '@/components/foundation'
+import { AdminListLayout, AdminListToolbar, adminFeedback } from '@/components/foundation'
 import { getSafeErrorMessage } from '@/components/foundation/feedback/adminFeedback'
 import AdminTopNav from '@/components/AdminTopNav.vue'
 import AdminSideMenu from '@/components/AdminSideMenu.vue'
@@ -31,13 +33,13 @@ const page=computed(()=>inventoryLinks.find(item=>item.kind===props.kind)!)
 const can=(permission:string)=>hasPermission(getLoginUser(),props.permissionPrefix+'.'+permission)
 const spec=computed(()=>typeof route.query.sku==='string' && /^\d+$/.test(route.query.sku) && can('detail') ? route.query.sku : '')
 const section=computed(()=>String(route.query.tab||'locations'))
-const newView=()=>({ draft:{} as FilterValues, applied:{} as FilterValues, current:1, pageSize:10, offset:0 })
+const newView=()=>({ keyword:'', current:1, pageSize:10, offset:0 })
 const views=reactive({finished:newView(),accessory:newView()})
 const view=computed(()=>views[props.kind])
-const filters:ListFilter[]=[{key:'product',label:'商品',searchScope:'商品名称/商品ID/规格ID'}]
 const rows=shallowRef<Sku[]>([])
 const total=ref(0)
 const loading=ref(false)
+const tableLoading=useDelayedLoading(()=>loading.value)
 const saving=ref(false)
 const detailProduct=shallowRef<Sku>()
 type Modal = {p:Sku;action:'列表入库'} | {p:Sku;action:Operation;position:Position}
@@ -71,7 +73,7 @@ async function load(receipt?:Sku) {
       if(receipt) modal.value={p,action:'列表入库'}
       else detailProduct.value=p
     } else {
-      const data=await listInventory(kind,String(state.applied.product||''),state.current,state.pageSize,signal)
+      const data=await listInventory(kind,state.keyword.trim(),state.current,state.pageSize,signal)
       if (signal.aborted) return
       rows.value=data.products.records.map(product=>toSku(data,product,kind))
       total.value=data.products.total
@@ -100,14 +102,12 @@ watch([()=>props.kind,spec],()=>{
 },{immediate:true})
 onBeforeUnmount(()=>reader?.abort())
 
-function search() {
-  view.value.applied={...view.value.draft}
-  view.value.current=1
+function search(value:string|number) {
+  const state=view.value
+  state.keyword=String(value ?? '')
+  state.current=1
+  state.offset=0
   void load()
-}
-function clearQuery() {
-  view.value.draft={}
-  search()
 }
 function changePage(info:{current:number;pageSize:number}) {
   const state=view.value
@@ -130,7 +130,7 @@ const columns = computed<PrimaryTableCol[]>(() => [
   { colKey: 'operation', title: '操作', width: compact.value ? 96 : 104, fixed: 'right' },
 ])
 const table = computed(() => ({
-  data: rows.value, loading: loading.value, disableDataPage: true, columns: columns.value, size: compact.value ? 'small' as const : 'medium' as const,
+  data: rows.value, loading: tableLoading.value, disableDataPage: true, columns: columns.value, size: compact.value ? 'small' as const : 'medium' as const,
   rowKey: 'specId', hover: true,
   verticalAlign: 'top' as const,
   // Keep the native table header below the admin shell's sticky navigation.
@@ -178,42 +178,55 @@ provide(inventoryKey,{can,save,saving})
       <AdminSideMenu />
       <main class="page zdm-admin-responsive-page stock-page">
         <template v-if="!spec">
-          <AdminListPage :key="page.path" v-model:filter-values="view.draft" :filters="filters" :table-props="table"
-            @search="search" @reset="clearQuery" @page-change="changePage">
-            <template #product="{row}"><Product :p="row" /></template>
-            <template #spec="{row}">
-              <div class="spec-name">{{row.spec}}</div>
-              <div class="sku-code stock-id" :data-spec-id="row.specId">
-                规格ID：<span class="stock-id-value">{{row.specId}}<ProductIdCopy kind="规格" :value="row.specId" /></span>
-              </div>
+          <AdminListLayout :key="page.path">
+            <template #toolbar>
+              <AdminListToolbar has-actions>
+                <div class="stock-search">
+                  <t-input :value="view.keyword" clearable aria-label="搜索商品名称、商品ID或规格ID"
+                    data-query-search-scope="商品名称/商品ID/规格ID" placeholder="请输入商品名称/商品ID/规格ID" @change="search">
+                    <template #prefixIcon><SearchIcon /></template>
+                  </t-input>
+                </div>
+              </AdminListToolbar>
             </template>
-            <template #total="{row}">
-              <t-tooltip :content="breakdown(row,'total')">
-                <span class="stock-figure" :data-total="row.id">{{count(row)}}</span>
-              </t-tooltip>
+            <template #table>
+              <t-table v-bind="table" @page-change="changePage">
+                <template #product="{row}"><Product :p="row" /></template>
+                <template #spec="{row}">
+                  <div class="spec-name">{{row.spec}}</div>
+                  <div class="sku-code stock-id" :data-spec-id="row.specId">
+                    规格ID：<span class="stock-id-value">{{row.specId}}<ProductIdCopy kind="规格" :value="row.specId" /></span>
+                  </div>
+                </template>
+                <template #total="{row}">
+                  <t-tooltip :content="breakdown(row,'total')">
+                    <span class="stock-figure" :data-total="row.id">{{count(row)}}</span>
+                  </t-tooltip>
+                </template>
+                <template #locked="{row}">
+                  <t-tooltip :content="breakdown(row,'locked')">
+                    <span class="stock-figure" :data-locked="row.id">{{locked(row)}}</span>
+                  </t-tooltip>
+                </template>
+                <template #available="{row}">
+                  <t-tooltip :content="breakdown(row,'available')">
+                    <TText class="stock-figure" :theme="available(row) <= 0 ? 'warning' : undefined" :data-available="row.id">{{available(row)}}</TText>
+                  </t-tooltip>
+                </template>
+                <template #operation="{row}">
+                  <t-space :data-actions="row.id" :break-line="compact" class="list-actions">
+                    <t-link :theme="buttonTheme('view')" hover="color" v-if="can('detail')" :href="href(row)" @click.prevent="detail(row)" :data-detail="row.specId">详情</t-link>
+                    <t-link :theme="buttonTheme('edit')" hover="color" href="#" v-if="can('inbound')" @click.prevent="load(row)">入库</t-link>
+                  </t-space>
+                </template>
+                <template #empty>
+                  <t-empty description="没有找到对应商品">
+                    <template #action><t-link theme="primary" href="#" @click.prevent="search('')">清空查询条件</t-link></template>
+                  </t-empty>
+                </template>
+              </t-table>
             </template>
-            <template #locked="{row}">
-              <t-tooltip :content="breakdown(row,'locked')">
-                <span class="stock-figure" :data-locked="row.id">{{locked(row)}}</span>
-              </t-tooltip>
-            </template>
-            <template #available="{row}">
-              <t-tooltip :content="breakdown(row,'available')">
-                <TText class="stock-figure" :theme="available(row) <= 0 ? 'warning' : undefined" :data-available="row.id">{{available(row)}}</TText>
-              </t-tooltip>
-            </template>
-            <template #operation="{row}">
-              <t-space :data-actions="row.id" :break-line="compact" class="list-actions">
-                <t-link :theme="buttonTheme('view')" hover="color" v-if="can('detail')" :href="href(row)" @click.prevent="detail(row)" :data-detail="row.specId">详情</t-link>
-                <t-link :theme="buttonTheme('edit')" hover="color" href="#" v-if="can('inbound')" @click.prevent="load(row)">入库</t-link>
-              </t-space>
-            </template>
-            <template #empty>
-              <t-empty description="没有找到对应商品">
-                <template #action><t-link theme="primary" href="#" @click.prevent="clearQuery">清空查询条件</t-link></template>
-              </t-empty>
-            </template>
-          </AdminListPage>
+          </AdminListLayout>
         </template>
         <StockDetail v-if="detailProduct" :key="detailProduct.specId+'-'+detailProduct.revision"
           :section="section" :product="detailProduct" :back="page.path"
@@ -229,6 +242,10 @@ provide(inventoryKey,{can,save,saving})
 </template>
 
 <style scoped>
+.stock-search { width:clamp(252px,20vw,348px); }
+@media (max-width:1279px) {
+  .stock-search { width:min(240px,64vw); }
+}
 .stock-page .list-actions { row-gap:var(--td-comp-margin-xs); white-space:nowrap; }
 .stock-figure { cursor:help; }
 .spec-name { word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }

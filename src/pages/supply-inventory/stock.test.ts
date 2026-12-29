@@ -3,6 +3,7 @@ import type { InventorySite, Snapshot } from '@/services/supplyInventory'
 import { fill, useDirectReceipt } from './draft'
 import { available, count, locked, toSku } from './stock'
 import { describe as details } from './detail'
+import { distribution } from './distribution'
 import { receiptLine } from './receive'
 import { transferPreview } from './transfer'
 
@@ -34,6 +35,32 @@ describe.each(['finished','accessory'] as const)('%s stock', kind => {
     expect(transferPreview(sku,info.positions[0],target,2)).toEqual([
       {name:'中心仓',before:8,after:6}, {name:'中心仓 2',before:2,after:4},
     ])
+  })
+  it('shows only stocked sites and categories, including stock fully reserved by orders', () => {
+    const balances = snapshot.balances.map((row, index) => ({
+      ...row, quantity:index === 2 ? 2 : 0, locked:index === 2 ? 2 : row.locked,
+    }))
+    const info = details(toSku({...snapshot, balances}, product, kind))
+    const groups = distribution(info.positions)
+    expect(groups.map(g=>g.name)).toEqual(['总体汇总', '装点猫仓库'])
+    expect(info.balance).toEqual({total:2,locked:3,available:-1})
+    for (const group of groups) {
+      expect(group).toMatchObject({entries:1,...info.balance})
+      expect(group.sites.map(s=>s.warehouse)).toEqual(['中心仓 2'])
+      expect(group.sites[0]).toMatchObject({total:2,locked:2,available:0})
+    }
+    expect(info.orders[0].position).toMatchObject({warehouse:'中心仓',total:0,locked:1})
+    expect(distribution(info.positions.filter(row=>row.total===0))).toEqual([])
+    expect(distribution([])).toEqual([])
+  })
+  it('counts a stocked location once across purchase states and keeps categories separate', () => {
+    const positions = details(sku).positions
+    positions[2].place = '装点猫门店'
+    const [all, warehouse, store] = distribution(positions)
+    expect(all).toMatchObject({total:10,entries:3})
+    expect(all.sites).toHaveLength(2)
+    expect(warehouse).toMatchObject({name:'装点猫仓库',total:8,entries:2})
+    expect(store).toMatchObject({name:'装点猫门店',total:2,entries:1})
   })
   it('blocks all rows for a note alone or supplier omission and submits one line per entered purchase state', () => {
     const draft = useDirectReceipt(sku)

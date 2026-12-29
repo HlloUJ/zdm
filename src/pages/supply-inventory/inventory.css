@@ -196,6 +196,7 @@
 }
 .split-receipt :is(.site-options, .entry-panel, textarea)::-webkit-scrollbar {display: none}
 .split-receipt :is(.site-options, .entry-panel) {overflow-y: auto; min-height: 0; min-width: 0}
+.split-receipt .entry-empty {display: grid; align-content: center; min-height: 100%}
 .browser-heading, .option-main, .option-meta, .entry-heading {
   display: flex;
   align-items: center;
