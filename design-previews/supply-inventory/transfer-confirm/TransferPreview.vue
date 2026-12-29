@@ -10,8 +10,10 @@ const Review = import.meta.env.INCOMING_REVIEW ? IncomingReview : TabbedReview
 const reviewWidth = import.meta.env.INCOMING_REVIEW ? 'min(1104px,94vw)' : undefined
 
 const props=defineProps<{product:Sku;example:boolean}>()
-const example = props.example && props.product.id==='C100826' && !new URLSearchParams(location.search).has('sample')
-const draft = useDraft(props.product, props.example && !example)
+const sample = new URLSearchParams(location.search).get('sample')
+const showIncomingExample = props.example && props.product.id==='C100826' &&
+  (sample==='confirm-incoming' || (import.meta.env.CONFIRM_PREVIEW && sample===null))
+const draft = useDraft(props.product, props.example && !showIncomingExample)
 
 function send(from:string,site:string,paid:number,unpaid=0) {
   draft.origin=from
@@ -24,7 +26,7 @@ function send(from:string,site:string,paid:number,unpaid=0) {
     if(n) draft.setAmount(drop,line,String(n))
   }
 }
-if (example) {
+if (showIncomingExample) {
   send('装点猫中心仓','厦门周转仓',3)
   send('装点猫中心仓','泉州旗舰店',1)
   send('装点猫中心仓','厦门湖里店',1)

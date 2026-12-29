@@ -2,7 +2,7 @@
 
 ## 单表 · 按调入地点汇总
 
-[打开单表设计稿](review/incoming.html) · [查看弹框效果图](review/incoming.png) · [长明细示例](review/incoming.html?sample=confirm-scroll#finished/transfer-mixed)
+[打开出库与调拨完整设计稿](../complete/review/index.html) · [单独查看确认单表](review/incoming.html) · [查看弹框效果图](review/incoming.png) · [长明细示例](review/incoming.html?sample=confirm-scroll#finished/transfer-mixed)
 
 [单表组件](IncomingReview.vue)沿用 08-B 的模拟调拨与确认操作。同一调入地点共用一处地址、调入小计和库存变化。「调出数量」列显示各来源发往该地点的数量，混合购买状态的数量与供货方分别展示。「调入地库存变化」从原库存算起，先加上本批调入总量。若同一地点也调出库存，再从调入后的小计扣除本批调出总量，「最终入库」下方的蓝色数字表示本批调拨后该地点的库存。中间值仅用于解释整批计算。
 
@@ -17,11 +17,11 @@ node dev/task-timing.mjs measure 074 development -- node design-previews/supply-
 node dev/task-timing.mjs measure 074 validation -- node design-previews/supply-inventory/transfer-confirm/render.mjs --incoming
 ```
 
-## 双视图 · 调拨明细与库存变化
+## 历史双视图 · 调拨明细与库存变化
 
-[打开调拨明细](review/index.html) · [直接查看库存变化](review/stock.html) · [原完整稿](../complete/review/index.html)
+[打开调拨明细](review/index.html) · [直接查看库存变化](review/stock.html)
 
-这是供评审的独立设计建议，使用 08-B 的录入、校验和离线模拟库存。原完整稿的预览文件保持不变。
+双视图保留供对照。完整设计稿采用上方按调入地点汇总的单表。
 
 - [调拨明细](review/details.png)按调出地点分组。每个调入地点在组内占一行，右侧显示这条路线的调拨数量。有多种购买状态时，分别列出数量和供货方。
 - [库存变化](review/stock.png)按地点汇总。一处地点在本批次中无论参与多少次都只计算一次。调拨后库存等于调拨前库存加调入减调出，前后可调拨数均扣除锁定库存。表尾只汇总本批涉及的地点。

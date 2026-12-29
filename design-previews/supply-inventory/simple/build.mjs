@@ -38,11 +38,12 @@ const bundle = await build({
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),
     'import.meta.env.COMPLETE_INVENTORY': JSON.stringify(complete || confirmPreview),
-    'import.meta.env.INCOMING_REVIEW': JSON.stringify(incomingReview),
+    'import.meta.env.INCOMING_REVIEW': JSON.stringify(complete || incomingReview),
+    'import.meta.env.CONFIRM_PREVIEW': JSON.stringify(confirmPreview),
   },
   build: { write:false, cssCodeSplit:false, reportCompressedSize:false,
-    // The complete preview uses the same cumulative entry and components as 08-B.
-    lib: {entry: resolve(here,complete ? '../list-transfer-multi' : directory,flows?'flows.ts':'main.ts'), name:'SupplyInventoryPreview', formats:['iife']} }
+    // Both final previews use the same issue, transfer entry and incoming confirmation components.
+    lib: {entry: resolve(here,complete ? '../transfer-confirm' : directory,flows?'flows.ts':'main.ts'), name:'SupplyInventoryPreview', formats:['iife']} }
 })
 const output = (Array.isArray(bundle) ? bundle[0] : bundle).output
 const css = output.find(i => i.fileName.endsWith('.css')).source

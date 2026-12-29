@@ -1,6 +1,8 @@
 # 074 供应链库存管理完整设计稿
 
-[打开交互设计稿](review/index.html)
+[打开出库与调拨完整设计稿](review/index.html)
+
+从同一行选择「出库」或「调拨」。两个入口共享这一规格的模拟库存，出库会扣减库存，调拨只改变库存分布。想直接查看填好的示例，可打开同一文件中的[多地点出库](review/index.html#finished/issue-mixed)、[调拨录入](review/index.html#finished/transfer-mixed)和[调拨确认](review/index.html?sample=confirm-incoming#finished/transfer-mixed)。
 
 只需打开一个 HTML 文件。默认显示成品现货，左侧「库存管理」可切换至配件。列表第一行的「岩板圆餐桌」包含三处库存，选择「福建石材厂仓库」可同时体验已购买和未购买两种库存。模拟操作在同一页面内联动，刷新即可还原。页面不连接业务接口。
 
@@ -15,7 +17,7 @@
 | [出库](review/index.html#finished/issue-mixed) | 按存储地点填写可售范围内的数量，备注分别保留。 | [多地点出库](review/issue.png) |
 | [调拨](review/index.html#finished/transfer-mixed) | 左侧选调出位置，中间核对库存，右侧添加调入地点和数量。每处调出位置独立保存备注，新添加的调入位置排在最上面。 | [单个调入位置](review/transfer-single.png) · [多个调入位置](review/transfer.png) |
 | [调拨超限示例](review/overflow.html) | 中心仓可调拨 6 张，泉州旗舰店已填 4 张，再给厦门湖里店填 3 张。只有后填的框标红，改成 2 张即可继续。 | [累计超限](review/transfer-overflow.png) |
-| [调拨确认](review/index.html?sample=confirm-origin#finished/transfer-mixed) · [长明细](review/index.html?sample=confirm-scroll#finished/transfer-mixed) | 调出地点下方显示调拨前后的可调拨数，右侧显示调入地总库存变化。组内短虚线，悬停整组浅灰。长明细上下滚动，隐藏滚动条。 | [确认调拨](review/confirm.png) · [双向调拨](review/confirm-available.png) |
+| [调拨确认](review/index.html?sample=confirm-incoming#finished/transfer-mixed) · [进出相抵](review/index.html?sample=confirm-origin#finished/transfer-mixed) · [长明细](review/index.html?sample=confirm-scroll#finished/transfer-mixed) | 单表按调入地点汇总，列出各来源的调出数量和调入地点的库存变化。组内短虚线，悬停整组浅灰。长明细上下滚动，隐藏滚动条。 | [确认调拨](review/confirm.png) · [双向调拨](review/confirm-available.png) |
 
 ## 调出位置与数量校验
 
@@ -27,14 +29,18 @@
 
 ## 确认调拨
 
-调出地点下的「可调拨」不含锁定库存。调拨后的数量等于调拨前可调拨数减去本批调出量，再加上本批调入量。[双向调拨示例](review/confirm-available.png)中，装点猫中心仓总库存 8 张，锁定 2 张，本批调出 6 张、调入 2 张，左侧显示「可调拨 6 → 2」，右侧调入地库存变化显示「8 → 4」。这两处和「调拨数量」列省略单位，调出小计与整批合计保留单位。
+同一调入地点的地址、调入小计和库存变化只显示一次。每个调出地点占一行，「调出数量」只计算该来源发往这里的数量。混合库存按已购买和未购买拆分，未购买的部分显示供货方。合计调拨和表内数量不带商品单位。
+
+[定稿示例](review/confirm.png)中，3 处调出、4 处调入，合计调拨 26。厦门周转仓收到中心仓 3、福建石材厂仓库 7，合计调入 10。泉州旗舰店原库存 2，调入 1 后为 3，再扣除本批调出 2，「最终入库」为 1。只有调入的地点直接展示原库存、调入和最终入库。
+
+可调拨数量只取调拨前的可售库存。「最终入库」显示本批调拨完成后的总库存。[双向调拨示例](review/confirm-available.png)中，中心仓原有 8，调入 2、调出 6 后剩 4，其中锁定 2，下次可调拨 2。
 
 ## 定稿来源
 
 - [库存列表与详情 01](../simple/StockList.vue)和[分栏入库 16](../receipt-split/ReceiptDialog.vue)沿用原有库存稿。[购买变更 02](../purchase-change/PurchaseDialog.vue)沿用 `6d5a9b79` 的双向交互。
 - [列表出库](../list-issue/IssueDialog.vue)沿用 `375e547a` 的确认稿，保留 `33bc7743` 的地点数量文案调整。
-- [列表调拨 08-B](../list-transfer-multi/AllocationDialog.vue)采用 `abef80b9` 的录入弹框和[按调出地点汇总的二次确认](../list-transfer-multi/Review.vue)。
-- [Vue 入口](../list-transfer-multi/main.ts)复用同一份模拟库存。[独立构建](../simple/build.mjs)锁定入库与调拨选版，历史对比稿仍可单独查看。
+- [列表调拨 08-B](../list-transfer-multi/AllocationDialog.vue)保留三栏录入和累计校验，确认时复用 `b98eae3c` 的[按调入地点汇总的单表](../transfer-confirm/IncomingReview.vue)。
+- [Vue 入口](../transfer-confirm/main.ts)复用同一份模拟库存。[独立构建](../simple/build.mjs)锁定入库与调拨选版，历史对比稿仍可单独查看。
 
 在任务工作区根目录生成离线文件及预览图。
 
