@@ -8,7 +8,8 @@ const here = fileURLToPath(new URL('.', import.meta.url))
 const flows = process.argv.includes('--flows')
 const combined = process.argv.includes('--combined')
 const issue = process.argv.includes('--issue')
-const directory = issue ? '../list-issue' : combined ? '../combined' : '.'
+const transfer = process.argv.includes('--transfer')
+const directory = transfer ? '../list-transfer' : issue ? '../list-issue' : combined ? '../combined' : '.'
 const outputFile = flows ? 'review/flows.html' : 'review/index.html'
 const root = resolve(here, '../../..')
 const read = (file) => readFile(resolve(here, file), 'utf8')
@@ -40,7 +41,7 @@ const js = output.find(i => i.type === 'chunk').code
 const doc = '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8">'
   + '<meta name="viewport" content="width=device-width, initial-scale=1">'
   + '<meta http-equiv="Content-Security-Policy" content="connect-src \'none\';img-src data: blob:;font-src data:;object-src \'none\';base-uri \'none\'">'
-  + '<title>装点猫 · 商品库存 · '+(issue?'列表出库':combined?'库存管理 01 与购买变更 02':flows?'货主与仓库':'库存列表')+'</title><style>' + css.replace(/<\/style/gi,'<\\/style')
+  + '<title>装点猫 · 商品库存 · '+(transfer?'列表调拨':issue?'列表出库':combined?'库存管理 01 与购买变更 02':flows?'货主与仓库':'库存列表')+'</title><style>' + css.replace(/<\/style/gi,'<\\/style')
   + '</style></head><body><div id="app"></div><script>' + js.replace(/<\/script/gi,'<\\/script')
   + '</script></body></html>'
 await mkdir(resolve(here,directory,'review'),{recursive:true})
