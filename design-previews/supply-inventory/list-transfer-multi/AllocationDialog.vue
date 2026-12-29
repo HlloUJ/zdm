@@ -49,7 +49,7 @@ function finish(){
     <div data-delete>{{b.removing.from}} → {{b.name(b.removing)}} 的 {{b.atTarget(b.removing)}} {{unit}}调拨数量将一并清除。</div>
   </AdminConfirmDialog>
   <AdminFormDialog v-else-if="!b.checking" visible header="调拨库存" ref="form" :data="b"
-    width="min(1104px, 94vw)" :dialog-style="{ display:'flex', flexDirection:'column', maxHeight:'calc(100dvh - 48px)' }"
+    width="min(1104px, 94vw)" :dialog-style="{ display:'var(--alloc-display, flex)', flexDirection:'column', maxHeight:'calc(100dvh - 48px)' }"
     dialog-class-name="split-dialog allocation-dialog" form-layout="custom" confirm-function="submit" :confirmation="action"
     :confirm-btn="{disabled:b.overflow}" close-on-overlay-click
     @close="emit('close')" @confirm="next">

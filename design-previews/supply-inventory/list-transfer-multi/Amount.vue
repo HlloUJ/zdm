@@ -41,9 +41,9 @@ async function clear(){
   <div class="alloc-amount" :data-amount="id" :data-invalid="invalid||undefined">
     <div @input.capture="guardQuantity($event,model)" @compositionend.capture="guardQuantity($event,model)" @input="inputEvent">
       <t-input ref="field" :key="key" clearable v-model="model" :disabled="disabled" @clear="clear"
-        :status="invalid?'error':undefined" :placeholder="exhausted?'已分配完':disabled?'不可调拨':'请输入数量'">
+        :status="invalid?'error':undefined" :placeholder="exhausted?'已分配完':disabled?'不可调拨':'请输入调拨数量'">
         <template #suffix>
-          <span class="alloc-max" :id="id+'-max'" :title="'本格最多可填 '+max+' '+b.unit"><template v-if="!disabled">最多 {{max}}</template></span>
+          <span class="alloc-max detail-secondary" :id="id+'-max'">/{{max}}（可调拨数）</span>
         </template>
       </t-input>
     </div>

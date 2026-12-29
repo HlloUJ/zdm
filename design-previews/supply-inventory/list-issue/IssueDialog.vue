@@ -147,7 +147,7 @@ async function submit() {
                 <span v-if="subtotal(site)" class="option-amount" data-outgoing>-{{ subtotal(site) }}</span>
               </span>
               <span class="option-meta">
-                <span>可出库 {{ site.limit }} {{ product.unit }}</span>
+                <span>可出库 {{ site.limit }}</span>
                 <span v-if="hasExcess(site)" class="pending invalid"><ErrorTriangleFilledIcon/>数量超限</span>
                 <span v-else-if="needsQuantity(site)" class="pending" :class="{ invalid: attempted }">
                   <ErrorTriangleFilledIcon/>待填出库数量

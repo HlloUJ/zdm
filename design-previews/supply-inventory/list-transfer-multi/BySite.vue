@@ -23,7 +23,7 @@ const site=computed(()=>b.current)
             <span v-if="b.sourceOverflow(s)" class="alloc-error">数量超限</span>
             <span v-else-if="b.atSource(s)" class="option-amount">-{{b.atSource(s)}}</span>
           </span>
-          <span class="option-meta">{{s.lines[0].place}} · 可调拨库存 {{s.available}} {{b.unit}}</span>
+          <span class="option-meta">可调拨 {{s.available}}</span>
         </button>
       </div>
     </section>
@@ -54,13 +54,14 @@ const site=computed(()=>b.current)
           </tbody>
         </table>
       </div>
-      <div class="alloc-between alloc-title">
-        <h3>调入地点<span class="site-count">{{b.shown.length}} 处</span></h3>
-        <AddTarget/>
-      </div>
-      <Grid/>
-      <label class="alloc-note"><span>备注</span>
-        <TTextarea v-model="site.note" :maxlength="200" :autosize="{minRows:1,maxRows:4}"
+      <Grid>
+        <div class="alloc-between alloc-title">
+          <h3>调入地点<span class="site-count">{{b.shown.length}} 处</span></h3>
+          <AddTarget/>
+        </div>
+      </Grid>
+      <label class="entry-field full-line alloc-note"><span>备注</span>
+        <TTextarea v-model="site.note" :maxlength="200" :autosize="{minRows:2,maxRows:4}" name="site-note"
           :aria-label="site.name+'调拨备注'" placeholder="请输入备注"/>
       </label>
     </section>

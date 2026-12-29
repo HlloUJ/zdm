@@ -161,7 +161,7 @@ async function submit() {
                 <span v-if="increase(row)" class="option-amount" data-increase>+{{ increase(row) }}</span>
               </span>
               <span class="option-meta">
-                <span>当前库存 {{ row.total }} {{ product.unit }}</span>
+                <span>当前库存 {{ row.total }}</span>
                 <span v-if="problem(row)" class="pending" :class="{invalid: attempted || invalid(row.paid) || invalid(row.unpaid)}">
                   <ErrorTriangleFilledIcon/>{{ problem(row) }}
                 </span>

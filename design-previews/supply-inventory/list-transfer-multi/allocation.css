@@ -1,6 +1,4 @@
 .allocation-dialog .t-dialog__body > .t-space > .t-space-item:empty { display:none }
-.alloc { --space:var(--td-comp-margin-xl) }
-.alloc header { margin-bottom:var(--space) }
 .alloc h3 { display:flex; align-items:center; gap:8px }
 .alloc :is(.alloc-title, .batch) { flex:none }
 .alloc-between, .alloc-inline {
@@ -25,18 +23,21 @@
 .alloc-table tfoot strong { color:var(--brand) }
 .alloc-table tfoot :is(th,td) { border-bottom:0; background:var(--td-bg-color-secondarycontainer) }
 .alloc-table .num { text-align:right; font-variant-numeric:tabular-nums }
-.alloc-blank { display:grid; place-items:center; flex:1 0 auto; padding-block:var(--td-comp-paddingTB-l) }
+.alloc-blank { display:grid; place-items:center; flex:1 0 auto; min-height:80px }
 .alloc-amount { min-width:0 }
 .alloc-amount .error { display:block; white-space:normal }
-.alloc-max { white-space:nowrap }
-.alloc-note { display:grid; grid-template-columns:48px minmax(0,1fr); align-items:start; flex:none; margin-top:var(--space) }
-.alloc-note > span { padding-top:5px }
-.alloc .batch { margin-top:var(--td-comp-margin-l); padding-top:var(--td-comp-paddingTB-l); gap:10px; flex-wrap:wrap }
-.alloc-split { grid-template-columns:minmax(228px,25%) minmax(0,1fr); height:min(506px, 100dvh - 367px); gap:26px }
-.alloc-split .entry-panel { display:flex; flex-direction:column; container-type:inline-size }
+.alloc .alloc-max { white-space:nowrap; font-variant-numeric:tabular-nums }
+.alloc-note { flex:none; margin-top:28px }
+.alloc .batch { gap:10px; flex-wrap:wrap }
+.alloc-body { display:flex; flex-direction:column }
+.alloc-split { grid-template-columns:minmax(201px,23%) minmax(0,1fr); height:612px }
+.alloc-split .entry-panel {
+  display:flex; flex-direction:column; container-type:inline-size;
+  scrollbar-width:thin; scrollbar-color:var(--td-component-border) transparent
+}
 .alloc-split .entry-heading { flex:none }
 .alloc-stock {
-  flex:none; margin:var(--td-comp-margin-l) 0 var(--space);
+  flex:none; margin:var(--td-comp-margin-l) 0 var(--td-comp-margin-xl);
   padding:var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-l);
   background:var(--td-bg-color-secondarycontainer); border-radius:var(--td-radius-default)
 }
@@ -49,7 +50,7 @@
 .alloc-stock td:last-child { font:var(--td-font-mark-medium) }
 @container (max-width:580px){
   .alloc-split .entry-heading { flex-wrap:wrap; gap:8px }
-  .alloc-stock { margin-top:var(--td-comp-margin-m); padding:var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-m) }
+  .alloc-stock { margin-block:var(--td-comp-margin-m) var(--td-comp-margin-l); padding:var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-m) }
 }
 @container (max-width:520px){
   .alloc-stock .stock-figure { width:21% }
@@ -59,15 +60,22 @@
   .alloc-stock .purchase-info .detail-secondary { display:block }
   .alloc-stock .purchase-info .provider-separator { display:none }
 }
-.alloc-split .site-browser { padding-right:20px }
 .alloc-split .option-title { flex:auto }
 .alloc-split .site-option { overflow-wrap:anywhere }
 .alloc-split .site-option:disabled { cursor:not-allowed; color:var(--td-text-color-disabled); background:transparent }
 .alloc-split .site-address svg { margin-top:2px }
-.alloc .alloc-title { min-height:24px; margin-bottom:10px }
+.alloc .alloc-title { min-height:22px; margin-bottom:var(--td-comp-margin-s) }
+.alloc .alloc-title h3 { font:var(--td-font-body-medium) }
+.alloc .alloc-title:has(+ .alloc-blank) { margin-bottom:0 }
+.alloc-incoming :is(th,td) { padding-inline:8px }
 .alloc-incoming thead th { vertical-align:middle; padding-block:8px }
 .alloc-incoming .site-address { margin-top:3px; line-height:18px }
 .alloc-incoming .num { white-space:nowrap }
+.alloc-inline-title .alloc-title { margin-bottom:0; gap:6px }
+.alloc-inline-title .alloc-place-info { display:flex; align-items:center; justify-content:space-between; gap:4px }
+.alloc-inline-title .site-address { flex:none; margin:0; cursor:help }
+.alloc-inline-title .site-address:focus-visible { outline:2px solid var(--brand) }
+.alloc-inline-title .site-address svg { margin-top:0 }
 .alloc-incoming .alloc-inline { flex-wrap:nowrap }
 .alloc-incoming .alloc-inline .t-button { flex:none }
 .alloc-incoming tbody td, .alloc-incoming tfoot :is(td,th) { padding-block:8px }
@@ -92,24 +100,25 @@
 .alloc-pickers > * { flex:1; min-width:0 }
 .alloc-address { display:flex; align-items:flex-start; gap:6px; margin-top:6px; color:var(--td-text-color-secondary); font:var(--td-font-body-small) }
 .alloc-address svg { margin-top:2px; flex:none }
-@media(max-height:870px){
-  .alloc { --space:12px }
-  .alloc .batch { margin-top:12px; padding-top:12px }
-  .alloc-split { height:clamp(418px, 100dvh - 350px, 454px) }
-  .alloc-stock { margin:8px 0 10px }
-  .alloc .alloc-title { margin-bottom:8px }
-  .alloc-incoming :is(thead,tbody,tfoot) :is(td,th) { padding-block:5px }
+@media(min-width:1001px) and (max-height:982px) {
+  /* Leave the standard field spacing intact, and share one row for the batch total and actions. */
+  .allocation-dialog:has(.alloc-scroll) {
+    --alloc-display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr)
+  }
+  .allocation-dialog:has(.alloc-scroll) > :is(.t-dialog__body,.t-dialog__footer) { grid-area:2/1 }
+  .allocation-dialog:has(.alloc-scroll) > .t-dialog__footer { align-self:end; justify-self:end; width:auto }
+  .alloc:has(.alloc-scroll) .batch {
+    padding-right:196px; min-height:48px; align-items:center; margin-bottom:calc(-1 * var(--td-comp-paddingTB-l))
+  }
+  .alloc:has(.alloc-scroll) .sums { margin-left:0 }
 }
-@media(max-height:780px){
-  .alloc-stock { padding-block:var(--td-comp-paddingTB-s) }
-  .alloc-stock tbody :is(th,td) { padding-top:6px }
-  .alloc-split { height:clamp(340px, 100dvh - 348px, 418px) }
+@media(max-height:928px){
   .alloc-incoming .site-address span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-  .alloc .batch { margin-top:10px; padding-top:10px }
 }
-@media(max-width:1110px){
-  .alloc-incoming :is(td,th) { padding-inline:8px }
+@media(max-height:982px){
+  .alloc-incoming :is(thead,tbody,tfoot) :is(td,th) { padding-block:6px }
 }
+.alloc .alloc-inline-title :is(thead,tbody,tfoot) :is(td,th) { padding-block:5px }
 @media(max-width:1000px){
   .alloc-split { gap:14px; grid-template-columns:210px minmax(0,1fr) }
   .alloc-split .site-browser { padding-right:12px }
@@ -123,7 +132,5 @@
   .alloc .site-option + .site-option { margin-top:0 }
   .alloc .alloc-split .entry-panel { overflow:visible }
   .alloc .alloc-title { flex-wrap:wrap }
-  .alloc-note { display:block }
-  .alloc-note > span { display:block; padding:0; margin-bottom:6px }
   .alloc-review .alloc-between { flex-wrap:wrap }
 }
