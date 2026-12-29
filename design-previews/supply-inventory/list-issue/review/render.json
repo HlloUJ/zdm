@@ -1,0 +1,36 @@
+{
+  "browser": "Chromium 151.0.7922.34",
+  "locale": "zh-CN",
+  "dpr": 1,
+  "zoom": "100%",
+  "shots": {
+    "list": [
+      1745,
+      860
+    ],
+    "empty": [
+      1745,
+      860
+    ],
+    "mixed": [
+      1745,
+      860
+    ],
+    "issue-dialog": [
+      "mixed",
+      "弹框及外侧 16px"
+    ],
+    "excess": [
+      1745,
+      860
+    ],
+    "narrow": [
+      639,
+      860
+    ],
+    "parts": [
+      1440,
+      900
+    ]
+  }
+}

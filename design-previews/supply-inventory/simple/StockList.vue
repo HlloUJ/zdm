@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
 import { Text as TText, type PrimaryTableCol } from 'tdesign-vue-next'
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions'
 import { AdminListPage, adminFeedback, type FilterValues, type ListFilter } from '@/components/foundation'
@@ -16,11 +16,13 @@ import StockDetail from './StockDetail.vue'
 import type { Section } from './detailState'
 import { describe, type Position } from './detail'
 import { usePurchaseChange } from './purchaseChange'
+import { canIssue, listIssueKey } from '../list-issue/issue'
 import { listExamples } from './listData'
 import { available, breakdown, count, locked, type Sku, type Change, type Operation } from './stock'
 import { pageFor } from './inventoryPages'
 
 const { purchase, canChange } = usePurchaseChange()
+const listIssue = inject(listIssueKey, null)
 const products = ref(listExamples())
 const hash = ref(window.location.hash)
 const page = computed(() => pageFor(hash.value.split('/')[0]))
@@ -49,6 +51,7 @@ const preview = new URLSearchParams(window.location.search)
 const comparisonVariant = ['01','02','03','04','05'].find(id => id === preview.get('variant'))
 type StockModal =
   | { p: Sku; action: '列表入库'; sample?: string }
+  | { p: Sku; action: '列表出库'; example: boolean }
   | { p: Sku; action: Operation; position: Position }
 const modal = shallowRef<StockModal | null>(null)
 const resetting = ref(false)
@@ -60,6 +63,7 @@ function navigate() {
   modal.value=null
   resetting.value=false
   openPurchaseSample()
+  openIssueSample()
   if (current && !previous) {
     returnToList=oldPath===page.value.path
     listOffset=window.scrollY
@@ -87,6 +91,19 @@ if(!detailProduct.value && sample && ['mixed','first','blank','address'].include
   const p=sample==='first'?rows.value.find(item=>!count(item)):rows.value[0]
   if(p) modal.value={p,action:'列表入库',sample}
 }
+function issueAt(product: Sku, example = false) {
+  if (listIssue && canIssue(product)) modal.value = { p: product, action: '列表出库', example }
+}
+// A bookmarked example starts on a list, never in a product's detail view.
+function openIssueSample() {
+  if (!listIssue || !['issue', 'issue-mixed'].includes(spec.value)) return
+  const product = rows.value.find(canIssue)
+  const mixed = spec.value === 'issue-mixed'
+  window.history.replaceState(null, '', page.value.path)
+  hash.value = window.location.hash
+  if (product) issueAt(product, mixed)
+}
+openIssueSample()
 function search() {
   view.value.applied = { ...view.value.draft }
   view.value.current = 1
@@ -113,7 +130,7 @@ const columns = computed<PrimaryTableCol[]>(() => [
   { colKey: 'total', title: '总库存', width: compact.value ? 62 : 74 },
   { colKey: 'locked', title: '锁定库存', width: compact.value ? 73 : 89 },
   { colKey: 'available', title: '可售库存', width: compact.value ? 73 : 89 },
-  { colKey: 'operation', title: '操作', width: compact.value ? 96 : 104, fixed: 'right' },
+  { colKey: 'operation', title: '操作', width: listIssue ? (compact.value ? 140 : 152) : (compact.value ? 96 : 104), fixed: 'right' },
 ])
 const table = computed(() => ({
   data: rows.value, columns: columns.value, size: compact.value ? 'small' as const : 'medium' as const,
@@ -201,6 +218,10 @@ function reset() {
               <t-space :data-actions="row.id" :break-line="compact" class="list-actions">
                 <t-link :theme="buttonTheme('view')" hover="color" :href="detailHref(row)" :data-detail="row.specId">详情</t-link>
                 <t-link :theme="buttonTheme('edit')" hover="color" href="#" @click.prevent="modal={p:row,action:'列表入库'}">入库</t-link>
+                <t-link v-if="listIssue" :theme="buttonTheme('edit')" hover="color" href="#"
+                  :data-list-issue="row.specId" aria-haspopup="dialog" :disabled="!canIssue(row)"
+                  :aria-disabled="!canIssue(row)" :title="canIssue(row) ? undefined : '暂无可出库库存'"
+                  @click.prevent="issueAt(row)">出库</t-link>
               </t-space>
             </template>
             <template #empty>
@@ -227,6 +248,8 @@ function reset() {
     <SplitReceiptDialog v-else :product="modal.p" :sample="modal.sample ?? 'blank'"
       @save="receive" @close="modal=null"/>
   </template>
+  <component v-else-if="modal?.action==='列表出库'" :is="listIssue"
+    :product="modal.p" :example="modal.example" @close="modal=null" @done="finished"/>
   <LocationReceipt v-else-if="modal?.action==='入库'" :product="modal.p" :position="modal.position"
     @save="receive" @close="modal=null"/>
   <component v-else-if="modal?.action==='购买变更' && purchase" :is="purchase.dialog"
