@@ -58,9 +58,9 @@ function finish(){
         <div class="sums" data-summary aria-live="polite">
           <span>调出地点 <b>{{b.out.length}}</b> 处</span>
           <span>调入地点 <b>{{b.incoming.length}}</b> 处</span>
-          <span>已购买 <b>{{b.overflow?'—':b.paid}}</b></span>
-          <span>未购买 <b>{{b.overflow?'—':b.total-b.paid}}</b></span>
-          <span>合计调拨 <strong>{{b.overflow?'—':b.total}}</strong> {{unit}}</span>
+          <span>已购买 <b>{{b.paid}}</b></span>
+          <span>未购买 <b>{{b.total-b.paid}}</b></span>
+          <span>合计调拨 <strong>{{b.total}}</strong> {{unit}}</span>
         </div>
       </div>
     </section>

@@ -14,7 +14,14 @@
 | [入库](review/index.html?sample=mixed#finished) | 可选择或新增存储地点，按购买状态分别填写。 | [分栏入库](review/receipt.png) |
 | [出库](review/index.html#finished/issue-mixed) | 按存储地点填写可售范围内的数量，备注分别保留。 | [多地点出库](review/issue.png) |
 | [调拨](review/index.html#finished/transfer-mixed) | 左侧选调出位置，中间核对库存，右侧添加调入地点和数量。每处调出位置独立保存备注，新添加的调入位置排在最上面。 | [08-B 调拨](review/transfer.png) |
+| [调拨超限示例](review/overflow.html) | 中心仓可调拨 6 张，泉州旗舰店已填 4 张，再给厦门湖里店填 3 张。只有后填的框标红，改成 2 张即可继续。 | [累计超限](review/transfer-overflow.png) |
 | [调拨确认](review/index.html?sample=confirm-origin#finished/transfer-mixed) · [长明细](review/index.html?sample=confirm-scroll#finished/transfer-mixed) | 按调出地点分组。组内短虚线，悬停整组浅灰。长明细上下滚动，隐藏滚动条。 | [确认调拨](review/confirm.png) |
+
+## 调拨数量校验
+
+同一调出位置按购买状态、供货方分别汇总。每个调入位置的「可调拨数」始终取对应明细调拨前的可售库存。添加多个调入位置后，中栏显示该明细的「累计调拨 / 可调拨数」。
+
+超限时，最后增加数量的输入框下列出合计、上限和超出量。减少其他位置的数量不会把错误移到该位置。切换调出位置会保留已填数量和超限状态。各处小计和整批合计显示实际填写量。所有超限项修正后才能进入确认。
 
 ## 定稿来源
 

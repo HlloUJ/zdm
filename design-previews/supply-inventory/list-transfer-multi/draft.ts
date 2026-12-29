@@ -13,7 +13,10 @@ export type Source = Balance & {
   name: string; address: string; paidAvailable: number
   limit: number; lines: Line[]; note: string
 }
-export type Drop = { id: number; from: string; to: Destination; amounts: Record<string,string> }
+export type Drop = {
+  id: number; from: string; to: Destination
+  amounts: Record<string,string>; increasedAt: Record<string,number>
+}
 const sum = <T>(items: T[], value: (item:T)=>number) => items.reduce((n,item)=>n+value(item),0)
 const number = (text?: string) => Math.min(Number(text)||0,Number.MAX_SAFE_INTEGER)
 export const qty = (d: Drop, l: Line) => number(d.amounts[l.key])
@@ -84,9 +87,28 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
     ('warehouse' in s ? s.warehouse : s.name) === siteName(product,to) ||
     (to.site==='其他' && sameAddress(s.address,to.address))
   const blocked = (d:Drop,l:Line) => !l.limit || l.warehouse!==d.from || same(l,d.to)
-  const assigned = (l:Line) => sum(drops,d=>d.from===l.warehouse ? qty(d,l) : 0)
+  // All destinations share the original sellable quantity of one stock line.
+  // A reduction, focus change or reordering must not move the error to another field.
+  let edit = 0
+  function setAmount(d:Drop,l:Line,text:string) {
+    if (number(text)>qty(d,l)) d.increasedAt[l.key]=++edit
+    d.amounts[l.key]=text
+  }
+  const allocations = computed(()=>new Map(lines.map(l=>{
+    let amount=0
+    let latest:Drop|undefined
+    for (const d of drops) {
+      if (d.from!==l.warehouse) continue
+      const value=qty(d,l)
+      if (!value) continue
+      amount+=value
+      if (!latest || (d.increasedAt[l.key]??0)>=(latest.increasedAt[l.key]??0)) latest=d
+    }
+    return [l.key,{amount,errorAt:amount>l.limit ? latest?.id : undefined}] as const
+  })))
+  const assigned = (l:Line) => allocations.value.get(l.key)!.amount
   const left = (l:Line) => l.limit-assigned(l)
-  const allowance = (d:Drop,l:Line) => Math.max(0,left(l)+qty(d,l))
+  const causesOverflow = (d:Drop,l:Line) => allocations.value.get(l.key)?.errorAt===d.id
   const atSource = (s:Source) => sum(s.lines,assigned)
   const atTarget = (d:Drop) => sum(source(d).lines,l=>qty(d,l))
   const sourceOverflow = (s:Source) => s.lines.some(l=>left(l)<0)
@@ -114,7 +136,7 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
   }
 
   function add(from:string,to:Destination) {
-    drops.push({ id:++sequence,from,to,amounts:{} })
+    drops.push({ id:++sequence,from,to,amounts:{},increasedAt:{} })
     return drops[drops.length-1]
   }
   function destination(to:Destination) {
@@ -134,7 +156,14 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
     attempted.value=false
   }
   // Examples are deep links only. The list action always opens an empty draft.
-  if (example) {
+  if (exampleMode==='overflow' && product.id==='C100826') {
+    const center=sites.find(site=>site.name==='装点猫中心仓')!
+    origin.value=center.name
+    for (const [site,value] of [['泉州旗舰店','4'],['厦门湖里店','3']] as const) {
+      const d=add(center.name,{place:'装点猫门店',organisation:'',site,address:ownSites.装点猫门店[site]})
+      setAmount(d,center.lines[0],value)
+    }
+  } else if (example) {
     const warehouse:Destination = {place:'装点猫仓库',organisation:'',site:'厦门周转仓',address:ownSites.装点猫仓库.厦门周转仓}
     const store:Destination = {place:'装点猫门店',organisation:'',site:'厦门湖里店',address:ownSites.装点猫门店.厦门湖里店}
     const targets=exampleMode==='merge'?[warehouse]:[warehouse,store]
@@ -209,7 +238,7 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
     }
   }
   return reactive({ product,sites,unit,origin,current,attempted,checking,addingFrom,empty,
-    drops,shown,name,blocked,left,allowance,atSource,atTarget,sourceOverflow,
+    drops,shown,name,blocked,setAmount,assigned,causesOverflow,atSource,atTarget,sourceOverflow,
     overflow,total,paid,out,incoming,before,after,conflict,destination,openTarget,remove,invalid,review,save })
 }
 

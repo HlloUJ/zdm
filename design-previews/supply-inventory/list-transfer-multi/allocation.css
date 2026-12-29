@@ -11,7 +11,7 @@
 .alloc-sub, .alloc-max, .alloc .detail-secondary, .alloc-review .detail-secondary { color:var(--muted); font:var(--small) }
 .alloc-error { color:var(--td-error-color); font:var(--small) }
 .alloc-amount { min-width:0 }
-.alloc-amount .error { display:block; white-space:normal }
+.alloc-amount .error { display:block; white-space:normal; overflow-wrap:anywhere }
 .alloc .alloc-max { white-space:nowrap; font-variant-numeric:tabular-nums }
 .alloc-note { flex:none; margin-top:28px }
 .alloc .batch { gap:10px; flex-wrap:wrap }
@@ -47,6 +47,13 @@
 .alloc-balances dt { font:var(--small); color:var(--muted) }
 .alloc-balances dd { margin:4px 0 0; overflow-wrap:anywhere }
 .alloc-balances > div:last-child dd { font:var(--td-font-mark-medium) }
+.alloc-assigned {
+  display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+  margin-top:10px; padding-top:8px; border-top:1px solid var(--rule);
+  font:var(--small); color:var(--muted); font-variant-numeric:tabular-nums
+}
+.alloc-assigned b { font:var(--td-font-mark-medium); color:var(--ink); overflow-wrap:anywhere }
+.alloc-assigned .over-limit { color:var(--td-error-color) }
 @container (max-width:260px){
   .alloc-split .entry-heading { gap:8px }
 }

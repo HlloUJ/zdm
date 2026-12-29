@@ -54,6 +54,10 @@ const stockGroups=computed(()=>stockTypes.map(type=>({
             <div><dt>锁定库存</dt><dd>{{row.locked}}</dd></div>
             <div><dt>可售库存</dt><dd :class="{ 'detail-zero': row.available <= 0 }">{{row.available}}</dd></div>
           </dl>
+          <div v-if="b.shown.length>1" class="alloc-assigned" :data-assigned="row.key">
+            <span>累计调拨</span>
+            <span><b :class="{ 'over-limit': b.assigned(row)>row.limit }">{{b.assigned(row)}}</b> / {{row.limit}}</span>
+          </div>
         </div>
       </section>
     </section>

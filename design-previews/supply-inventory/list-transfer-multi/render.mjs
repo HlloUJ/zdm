@@ -227,7 +227,9 @@ async function checkAllocation() {
     await page.setViewportSize({...desktop,height})
     await ready()
     assert.ok(await ui('.alloc-destinations, .alloc-scroll').evaluateAll(nodes=>nodes.every(e=>e.scrollHeight<=e.clientHeight+1)),'超限时两处调入和备注应完整显示 '+height)
-    assert.equal(await ui('.alloc-amount .error').count(),2)
+    assert.deepEqual(await ui('.alloc-amount .error').allInnerTexts(),['合计调拨 7，可调拨 6，超出 1'])
+    assert.equal(await qtyAt(1,0).getAttribute('aria-invalid'),'true')
+    assert.equal(await qtyAt(4,0).getAttribute('aria-invalid'),'false')
     assert.equal(await ui('.batch .alloc-error').count(),0)
   }
   await page.setViewportSize(desktop)
@@ -682,7 +684,9 @@ async function checkAnnotatedViews() {
   await shot('single')
   await qtyAt(1,0).fill('2')
   await add(second)
-  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),['/4（可调拨数）','/6（可调拨数）'])
+  const sharedLimit=['/6（可调拨数）','/6（可调拨数）']
+  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),sharedLimit)
+  assert.equal(await ui('[data-assigned] b').innerText(),'2')
   const addresses=ui('.alloc-incoming .site-address')
   assert.equal(await addresses.count(),2)
   for (const address of await addresses.all()) {
@@ -690,10 +694,12 @@ async function checkAnnotatedViews() {
     assert.equal(await address.innerText(),await address.getAttribute('title'))
   }
   await qtyAt(2,0).fill('4')
-  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),['/4（可调拨数）','/2（可调拨数）'])
+  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),sharedLimit)
+  assert.equal(await ui('[data-assigned] b').innerText(),'6')
   await qtyAt(2,0).fill('')
-  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),['/4（可调拨数）','/6（可调拨数）'])
-  console.log('三个弹框左侧文案及单位、详情调拨后缀、分配后上限更新通过')
+  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),sharedLimit)
+  assert.equal(await ui('[data-assigned] b').innerText(),'2')
+  console.log('三个弹框左侧文案及单位、详情调拨后缀、共享可调拨上限与合计更新通过')
   await note.fill(homeNote)
   const before=await checkColumns(dialog)
   await add(store)
@@ -958,7 +964,8 @@ async function compareLayouts(move) {
     assert.ok(await move.getByRole('button',{name:'调拨',exact:true}).isDisabled())
     assert.equal(await qty.inputValue(),'5')
     assert.deepEqual(await visibleTargets(move),[second,target])
-    assert.equal(await move.locator('[data-drop="2"] .alloc-subtotal b').innerText(),'—')
+    assert.equal(await move.locator('[data-drop="2"] .alloc-subtotal b').innerText(),'7')
+    assert.equal(await move.locator('[data-amount="alloc-2-2"] .error').innerText(),'合计调拨 5，可调拨 4，超出 1')
   }
   await switchLayout(move,'pair')
   await qty.fill('2')

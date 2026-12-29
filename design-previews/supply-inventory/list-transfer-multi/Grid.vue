@@ -4,10 +4,9 @@ import { purchaseLabel } from '../simple/distribution'
 import Amount from './Amount.vue'
 import TargetName from './TargetName.vue'
 import { destinationLayout } from './destinationLayout'
-import { useAllocation, qty, type Drop } from './draft'
+import { useAllocation } from './draft'
 const b=useAllocation()
 const s=computed(()=>b.current)
-const invalid = (d:Drop)=>s.value.lines.some(l=>qty(d,l)>0 && b.left(l)<0)
 </script>
 
 <template>
@@ -21,7 +20,7 @@ const invalid = (d:Drop)=>s.value.lines.some(l=>qty(d,l)>0 && b.left(l)<0)
     </div>
     <section v-for="d in b.shown" :key="d.id" :data-drop="d.id" :aria-label="b.name(d)"
       :data-empty="b.attempted && !b.atTarget(d)||undefined">
-      <TargetName :drop="d" :invalid="invalid(d)"/>
+      <TargetName :drop="d"/>
       <div class="alloc-quantities">
         <div v-for="l in s.lines" :key="l.key" :data-balance="l.key">
           <label :for="'alloc-'+d.id+'-'+l.key">

@@ -2,7 +2,7 @@
 import { CloseIcon } from 'tdesign-icons-vue-next'
 import { useAllocation, type Drop } from './draft'
 
-defineProps<{ drop:Drop; invalid:boolean }>()
+defineProps<{ drop:Drop }>()
 const b=useAllocation()
 </script>
 <template>
@@ -12,7 +12,7 @@ const b=useAllocation()
       <div class="site-address" :title="drop.to.address"><span>{{drop.to.address}}</span></div>
     </div>
     <div class="alloc-subtotal">
-      <span class="alloc-sub">小计</span> <b>{{invalid?'—':b.atTarget(drop)}}</b>
+      <span class="alloc-sub">小计</span> <b>{{b.atTarget(drop)}}</b>
     </div>
     <t-button shape="square" size="small" variant="text" theme="default" :aria-label="'移除'+b.name(drop)" @click="b.remove(drop)">
       <template #icon><CloseIcon/></template>

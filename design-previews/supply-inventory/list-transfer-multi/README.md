@@ -2,11 +2,13 @@
 
 2026 年 12 月 29 日确认 08-B 第十七版（`abef80b9`）。[完整库存设计稿](../complete/review/index.html)固定采用三栏布局和调入位置上下分组。录入时点「调拨」，按调出地点核对后点「确认调拨」。仅保存设计和模拟交互，功能待实施。
 
+[完整稿中的调拨超限示例](../complete/review/overflow.html)使用更新后的数量校验。各调入位置共用该库存明细的初始可售数，超限提示只在最后增加数量的框下显示。历史确认稿可在 `abef80b9` 查看。
+
 ## 历史方案对比
 
 [打开 08 预览](review/compare.html#08)　[空白调拨](review/index.html#finished/transfer)　[成品现货列表](review/index.html#finished)　[配件列表](review/index.html#parts)
 
-08 沿用三栏布局，当前为第十七版。[直接查看调拨库存录入弹框](review/entry.html)　[调拨按钮效果](review/08-v17.png)　[直接查看确认调拨弹框](review/confirm.html)　[长明细预览](review/confirm-scroll.html)　[整组悬停效果](review/08-v16.png)　[长明细效果](review/review-scroll.png)。[宽屏效果](review/wide.png)　[B 新增置顶效果](review/newest.png)　[较窄窗口](review/compare.png)。仅使用离线模拟数据，刷新或切换场景会重置预览。
+08 沿用第十七版确认的三栏布局，调拨数量按最新反馈累计校验。[直接查看调拨库存录入弹框](review/entry.html)　[调拨按钮效果](review/08-v17.png)　[直接查看确认调拨弹框](review/confirm.html)　[长明细预览](review/confirm-scroll.html)　[整组悬停效果](review/08-v16.png)　[长明细效果](review/review-scroll.png)。[宽屏效果](review/wide.png)　[B 新增置顶效果](review/newest.png)　[较窄窗口](review/compare.png)。仅使用离线模拟数据，刷新或切换场景会重置预览。
 
 ## 调入位置排版
 
@@ -42,8 +44,8 @@
 - 中栏按当前地点实际拥有的库存分块展示。[装点猫中心仓](review/center.png)只显示已购买，[福建石材厂仓库](review/factory.png)上下分为已购买、未购买两块，[配件示例](review/parts.png)只显示未购买。每块保留对应的供货方和总库存、锁定库存、可售库存。未购买库存全部锁定时，仍显示实际库存和锁定数，可售为 0，不可调出。
 - 调出位置名称右侧只显示该位置的「当前库存」及单位。例如[福建石材厂仓库](review/factory.png)显示当前库存 25 张，锁定库存和可售库存仍在下方库存块中按购买状态展示。
 - 右栏「调入位置」只列出当前来源的去向。未添加或移除最后一处时，显示[标准空状态](review/blank.png)，保留「添加调入地点」入口。整单未添加地点时点击「调拨」，顶部用 [Toast 提示](review/toast.png)「请添加调入地点」，底部汇总保持原位。点[添加调入地点](review/target.png)，按详情调拨的方式选择仓库、门店或供应商的存放位置。支持供应商、租户及手填其他地址。返回后在对应地点下方手动输入正整数，按购买状态和供货方分别分配。
-- 同一来源可以添加多个不同去向，不能调回原处。同一去向可以接收多个来源的货。切换来源后保留原来的去向和数量。地点右侧只保留「×」。点击后立即移除当前调出位置下的这条路线及已填数量，同步更新可调拨数和整批合计。更换地点时先移除，再添加新地点。
-- 可调拨上限取各条明细调拨前的可售库存，锁定数量不参与调拨。输入框内的「可调拨数」会扣除同一来源明细已分配至其他地点的数量。[累计超量](review/overflow.png)会标出调出位置与输入框，并禁用确认。调入的货不会扩大本次调出上限。
+- 同一来源可以添加多个不同去向，不能调回原处。同一去向可以接收多个来源的货。切换来源后保留原来的去向和数量。地点右侧只保留「×」。点击后立即移除当前调出位置下的这条路线及已填数量，同步更新累计调拨量和整批合计。更换地点时先移除，再添加新地点。
+- 可调拨上限取各条明细调拨前的可售库存，锁定数量不参与调拨。同一来源明细的输入框显示相同的「可调拨数」。[累计超量](../complete/review/transfer-overflow.png)会标出调出位置和触发超限的输入框，并禁用调拨。调入的货不会扩大本次调出上限。
 - 每个调出位置单独填写一条可选备注，限 200 字。备注框位于右侧调入地点下方，切换位置或增减去向均保留各自的备注。该位置调往多处时共用本处备注。
 - [调入明细](review/center.png)每处小计只显示数字，如「小计 4」。底部合计保留单位，如「合计调拨 10 张」。各调出位置的数量显示在左栏。弹框底部按整批汇总，不重复计算同一调入地点。
 
@@ -79,7 +81,7 @@
 
 [第十六版效果图](review/08-v16.png)及其预览保存在本地提交 `5fa1774afd2188fd3e40f2b4d14b7337c927e00d`。[第十五版效果图](review/08-v15.png)及其预览保存在本地提交 `6107b2ccab5fa00febcdafb72a0d3ed733e11bfe`。[第十四版效果图](review/08-v14.png)及其预览保存在本地提交 `a084093ccc658fc59f86ac36ac1e5554e6ccf779`。[第十三版效果图](review/08-v13.png)及其预览保存在本地提交 `edc3428e41f0c9379233575c92d48e407f90f3e2`。[第十二版效果图](review/08-v12.png)及其预览保存在本地提交 `9fa31621ce7611a3b7d3a4b7034967f1516cd42c`。[第十一版效果图](review/08-v11.png)及其预览保存在本地提交 `a72ee606434126f39c71441c86126fdd39f042de`。[第十版效果图](review/08-v10.png)及其预览保存在本地提交 `5254b3a5184c9fdf2174e3af6f7a0b777aa3109a`。[第九版效果图](review/08-v9.png)及其预览保存在本地提交 `30573418b988746bb0c65eaf2212a63a58abf61c`。[第八版效果图](review/08-v8.png)及其预览保存在本地提交 `01e532955d6eb9631e43513f6de940598302f889`。[第七版效果图](review/08-v7.png)及其预览保存在本地提交 `ec55ca995b434ee5e7e8effe9d39c5588dacdf8d`。[第六版效果图](review/08-v6.png)及其预览保存在本地提交 `33bc7743b3b8e99f73d3dca93aa9b41feab2a74c`。[第五版效果图](review/08-v5.png)及其预览保存在本地提交 `b2938c04d1a2dc281a4dcb2b75e46ae51c51356e`。[第四版效果图](review/08-v4.png)及其预览保存在本地提交 `495e18943a58be45945fb85601c2e7a5e77d8c5d`。[第三版效果图](review/08-v3.png)及其预览保存在本地提交 `d19d2d3073df52e3909ce51a5fa82cf27bdec45f`。[第二版效果图](review/08-v2.png)对应的源码和预览保存在本地提交 `7cf42e34cf6bb1c57af34922461949bb94ef92c7`。[08 原始效果图](review/08.png)的完整底稿与当时的依赖、素材、模拟数据、展示源码及渲染记录保存在 Git 提交 `da542368c804ff4ee4520c1fa5a2999135d78346`。原稿在该版本的 `review/compare.html#08` 查看。详情页单地点调拨与已确认的列表出库稿保持原样。
 
-本版复用项目 Vue 3、TDesign 组件和图标、项目字体、[商品素材](../../selection-grid/assets/)和[锁定依赖](../../../package-lock.json)。[Vue 入口](main.ts)继续使用[列表](../simple/StockList.vue)的预览注入点。本轮仅调整[录入弹框](AllocationDialog.vue)的主按钮文字，沿用[二次确认弹框](Review.vue)。沿用[录入三栏](BySite.vue)、[调入明细](Grid.vue)和[详情调拨模拟](../simple/transfer.ts)。
+本版复用项目 Vue 3、TDesign 组件和图标、项目字体、[商品素材](../../selection-grid/assets/)和[锁定依赖](../../../package-lock.json)。[Vue 入口](main.ts)继续使用[列表](../simple/StockList.vue)的预览注入点。[录入弹框](AllocationDialog.vue)使用[各库存明细的累计数量](draft.ts)和[输入框下的超限提示](Amount.vue)，沿用[二次确认弹框](Review.vue)。沿用[录入三栏](BySite.vue)、[调入明细](Grid.vue)和[详情调拨模拟](../simple/transfer.ts)。
 
 在当前版本的工作树根目录执行以下命令。
 
