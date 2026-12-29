@@ -164,8 +164,23 @@
   .alloc-incoming[data-layout="stack"] [data-balance]:only-child { display:block; max-width:var(--field-width) }
   .alloc-incoming[data-layout="stack"] [data-balance]:only-child label { max-width:none; margin-bottom:6px }
 }
+/* Match the vertical padding of TDesign's centered dialog. Only the table scrolls. */
+.zdm-admin-confirm-dialog:has(.alloc-review) {
+  display:flex; flex-direction:column; max-height:calc(100dvh - 96px)
+}
+.zdm-admin-confirm-dialog:has(.alloc-review) > .t-dialog__body,
+.zdm-admin-confirm-dialog__content:has(> .alloc-review),
+.alloc-review {
+  display:flex; flex-direction:column; min-height:0
+}
+.zdm-admin-confirm-dialog:has(.alloc-review) > .t-dialog__body { overflow:clip }
+.alloc-review-scroll {
+  min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none
+}
+.alloc-review-scroll::-webkit-scrollbar { display:none }
+.alloc-review-scroll:focus-visible { outline:2px solid var(--td-brand-color-focus); outline-offset:2px }
 .alloc-review-summary {
-  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  flex:none; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
   gap:12px 20px; margin-bottom:20px
 }
 .alloc-review-summary .sums { white-space:nowrap }
@@ -182,13 +197,18 @@
   padding:10px 12px; text-align:left; vertical-align:middle;
   font:inherit; overflow-wrap:anywhere
 }
-.alloc-table thead { color:var(--muted); background:var(--td-bg-color-secondarycontainer) }
+.alloc-table thead {
+  position:sticky; top:0; z-index:1;
+  color:var(--muted); background:var(--td-bg-color-secondarycontainer)
+}
 .alloc-table thead th { font:var(--td-font-body-medium) }
 .alloc-table tbody { border-bottom:1px solid var(--td-component-stroke) }
 .alloc-table tbody td { padding-block:8px }
-.alloc-table tbody tr + tr td { border-top:1px solid var(--td-bg-color-secondarycontainer) }
+.alloc-table tbody tr + tr td { border-top:1px dashed var(--td-component-stroke) }
+.alloc-table tbody:hover > tr > :is(th,td) { background-color:var(--td-brand-color-light) }
 .alloc-table tbody th { padding-block:12px; font:var(--td-font-mark-medium) }
 .alloc-table .num { text-align:right }
+.alloc-review-source { position:sticky; top:var(--td-comp-size-xxxl); bottom:var(--td-comp-margin-s) }
 .alloc-review-origin { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 10px }
 .alloc-blue { color:var(--brand); white-space:nowrap }
 .alloc-review-balance { display:flex; gap:4px; align-items:center; margin-top:4px }
@@ -199,12 +219,9 @@
 .alloc-review-change { display:flex; align-items:center; justify-content:flex-end; gap:6px; white-space:nowrap }
 .alloc-review-change svg { flex:none; color:var(--muted) }
 .alloc-review-change b { font:var(--td-font-mark-medium) }
-.alloc-review-pages { display:flex; justify-content:flex-end; margin-top:14px }
-.alloc-review-pages .t-pagination { width:auto }
 @media(max-width:900px), (max-height:680px) {
   .alloc-table :is(th,td), .alloc-table tbody :is(th,td) { padding:6px 8px }
   .alloc-review-summary { margin-bottom:10px }
-  .alloc-review-pages { margin-top:10px }
   .alloc-review-address, .alloc-review-balance { margin-top:2px }
 }
 .alloc-from { display:flex; margin-bottom:20px; color:var(--td-text-color-secondary); gap:24px }

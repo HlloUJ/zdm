@@ -48,12 +48,14 @@ async function open(path='finished/transfer-mixed', viewport=desktop, layout='pa
   if (path.includes('/transfer')) await ui('[data-plan="' + id + '"]').waitFor()
   await ready()
 }
-async function shot(name, subject=dialog) {
+async function shot(name, subject=dialog, hoverCell) {
   await ready()
+  if (hoverCell) await hoverCell.hover()
   const { width, height } = page.viewportSize()
   const box = subject && await subject.boundingBox()
   const clip = box && { x:Math.max(0,Math.floor(box.x)-12), y:Math.max(0,Math.floor(box.y)-12),
     width:Math.min(width,Math.ceil(box.width)+25), height:Math.min(height,Math.ceil(box.height)+25) }
+  if (name==='review-scroll' && clip) Object.assign(clip,{y:0,height})
   shots[name] = [width, height, clip ? '弹框' : '页面']
   await page.screenshot({ path: fileURLToPath(new URL(name + '.png', review)), animations:'disabled', caret:'hide',
     ...(clip ? {clip} : {}) })
@@ -375,16 +377,19 @@ async function checkReviewFrame() {
   await ready()
   const bounds=await check.evaluate(dialog=>{
     const rect=dialog.getBoundingClientRect()
-    const nodes=[dialog,dialog.querySelector('.t-dialog__body'),dialog.querySelector('[data-review]')]
+    const nodes=[dialog.closest('.t-dialog__wrap'),dialog,dialog.querySelector('.t-dialog__body'),dialog.querySelector('[data-review]')]
     const footer=dialog.querySelector('.t-dialog__footer').getBoundingClientRect()
     return {
       height:Math.round(rect.height),
-      inside:rect.left>=0 && rect.top>=0 && rect.right<=innerWidth+1 && rect.bottom<=innerHeight+1,
+      inside:rect.left>=0 && rect.top>=47.5 && rect.right<=innerWidth+1 && rect.bottom<=innerHeight-47.5,
+      margins:[rect.top,innerHeight-rect.bottom],
       overflow:nodes.map(el=>[el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]),
       controls:dialog.querySelector('[data-review]').getBoundingClientRect().bottom<=footer.top+1
     }
   })
   assert.ok(bounds.inside && bounds.controls && bounds.overflow.every(([w,h])=>w<=1&&h<=1),JSON.stringify(bounds))
+  assert.ok(Math.abs(bounds.margins[0]-bounds.margins[1])<=1,JSON.stringify(bounds.margins))
+  assert.equal(await check.locator('.t-pagination').count(),0)
   assert.equal(await check.locator('table thead').count(),1)
   assert.equal(await check.locator('[data-site-note]').count(),0)
   assert.doesNotMatch(await check.innerText(),/备注|同车分批|已购买和未购买分别清点|分开清点|按调入地点分车装运|不参与调出的门店/)
@@ -403,6 +408,95 @@ async function addSupplierSite() {
   await editor.locator('[data-site] input').click()
   await selectOption('水头成品库')
   await modalButton(editor,'确认添加').click()
+}
+
+const scrollArea=check.locator('.alloc-review-scroll')
+async function verifyGroupHover() {
+  const cells=check.locator('tbody')
+  const colors=()=>cells.evaluateAll(groups=>groups.map(group=>
+    [...group.querySelectorAll('th,td')].map(cell=>getComputedStyle(cell).backgroundColor)))
+  await page.mouse.move(2,2)
+  const rest=await colors()
+  async function hover(group,cell) {
+    await cell.hover()
+    const active=await colors()
+    assert.ok(active[group].every((value,i)=>value===active[group][0] && value!==rest[group][i]),'悬停覆盖同一调出地点的全部单元格')
+    assert.deepEqual(active[1-group],rest[1-group],'其他调出地点保持原样')
+    assert.notEqual(active[group][0],await check.locator('thead').evaluate(el=>getComputedStyle(el).backgroundColor))
+  }
+  await hover(0,cells.first().locator('th'))
+  await hover(0,cells.first().locator('[data-receiver]').last())
+  await shot('08-v15',check,cells.first().locator('[data-receiver]').last())
+  await hover(1,cells.last().locator('[data-purchase-status]').last())
+  await hover(1,cells.last().locator('td.num').last())
+  await check.locator('thead').hover()
+  assert.deepEqual(await colors(),rest)
+  assert.ok(await check.locator('tbody tr + tr td').evaluateAll(cells=>
+    cells.length>0 && cells.every(cell=>getComputedStyle(cell).borderTopStyle==='dashed')))
+  assert.ok(await cells.evaluateAll(groups=>groups.every(g=>getComputedStyle(g).borderBottomStyle==='solid')))
+  console.log('从调出地、调入地和购买状态、数量悬停均只高亮所在调出组，组内短虚线，组间实线')
+}
+async function verifyScroll(total,rows) {
+  const height=await checkReviewFrame()
+  assert.equal(height,page.viewportSize().height-96,'超高内容应占满上下各留 48px 后的可用空间')
+  assert.equal(await check.locator('[data-leg]').count(),rows)
+  const metrics=()=>check.evaluate(d=>{
+    const area=d.querySelector('.alloc-review-scroll')
+    const box=s=>d.querySelector(s).getBoundingClientRect()
+    return {
+      y:area.scrollTop, range:area.scrollHeight-area.clientHeight,
+      horizontal:area.scrollWidth-area.clientWidth,
+      hidden:getComputedStyle(area).scrollbarWidth==='none',
+      positions:['.alloc-review-summary','thead','.t-dialog__footer'].map(s=>box(s).top),
+      lastBottom:box('tbody:last-of-type tr:last-child').bottom-area.getBoundingClientRect().bottom,
+    }
+  })
+  const start=await metrics()
+  assert.ok(start.range>0 && start.hidden && start.horizontal<=1,JSON.stringify(start))
+  await scrollArea.hover()
+  await page.mouse.wheel(0,start.range+100)
+  await page.waitForFunction(()=>{
+    const area=document.querySelector('.alloc-review-scroll')
+    return area.scrollTop+area.clientHeight>=area.scrollHeight-1
+  })
+  const end=await metrics()
+  assert.ok(end.y>0 && end.lastBottom<=1,JSON.stringify(end))
+  assert.deepEqual(end.positions,start.positions,'滚动时商品、合计、表头和底部操作保持原位')
+  assert.deepEqual(await reviewTotals(),total)
+  await page.mouse.wheel(0,-start.range-100)
+  await page.waitForFunction(()=>document.querySelector('.alloc-review-scroll').scrollTop===0)
+  assert.deepEqual((await metrics()).positions,start.positions)
+  await page.mouse.move(2,2)
+}
+async function checkLongReview() {
+  await page.setViewportSize({width:1440,height:808})
+  await page.goto(new URL('confirm-scroll.html',review).href)
+  await page.waitForURL('**/index.html?plan=08&layout=stack&sample=confirm-scroll#finished/transfer-mixed')
+  const counts=['3','7','20']
+  await verifyScroll(counts,15)
+  assert.deepEqual(await sources(),[home,store,factory])
+  assert.deepEqual(await check.locator('.alloc-blue').allInnerTexts(),['-6 张','-2 张','-12 张'])
+  await shot('review-scroll',check,check.locator('[data-check="'+store+'"] [data-receiver]').first())
+  await page.setViewportSize({width:1280,height:960})
+  await verifyScroll(counts,15)
+  await page.setViewportSize({width:1184,height:680})
+  await verifyScroll(counts,15)
+  await scrollArea.focus()
+  await page.keyboard.press('End')
+  await page.waitForFunction(()=>{
+    const area=document.querySelector('.alloc-review-scroll')
+    return area.scrollTop+area.clientHeight>=area.scrollHeight-1
+  })
+  const sourceVisible=await scrollArea.evaluate(el=>{
+    const label=el.querySelector('tbody:last-child .alloc-review-source').getBoundingClientRect()
+    return label.top>=el.querySelector('thead').getBoundingClientRect().bottom && label.bottom<=el.getBoundingClientRect().bottom
+  })
+  assert.ok(sourceVisible,'较长的调出组滚动到底时仍可核对来源名称和小计')
+  await page.setViewportSize({width:1440,height:1350})
+  const natural=await checkReviewFrame()
+  assert.ok(natural>864 && natural<1254,'明细可完整显示时弹框按实际高度收拢')
+  assert.ok(await scrollArea.evaluate(el=>el.scrollHeight===el.clientHeight))
+  console.log('长明细 3 处调出、7 处调入、15 条明细，窗口高度 680 / 808 / 960 上下各留 48px，高窗口自然高度',natural)
 }
 
 async function checkOriginReview() {
@@ -438,13 +532,13 @@ async function checkOriginReview() {
   assert.deepEqual(await check.locator('.provider').allInnerTexts(),['福建石材厂'])
   assert.deepEqual(await check.locator('td.num:not([rowspan])').allInnerTexts(),['2 张','1 张','1 张','1 张'])
   assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['6','5','3'])
-  assert.equal(await check.locator('.alloc-review-pages').count(),0)
   const expected=await check.locator('[data-review]').innerText()
   await page.goto(new URL('confirm.html',review).href)
   await page.waitForURL('**/index.html?plan=08&layout=stack&sample=confirm-origin#finished/transfer-mixed')
   await checkReviewFrame()
   assert.equal(await check.locator('[data-review]').innerText(),expected,'直达稿应与手动录入的确认内容一致')
-  await shot('08-v14',check)
+  assert.ok(await scrollArea.evaluate(e=>e.scrollHeight===e.clientHeight))
+  await verifyGroupHover()
   console.log('调出 3 + 2 张，整批 5 张。厦门周转仓同时调入和调出各 2 张，库存保持 6 张')
 }
 
@@ -465,55 +559,36 @@ async function checkCompactReview() {
   assert.equal(await check.locator('[data-leg]').count(),6)
   assert.equal(await check.locator('[data-purchase-status]').count(),6)
   assert.equal(await check.locator('.provider').count(),2)
-  const pager=check.locator('.alloc-review-pages')
-  assert.equal(await pager.count(),0)
+  assert.ok(await scrollArea.evaluate(el=>el.scrollHeight===el.clientHeight))
   assert.ok(height<=620,'三处调入应在一屏内紧凑展示，高度 '+height)
   console.log('08-B 三处调入、六条明细、合计 11 张，确认弹窗高度',height)
   await page.setViewportSize({width:1024,height:728})
   await checkReviewFrame()
   assert.deepEqual(await receivers(),names)
   await page.setViewportSize({width:1024,height:580})
-  await pager.waitFor()
-  await checkReviewFrame()
-  await shot('review-paged',check)
-  assert.equal(await pager.getByText('3',{exact:true}).count(),0,'较矮窗口下两处调出分别整组显示在两页')
-  async function reviewPages(totals,rows) {
-    const routes=[]
-    let count=0
-    for(let i=1;i<=rows;i++) {
-      if(i>1) {
-        const next=pager.getByText(String(i),{exact:true})
-        if (!await next.count()) break
-        await next.click()
-        await checkReviewFrame()
-      }
-      assert.deepEqual(await reviewTotals(),totals)
-      routes.push(...await receivers())
-      count+=await check.locator('[data-leg]').count()
-    }
-    assert.equal(count,rows)
-    return routes
-  }
-  assert.deepEqual(await reviewPages(['2','3','11'],6),names)
+  await verifyScroll(['2','3','11'],6)
+  assert.deepEqual(await receivers(),names)
   await page.setViewportSize(desktop)
-  await pager.waitFor({state:'hidden'})
-  await checkReviewFrame()
+  assert.equal(await checkReviewFrame(),height)
+  assert.ok(await scrollArea.evaluate(el=>el.scrollHeight===el.clientHeight))
   assert.deepEqual(await receivers(),names)
   await modalButton(check,'取消').click()
   assert.equal(await note.inputValue(),originalNote)
   assert.equal(await qtyAt(5,2).inputValue(),'1')
-  console.log('短视口分页无滚动，翻页保持整批合计，返回保留备注和数量')
+  console.log('较矮窗口仅滚动明细，表头和整批合计固定，取消后保留备注和数量')
   for (const place of [home,store]) {
     await add(place)
     await ui('[data-drop]').first().locator('input').last().fill('1')
   }
   await go()
   await checkReviewFrame()
-  await pager.waitFor()
-  assert.deepEqual(await reviewPages(['2','5','13'],8),[...names,home,store])
+  assert.ok(await scrollArea.evaluate(el=>el.scrollHeight===el.clientHeight),'窗口够高时应随数据展开，不限制为原先的 420px')
+  assert.equal(await check.locator('[data-leg]').count(),8)
+  assert.deepEqual(await reviewTotals(),['2','5','13'])
+  assert.deepEqual(await receivers(),[...names,home,store])
   await modalButton(check,'取消').click()
   assert.equal(await note.inputValue(),originalNote)
-  console.log('五处调入全部明细跨页可核对')
+  console.log('五处调入明细自动撑开，全部可见')
 }
 
 async function checkNewestStack() {
@@ -1005,6 +1080,7 @@ try {
   } else await views()
   await checkOriginReview()
   await checkCompactReview()
+  await checkLongReview()
   if (!confirmOnly) {
     await checkAnnotatedViews()
     await checkNewestStack()
