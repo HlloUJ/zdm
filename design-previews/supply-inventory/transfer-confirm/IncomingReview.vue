@@ -64,7 +64,7 @@ const groups=b.incoming.map(dest=>{
               <div class="alloc-review-source stock-flow">
                 <span>原库存<b>{{before}}</b></span>
                 <span>调入<b>+{{dest.amount}}</b></span>
-                <span class="received">实际入库<b>{{dest.amount}}</b></span>
+                <span class="received">调入后<b>{{before + dest.amount}}</b></span>
                 <span>调出<b>{{sent?'−'+sent:0}}</b></span>
                 <span>最终库存<b data-after>{{after}}</b></span>
               </div>

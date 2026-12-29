@@ -56,11 +56,11 @@ async function checkIncoming() {
   assert.deepEqual(await groups.locator('.route-amount:visible').allInnerTexts(),['3','7','1','1','2','12'])
   assert.deepEqual(await groups.locator('.part-amount:visible').allInnerTexts(),['2','5','2','10'])
   assert.deepEqual(await groups.locator('.provider:visible').allInnerTexts(),['福建石材厂','福建石材厂'])
-  assert.deepEqual(await groups.locator('.stock-flow .received b').allInnerTexts(),['10','1','1','14'])
+  assert.deepEqual(await groups.locator('.stock-flow .received b').allInnerTexts(),['10','3','1','22'])
   assert.deepEqual(await stock(warehouse),['0','+10','10','0','10'])
-  assert.deepEqual(await stock(flagship),['2','+1','1','−2','1'])
+  assert.deepEqual(await stock(flagship),['2','+1','3','−2','1'])
   assert.deepEqual(await stock('厦门湖里店'),['0','+1','1','0','1'])
-  assert.deepEqual(await stock(home),['8','+14','14','−5','17'])
+  assert.deepEqual(await stock(home),['8','+14','22','−5','17'])
   const summaryChecks=await groups.evaluateAll(nodes=>nodes.map(g=>{
     const receipt=getComputedStyle(g.querySelector('.received b'))
     const balance=getComputedStyle(g.querySelector('[data-after]'))
@@ -71,16 +71,19 @@ async function checkIncoming() {
       receipt:receipt.color,balance:balance.color,weight:Number(receipt.fontWeight),
       receiptSize:parseFloat(receipt.fontSize),balanceSize:parseFloat(balance.fontSize),
       routes:[...g.querySelectorAll('.route-amount')].reduce((n,el)=>n+Number(el.textContent),0),
-      received:Number(g.querySelector('.received b').textContent)
+      before:Number(g.querySelector('.stock-flow b').textContent),
+      received:Number(g.querySelector('.alloc-review-origin .alloc-blue').textContent),
+      afterIn:Number(g.querySelector('.received b').textContent)
     }
   }))
   for (const row of summaryChecks) {
     assert.equal(row.cells,5,row.site)
     assert.deepEqual(row.spans,[row.rows,row.rows],row.site)
-    assert.deepEqual(row.items,['原库存','调入','实际入库','调出','最终库存'],row.site)
+    assert.deepEqual(row.items,['原库存','调入','调入后','调出','最终库存'],row.site)
     assert.notEqual(row.receipt,row.balance,row.site)
     assert.ok(row.receiptSize>row.balanceSize && row.weight>=600,JSON.stringify(row))
     assert.equal(row.routes,row.received,row.site)
+    assert.equal(row.afterIn,row.before+row.received,row.site)
   }
   assert.equal(await groups.locator('button').count(),0)
   assert.ok((await measure('incoming'))<=1)
@@ -106,17 +109,17 @@ async function checkIncoming() {
   assert.equal(await first.locator('.alloc-blue').innerText(),'+9')
   assert.equal(await first.locator('.received b').innerText(),'9')
   assert.deepEqual(await stock(warehouse),['0','+9','9','0','9'])
-  assert.deepEqual(await stock(home),['8','+14','14','−4','18'])
+  assert.deepEqual(await stock(home),['8','+14','22','−4','18'])
   await dialog.getByRole('button',{name:'确认调拨',exact:true}).click()
   await dialog.waitFor({state:'hidden'})
   assert.equal(await page.locator('[data-total="C100826"]').innerText(),'35')
   await page.goto(url+'?sample=confirm-origin#finished/transfer-mixed')
   await table.waitFor()
-  assert.deepEqual(await stock(warehouse),['6','+2','2','−2','6'])
+  assert.deepEqual(await stock(warehouse),['6','+2','8','−2','6'])
   await page.goto(url+'?sample=confirm-exchange#finished/transfer-mixed')
   await table.waitFor()
-  assert.deepEqual(await stock(flagship),['2','+1','1','−1','2'])
-  assert.deepEqual(await stock(home),['8','+1','1','−1','8'])
+  assert.deepEqual(await stock(flagship),['2','+1','3','−1','2'])
+  assert.deepEqual(await stock(home),['8','+1','9','−1','8'])
   console.log('取消修改后重算、确认和两仓互调示例通过')
 }
 
