@@ -31,6 +31,18 @@ export async function expectEditableDrawer(drawer: Locator, title: string) {
   expect(await footer.boundingBox()).toEqual(footerBefore);
 }
 
+export async function expectProductDrawerAtWidthLimit(panel: Locator) {
+  // A classic root scrollbar takes space outside the drawer's containing block.
+  const expectEdges = () => expect.poll(() => panel.evaluate(element => {
+    const { left, right } = element.getBoundingClientRect();
+    return { left, rightGap: document.documentElement.clientWidth - right };
+  })).toEqual({ left: 48, rightGap: 0 });
+  await expectEdges();
+  const scrollbar = await panel.page().addStyleTag({ content: 'html::-webkit-scrollbar { width: 15px; }' });
+  await expectEdges();
+  await scrollbar.evaluate(element => element.remove());
+}
+
 export async function expectDrawerWithinViewport(drawer: Locator) {
   const page = drawer.page();
   const previous = page.viewportSize();

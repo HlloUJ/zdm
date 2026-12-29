@@ -59,6 +59,16 @@ for (const product of products) {
     const save = board.getByRole('button', { name: '保存', exact: true });
     const pending = board.locator('.dirty-text');
     const search = board.locator('.cost-search input');
+    const editPrice = async (value: string) => {
+      await expect(price).toBeEditable();
+      await price.focus();
+      await expect(price).toBeFocused();
+      await price.pressSequentially(value);
+      await price.blur();
+      await expect(price).toHaveText(Number(value).toFixed(2));
+      await expect(pending).toHaveText('1 项未保存');
+      await expect(save).toBeEnabled();
+    };
     const expectSaved = async () => {
       await expect(price).toHaveText('365.50');
       await expect(board.locator('.sheet-value.dirty')).toHaveCount(0);
@@ -66,12 +76,15 @@ for (const product of products) {
       await expect(save).toBeDisabled();
       expect(writes).toHaveLength(1);
     };
-    await price.fill('365.50');
+    await expect(board.locator('.cost-grid [role=textbox]')).toHaveText(['', '0.00', '1,000.00']);
+    await expect(pending).toBeEmpty();
+    await expect(save).toBeDisabled();
+    await editPrice('365.50');
     await save.click();
     await expect(board.getByText('采购甲')).toBeVisible();
     await expectSaved();
 
-    await price.fill('1');
+    await editPrice('1');
     await search.fill('103');
     await expect(price).toHaveCount(0);
     await expect(board.locator('[data-cost-key="103"] [role=textbox]')).toHaveText('1,000.00');
@@ -82,7 +95,7 @@ for (const product of products) {
     await page.reload();
     await expectSaved();
 
-    await price.fill('2');
+    await editPrice('2');
     await expect(pending).toHaveText('1 项未保存');
     await page.locator('.side-nav').getByText('仓库管理', { exact: true }).click();
     await expect(page).toHaveURL(/\/supply-chain\/warehouse-management$/);

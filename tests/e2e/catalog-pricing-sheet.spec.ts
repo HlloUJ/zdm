@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { pastePrice } from './price-paste';
+import { expectProductDrawerAtWidthLimit } from './drawer-standard-assertions';
 import { installAdminApiMocks as finished } from './admin-api-mocks';
 import { installAdminApiMocks as accessory } from './accessory-api-mocks';
 
@@ -261,7 +262,7 @@ for (const kind of ['finished', 'accessory'] as const) {
     expect(await story.evaluate(el => el.clientWidth - el.querySelector('.historical-rich-text')!.clientWidth)).toBe(0);
     await page.setViewportSize({ width: 560, height: 820 });
     const panel = page.locator('.t-drawer--open .t-drawer__content-wrapper');
-    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(512);
+    await expectProductDrawerAtWidthLimit(panel);
     await expect(basic.locator('tr')).toHaveCount(2);
     await expect(pair.locator('.field-value')).toHaveText(['大理石', '镜面抛光']);
     await expect(sales.locator('tr')).toHaveCount(1);
