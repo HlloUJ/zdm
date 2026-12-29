@@ -9,9 +9,9 @@ import TargetEditor from './TargetEditor.vue'
 import BySite from './BySite.vue'
 import Review from './Review.vue'
 
-const props=defineProps<{product:Sku;example:boolean}>()
+const props=defineProps<{product:Sku;example:boolean;draft?:ReturnType<typeof useDraft>}>()
 const emit=defineEmits<{close:[]}>()
-const b=useDraft(props.product,props.example)
+const b=props.draft ?? useDraft(props.product,props.example)
 provide(draftKey,b)
 const unit=props.product.unit
 // The first button opens the review. Only the second dialog confirms the transfer.
@@ -67,6 +67,6 @@ function finish(){
   </AdminFormDialog>
   <AdminConfirmDialog v-else visible close-on-overlay-click function="submit" action="调拨" object-type="库存"
     width="min(944px,94vw)" @close="b.checking=false" @cancel="b.checking=false" @confirm="finish">
-    <Review/>
+    <slot name="review"><Review/></slot>
   </AdminConfirmDialog>
 </template>
