@@ -1,4 +1,23 @@
-# 074 调拨确认 · 调拨明细与库存变化
+# 074 调拨确认
+
+## 单表 · 按调入地点汇总
+
+[打开单表设计稿](review/incoming.html) · [查看弹框效果图](review/incoming.png) · [长明细示例](review/incoming.html?sample=confirm-scroll#finished/transfer-mixed)
+
+[单表组件](IncomingReview.vue)沿用 08-B 的模拟调拨与确认操作。同一调入地点共用一处地址、调入小计和库存变化。组内按调出地点列明数量，混合购买状态的数量与供货方分别展示。有调出记录的地点，在调入地库存变化下方显示「本批调出」，调拨前后库存取整批总库存。
+
+- 厦门周转仓收到中心仓 3 张、福建石材厂仓库 7 张，调入小计 +10。后者包括已购买 2 张和未购买 5 张。
+- 泉州旗舰店调入 1 张、调出 2 张，库存从 2 变为 1。中心仓调入 14 张、调出 5 张，库存从 8 变为 17。
+- 点击「取消」返回录入页，修改后再点击「调拨」可重新核对。确认只更新本页模拟数据。
+
+单表按 1425 × 860、像素比 1 截取弹框，另以 1024 × 680 检查长表和滚动。工作区根目录下的复现命令如下。
+
+```sh
+node dev/task-timing.mjs measure 074 development -- node design-previews/supply-inventory/simple/build.mjs --transfer-incoming
+node dev/task-timing.mjs measure 074 validation -- node design-previews/supply-inventory/transfer-confirm/render.mjs --incoming
+```
+
+## 双视图 · 调拨明细与库存变化
 
 [打开调拨明细](review/index.html) · [直接查看库存变化](review/stock.html) · [原完整稿](../complete/review/index.html)
 
@@ -9,7 +28,7 @@
 - 点击调入地点名称会切到库存变化并展开对应地点。点击库存变化里的地点可展开或收起调入来源和调出去向。[双向示例](review/both.png)中泉州旗舰店调入 1、调出 2，库存从 2 变为 1。
 - 点击「取消」回到录入页，重新填写后点击「调拨」可再次核对。两个视图的「确认调拨」都对同一批模拟数据生效。不连接真实服务。
 
-## 复现
+### 双视图复现
 
 在 074 工作区根目录执行下列命令。默认场景共 26 张，包含三处调出、四处调入、六条路线和五个不同地点。[长表](review/index.html?sample=confirm-scroll#finished/transfer-mixed)复用原有的多地点模拟数据。
 

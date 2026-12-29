@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { ArrowRightIcon } from 'tdesign-icons-vue-next'
+import Product from '../simple/Product.vue'
+import SiteComposition from '../simple/SiteComposition.vue'
+import { useAllocation } from '../list-transfer-multi/draft'
+
+const b=useAllocation()
+// A new review is mounted after each edit. Each destination has one batch balance,
+// while a source's breakdown and quantity cover only its route to that destination.
+const groups=b.incoming.map(dest=>{
+  const sources=b.out.flatMap(source=>{
+    const parts=dest.rows.filter(row=>row.d.from===source.name)
+    if(!parts.length) return []
+    return [{name:source.name,parts,quantity:parts.reduce((sum,r)=>sum+r.n,0)}]
+  })
+  const outbound=b.out.find(source=>source.name===dest.name)
+  return {dest,sources,sent:outbound?b.atSource(outbound):0}
+})
+</script>
+
+<template>
+  <section class="direct alloc-review" data-review>
+    <div class="alloc-review-summary">
+      <Product :p="b.product" details/>
+      <div class="sums">
+        <span>调出 <b>{{b.out.length}}</b> 处</span>
+        <span>调入 <b>{{b.incoming.length}}</b> 处</span>
+        <span>合计调拨 <strong>{{b.total}}</strong> {{b.unit}}</span>
+      </div>
+    </div>
+    <div class="alloc-review-scroll" role="region" aria-label="按调入地点汇总的调拨明细" tabindex="0">
+      <table class="alloc-table incoming-review" aria-label="调拨明细">
+        <colgroup><col><col><col><col><col></colgroup>
+        <thead>
+          <tr>
+            <th scope="col">调入地点</th>
+            <th scope="col">调出地点</th>
+            <th scope="col">购买状态 / 供货方</th>
+            <th scope="col" class="num">调拨数量</th>
+            <th scope="col" class="num">调入地库存变化</th>
+          </tr>
+        </thead>
+        <tbody v-for="{dest,sources,sent} in groups" :key="dest.name" :data-receiver="dest.name">
+          <tr v-for="(source,i) in sources" :key="source.name" :data-source="source.name">
+            <th v-if="i===0" scope="rowgroup" :rowspan="sources.length">
+              <div class="alloc-review-source">
+                <div class="alloc-review-origin">
+                  <span>{{dest.name}}</span>
+                  <span class="alloc-blue">+{{dest.amount}}</span>
+                </div>
+                <div class="alloc-sub alloc-review-address" :title="dest.address">{{dest.address}}</div>
+              </div>
+            </th>
+            <td>{{source.name}}</td>
+            <td>
+              <SiteComposition v-for="part in source.parts" :key="part.l.key" class="purchase-part" :position="part.l">
+                <template #quantity>
+                  <span v-if="source.parts.length>1" class="part-amount">{{part.n}}</span>
+                </template>
+              </SiteComposition>
+            </td>
+            <td class="num route-amount">{{source.quantity}}</td>
+            <td v-if="i===0" :rowspan="sources.length" class="num">
+              <div class="alloc-review-source">
+                <div class="alloc-review-change">
+                  <span>{{b.before(dest.name)}}</span><ArrowRightIcon aria-label="变为"/>
+                  <b data-after>{{b.after(dest.name)}}</b>
+                </div>
+                <div v-if="sent" class="alloc-sub batch-sent">本批调出 {{sent}}</div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.incoming-review col:nth-child(1) { width:36% }
+.incoming-review col:nth-child(2) { width:17% }
+.incoming-review col:nth-child(3) { width:22% }
+.incoming-review tbody td { padding-block:12px }
+.incoming-review .route-amount { font:var(--td-font-mark-medium) }
+.part-amount { margin-left:6px; vertical-align:middle; font:var(--td-font-mark-medium) }
+.purchase-part + .purchase-part { margin-top:6px }
+.batch-sent { margin-top:4px }
+@media(max-width:900px), (max-height:680px) {
+  .incoming-review tbody td { padding-block:8px }
+  .purchase-part + .purchase-part { margin-top:4px }
+}
+</style>

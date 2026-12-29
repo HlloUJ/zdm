@@ -11,6 +11,7 @@ const tenantType=computed(()=>lookup(props.position.providerKey)?.tenantType)
 <template>
   <div class="purchase-info" :data-purchase="position.key">
     <PurchaseStatus :type="position.stockType"/>
+    <slot name="quantity"/>
     <span v-if="position.provider" class="detail-secondary"><span class="provider-separator"> · </span><span class="provider">{{position.provider}}</span><span v-if="tenantType">（{{tenantType}}）</span></span>
   </div>
 </template>

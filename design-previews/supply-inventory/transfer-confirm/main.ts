@@ -10,7 +10,9 @@ Object.assign(buttons.confirmationActions, { 添加: '添加', 选择: '选择' 
 Object.assign(buttons.confirmationNavigation, { 'review-transfer': '调拨' })
 
 // Only this proposal opens straight into the annotated example.
-if (!location.hash) history.replaceState(null,'','#finished/transfer-mixed')
+if (!location.hash || (import.meta.env.INCOMING_REVIEW && location.hash==='#finished')) {
+  history.replaceState(null,'','#finished/transfer-mixed')
+}
 createCombinedInventory()
   .provide(listIssueKey, IssueDialog)
   .provide(listTransferKey, TransferPreview)

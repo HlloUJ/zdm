@@ -3,7 +3,10 @@ import AllocationDialog from '../list-transfer-multi/AllocationDialog.vue'
 import { useDraft } from '../list-transfer-multi/draft'
 import { own, type Sku } from '../simple/stock'
 import { ownSites } from '../receipt/locations'
-import Review from './Review.vue'
+import TabbedReview from './Review.vue'
+import IncomingReview from './IncomingReview.vue'
+
+const Review = import.meta.env.INCOMING_REVIEW ? IncomingReview : TabbedReview
 
 const props=defineProps<{product:Sku;example:boolean}>()
 const example = props.example && props.product.id==='C100826' && !new URLSearchParams(location.search).has('sample')
