@@ -19065,10 +19065,10 @@
     },
     {
       "source": "src/pages/purchase-cost/index.vue",
-      "sha256": "794ea0df80fa07b7886d2502171c443ce7a96a66772ec576553b2999d4fcd818",
+      "sha256": "346496fb0bc1bfa9fc083dae3225314f2bd5318a06e3580bd77c3416a7febd3d",
       "pages": {
         "src/pages/purchase-cost/index.vue": {
-          "script": "265ec8726fd945d3ddeb2efd0b8727b9ecea4f67107546f4441dfd911377ec68",
+          "script": "633c56c516c9fdd21102e6f70f2ce22371ca232dc96d8d3da8aaa86cc8d0a6ba",
           "actions": {
             "click → save": "@transaction",
             "click → screen = !screen": "view",

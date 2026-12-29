@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, reactive, watch, onMounted, onUnmounted } from 'vue';
+import { computed, defineAsyncComponent, ref, watch, onMounted, onUnmounted } from 'vue';
 import { SearchIcon, SaveIcon, Fullscreen1Icon, FullscreenExit1Icon } from 'tdesign-icons-vue-next';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
@@ -38,10 +38,7 @@ const page = ref(1), size = ref(10);
 const filter = ref('all'), term = ref('');
 const rows = ref<Item[]>([]);
 const total = ref(0), missing = ref(0);
-const drafts = reactive<Record<CostKind, Map<number, CostEdit>>>({
-  finished: new Map(), accessory: new Map(), slab: new Map(),
-});
-const changes = computed(() => drafts[props.kind]);
+const changes = ref(new Map<number, CostEdit>());
 const operations = useOperationPreflight();
 const saving = computed(() => operations.pending('save'));
 const loading = ref(false);
@@ -49,15 +46,14 @@ const error = ref('');
 const empty = computed(() => loading.value ? '加载中…' : error.value || '没有符合条件的' + unit.value);
 const refresh = ref(0);
 
-watch(getLoginUser, () => {
-  for (const draft of Object.values(drafts)) draft.clear();
+watch([() => props.kind, getLoginUser], () => {
+  // The three menus reuse this component. Each visit owns its edits, including any pending save.
+  changes.value = new Map();
   rows.value = [];
   total.value = missing.value = 0;
-}, { flush: 'sync' });
-watch([() => props.kind, getLoginUser], () => {
   detail.value = undefined;
   term.value = ''; filter.value = 'all'; page.value = 1;
-});
+}, { flush: 'sync' });
 watch([term, filter], () => { page.value = 1; });
 
 watch([() => props.kind, getLoginUser, page, size, filter, term, refresh], (values, prior, cleanup) => {

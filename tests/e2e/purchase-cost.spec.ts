@@ -6,7 +6,7 @@ const products = [
   { path: 'slab-cost', kind: 'slab', title: '大板成本价管理' },
 ];
 
-async function prepare(page: Page, readonly = false, logKinds: string[] = []) {
+async function prepare(page: Page, readonly = false, logKinds: string[] = [], extraPermissions: string[] = []) {
   await page.addInitScript(permissions => {
     localStorage.setItem('zdm-admin-token', 'dev-token');
     localStorage.setItem('zdm-admin-user', JSON.stringify({
@@ -16,6 +16,7 @@ async function prepare(page: Page, readonly = false, logKinds: string[] = []) {
     ...(readonly ? ['supply-chain.accessory-cost.view'] :
       products.flatMap(p => ['view','save'].map(action => 'supply-chain.' + p.path + '.' + action))),
     ...products.filter(p => logKinds.includes(p.kind)).map(p => 'supply-chain.' + p.path + '.operation-log.view'),
+    ...extraPermissions,
   ]);
   await page.route('**/api/admin/auth/contexts', route => route.fulfill({ json: { code: 0, data: [] } }));
   await page.route('**/api/open/media/*', route => route.fulfill({
@@ -49,6 +50,47 @@ async function prepare(page: Page, readonly = false, logKinds: string[] = []) {
 }
 
 for (const product of products) {
+  test(product.title + '刷新或切换到其他菜单再返回，只显示上次保存的成本价', async ({ page }) => {
+    const writes = await prepare(page, false, [], ['supply-chain.warehouse-management.view']);
+    await page.route('**/api/admin/warehouses', route => route.fulfill({ json: { code: 0, data: [] } }));
+    await page.goto('/supply-chain/' + product.path);
+    const board = page.locator('.cost-board');
+    const price = board.locator('[data-cost-key="101"] [role=textbox]');
+    const save = board.getByRole('button', { name: '保存', exact: true });
+    const pending = board.locator('.dirty-text');
+    const search = board.locator('.cost-search input');
+    const expectSaved = async () => {
+      await expect(price).toHaveText('365.50');
+      await expect(board.locator('.sheet-value.dirty')).toHaveCount(0);
+      await expect(pending).toBeEmpty();
+      await expect(save).toBeDisabled();
+      expect(writes).toHaveLength(1);
+    };
+    await price.fill('365.50');
+    await save.click();
+    await expect(board.getByText('采购甲')).toBeVisible();
+    await expectSaved();
+
+    await price.fill('1');
+    await search.fill('103');
+    await expect(price).toHaveCount(0);
+    await expect(board.locator('[data-cost-key="103"] [role=textbox]')).toHaveText('1,000.00');
+    await search.clear();
+    await expect(price).toHaveText('1.00');
+    await expect(price).toHaveClass(/dirty/);
+    await expect(pending).toHaveText('1 项未保存');
+    await page.reload();
+    await expectSaved();
+
+    await price.fill('2');
+    await expect(pending).toHaveText('1 项未保存');
+    await page.locator('.side-nav').getByText('仓库管理', { exact: true }).click();
+    await expect(page).toHaveURL(/\/supply-chain\/warehouse-management$/);
+    await expect(board).toHaveCount(0);
+    await page.goBack();
+    await expectSaved();
+  });
+
   test(product.title + '按行预览商品，长内容撑宽抽屉，关闭保留草稿与全屏', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     const writes = await prepare(page);
@@ -179,7 +221,7 @@ test('只读账号关闭加载中的详情会取消请求，失败后重开只�
   expect(writes).toEqual([]);
 });
 
-test('01 逐行录入使用商品首图，跨菜单保留草稿，分品类保存且不提交售价', async ({ page }) => {
+test('01 逐行录入使用商品首图，跨品类丢弃草稿，分品类保存且不提交售价', async ({ page }) => {
   const writes = await prepare(page);
   await page.goto('/supply-chain/finished-stock-cost');
   const menu = page.locator('.side-nav');
@@ -216,13 +258,26 @@ test('01 逐行录入使用商品首图，跨菜单保留草稿，分品类保�
     await expect(cell.nth(1)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(cell.nth(2)).toBeFocused();
+    await cell.nth(2).fill('1');
+    await cell.nth(1).fill('25');
+    await expect(main.locator('.dirty-text')).toHaveText('3 项未保存');
     await expect(save).toBeEnabled();
   }
+  expect(writes).toHaveLength(0);
   for (const [i,product] of products.entries()) {
     await menu.getByText(product.title, { exact: true }).click();
+    await expect(main.locator('.cost-board')).toHaveAttribute('aria-label', product.title);
+    await expect(cell).toHaveText(['', '0.00', '1,000.00']);
+    await expect(main.locator('.sheet-value.dirty')).toHaveCount(0);
+    await expect(main.locator('.dirty-text')).toBeEmpty();
+    await expect(save).toBeDisabled();
+    expect(writes).toHaveLength(i);
+    await cell.first().fill(i === 0 ? '0' : '128.65');
+    await cell.first().blur();
     await expect(cell.first()).toHaveText(i === 0 ? '0.00' : '128.65');
     await main.getByText('未填写 1').click();
     await expect(cell).toHaveCount(1);
+    await expect(cell.first()).toHaveText(i === 0 ? '0.00' : '128.65');
     await save.click();
     await expect(main.getByText('未填写 0')).toBeVisible();
     await expect(cell).toHaveCount(0);
@@ -358,14 +413,19 @@ test('成本价主列表默认每页 10 条，翻页和切换条数会请求对�
   await expect(pager.locator('.t-pagination__select input')).toHaveValue('10 条/页');
   await expect(pager.locator('.t-pagination__total')).toHaveText('共 56 条数据');
   await expect(rows).toHaveText(data.slice(0, 10).map(item => item.label));
+  const price = page.locator('[data-cost-key="1"] [role=textbox]');
+  await price.fill('89');
   await pager.locator('.t-pagination__btn-next').click();
   await expect(rows).toHaveText(data.slice(10, 20).map(item => item.label));
+  await expect(page.locator('.cost-board .dirty-text')).toHaveText('1 项未保存');
   await pager.locator('.t-pagination__select').click();
   const options = page.locator('.t-select-option:visible');
   await expect(options).toHaveText(['10 条/页', '20 条/页', '50 条/页']);
   await options.filter({ hasText: '20 条/页' }).click();
   await expect(pager.locator('.t-pagination__select input')).toHaveValue('20 条/页');
   await expect(rows).toHaveText(data.slice(0, 20).map(item => item.label));
+  await expect(price).toHaveText('89.00');
+  await expect(price).toHaveClass(/dirty/);
 });
 
 test('三类成本价输入框宽度与商品定价金额框一致，普通和全屏模式按视口切换', async ({ page }) => {
