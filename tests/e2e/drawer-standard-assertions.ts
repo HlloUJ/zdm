@@ -40,7 +40,9 @@ export async function expectProductDrawerAtWidthLimit(panel: Locator) {
   await expectEdges();
   const scrollbar = await panel.page().addStyleTag({ content: 'html::-webkit-scrollbar { width: 15px; }' });
   await expectEdges();
-  await scrollbar.evaluate(element => element.remove());
+  await scrollbar.evaluate(element => {
+    element.parentNode?.removeChild(element);
+  });
 }
 
 export async function expectDrawerWithinViewport(drawer: Locator) {
