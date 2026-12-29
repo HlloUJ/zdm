@@ -1,4 +1,8 @@
-# 074 库存列表调拨 · 08 调整稿
+# 074 库存列表调拨 · 08-B 已确认
+
+2026 年 12 月 29 日确认 08-B 第十七版（`abef80b9`）。[完整库存设计稿](../complete/review/index.html)固定采用三栏布局和调入位置上下分组。录入时点「调拨」，按调出地点核对后点「确认调拨」。仅保存设计和模拟交互，功能待实施。
+
+## 历史方案对比
 
 [打开 08 预览](review/compare.html#08)　[空白调拨](review/index.html#finished/transfer)　[成品现货列表](review/index.html#finished)　[配件列表](review/index.html#parts)
 

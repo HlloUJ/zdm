@@ -6,8 +6,9 @@ function resolveLayout(value: unknown) {
   return value === 'stack' || value === 'table' ? value : 'pair'
 }
 
-export const destinationLayout = ref(resolveLayout(new URLSearchParams(location.search).get('layout')))
-if (window.parent !== window) {
+const complete = import.meta.env.COMPLETE_INVENTORY
+export const destinationLayout = ref(complete ? 'stack' : resolveLayout(new URLSearchParams(location.search).get('layout')))
+if (!complete && window.parent !== window) {
   window.addEventListener('message', event => {
     if (event.source === window.parent && event.data?.type === 'preview-transfer-layout') {
       destinationLayout.value = resolveLayout(event.data.layout)

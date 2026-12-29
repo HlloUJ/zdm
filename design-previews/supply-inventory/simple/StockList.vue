@@ -50,7 +50,9 @@ const filters: ListFilter[] = [
 ]
 const preview = new URLSearchParams(window.location.search)
 // The original comparison page links explicitly to the five earlier dialogs.
-const comparisonVariant = ['01','02','03','04','05'].find(id => id === preview.get('variant'))
+const comparisonVariant = import.meta.env.COMPLETE_INVENTORY
+  ? undefined
+  : ['01','02','03','04','05'].find(id => id === preview.get('variant'))
 type StockModal =
   | { p: Sku; action: '列表入库'; sample?: string }
   | { p: Sku; action: '列表出库'; example: boolean }

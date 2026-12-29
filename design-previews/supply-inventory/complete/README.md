@@ -1,0 +1,31 @@
+# 074 供应链库存管理完整设计稿
+
+[打开交互设计稿](review/index.html)
+
+只需打开一个 HTML 文件。默认显示成品现货，左侧「库存管理」可切换至配件。列表第一行的「岩板圆餐桌」包含三处库存，选择「福建石材厂仓库」可同时体验已购买和未购买两种库存。模拟操作在同一页面内联动，刷新即可还原。页面不连接业务接口。
+
+## 查看与试用
+
+| 页面 | 操作 | 效果图 |
+| --- | --- | --- |
+| [成品现货](review/index.html#finished) · [配件](review/index.html#parts) | 可以按商品或规格查询。每行依次显示「详情」「入库」「出库」「调拨」。 | [库存列表](review/list.png) |
+| [库存详情](review/index.html#finished/299661244026/locations) | 查看库存分布、锁定订单、库存变动记录。可从具体地点发起入库、出库、调拨、盘点和购买变更。 | [库存分布](review/detail.png) |
+| [已购买转未购买](review/index.html#finished/299661244026/change-0) · [未购买转已购买](review/index.html#finished/299661244026/change-3) | 在库存分布中选择明细，按购买状态填写供货方和数量，保存后核对两类库存。 | [购买变更](review/purchase.png) |
+| [入库](review/index.html?sample=mixed#finished) | 可选择或新增存储地点，按购买状态分别填写。 | [分栏入库](review/receipt.png) |
+| [出库](review/index.html#finished/issue-mixed) | 按存储地点填写可售范围内的数量，备注分别保留。 | [多地点出库](review/issue.png) |
+| [调拨](review/index.html#finished/transfer-mixed) | 左侧选调出位置，中间核对库存，右侧添加调入地点和数量。每处调出位置独立保存备注，新添加的调入位置排在最上面。 | [08-B 调拨](review/transfer.png) |
+| [调拨确认](review/index.html?sample=confirm-origin#finished/transfer-mixed) · [长明细](review/index.html?sample=confirm-scroll#finished/transfer-mixed) | 按调出地点分组。组内短虚线，悬停整组浅灰。长明细上下滚动，隐藏滚动条。 | [确认调拨](review/confirm.png) |
+
+## 定稿来源
+
+- [库存列表与详情 01](../simple/StockList.vue)和[分栏入库 16](../receipt-split/ReceiptDialog.vue)沿用原有库存稿。[购买变更 02](../purchase-change/PurchaseDialog.vue)沿用 `6d5a9b79` 的双向交互。
+- [列表出库](../list-issue/IssueDialog.vue)沿用 `375e547a` 的确认稿，保留 `33bc7743` 的地点数量文案调整。
+- [列表调拨 08-B](../list-transfer-multi/AllocationDialog.vue)采用 `abef80b9` 的录入弹框和[按调出地点汇总的二次确认](../list-transfer-multi/Review.vue)。
+- [Vue 入口](../list-transfer-multi/main.ts)复用同一份模拟库存。[独立构建](../simple/build.mjs)锁定入库与调拨选版，历史对比稿仍可单独查看。
+
+在任务工作区根目录生成离线文件及预览图。
+
+```sh
+node dev/task-timing.mjs measure 074 development -- node design-previews/supply-inventory/simple/build.mjs --complete
+node dev/task-timing.mjs measure 074 validation -- node design-previews/supply-inventory/complete/render.mjs
+```
