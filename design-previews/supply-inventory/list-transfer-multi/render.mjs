@@ -71,7 +71,8 @@ async function views() {
   await open('finished')
   await shot('list',null)
   await open()
-  await shot('08-v6')
+  await shot('08-v7')
+  console.log('宽屏三栏',await checkColumns(dialog))
   console.log(id, await summary(), JSON.stringify(await layout()))
   assert.deepEqual(await summary(),[2,2,5,5,10])
   await go()
@@ -101,7 +102,7 @@ async function add(name) {
   await dialog.waitFor()
 }
 const qtyAt=(d,key)=>input(d+'-'+key)
-const note=ui('.entry-panel .alloc-note textarea')
+const note=ui('.alloc-destinations .alloc-note textarea')
 const homeNote='同车分批，按地点核对', factoryNote='已购买和未购买分别清点'
 async function expectOrigin(name,address,values,empty) {
   assert.equal(await ui('[data-current-origin]').getAttribute('data-current-origin'),name)
@@ -122,9 +123,9 @@ async function expectOrigin(name,address,values,empty) {
   assert.deepEqual(await heading.locator('.stock').allTextContents(),[values[0]+'张'])
   assert.doesNotMatch(await heading.innerText(),/锁定库存|可售库存/)
   assert.equal(await origin(name).locator('.option-meta').innerText(),'可调拨 '+values[2])
-  assert.equal(await ui('.entry-panel [data-add-target]').count(),1)
-  assert.equal(await ui('.entry-panel .t-empty').count(),empty?1:0)
-  if (empty) assert.equal((await ui('.entry-panel .t-empty').innerText()).trim(),'暂无调入地点')
+  assert.equal(await ui('.alloc-destinations [data-add-target]').count(),1)
+  assert.equal(await ui('.alloc-destinations .t-empty').count(),empty?1:0)
+  if (empty) assert.equal((await ui('.alloc-destinations .t-empty').innerText()).trim(),'暂无调入地点')
   assert.equal(await ui('.alloc-incoming').count(),empty?0:1)
   assert.equal(await ui('textarea').count(),1)
   assert.ok(await note.isVisible())
@@ -204,7 +205,7 @@ async function checkAllocation() {
   await ui('.error').first().waitFor()
   assert.ok(await btn('确认调拨').isDisabled())
   await shot('overflow')
-  assert.ok(await ui('.entry-panel').evaluate(e=>e.scrollHeight<=e.clientHeight+1),'超限时两处调入和备注应完整显示')
+  assert.ok(await ui('.alloc-destinations, .alloc-scroll').evaluateAll(nodes=>nodes.every(e=>e.scrollHeight<=e.clientHeight+1)),'超限时两处调入和备注应完整显示')
   await origin(factory).click()
   assert.match(await origin(home).innerText(),/数量超限/)
   assert.ok(await btn('确认调拨').isDisabled())
@@ -245,7 +246,7 @@ async function checkEdges(){
   await ui('[data-origin]').first().waitFor()
   assert.deepEqual(await ui('.site-browser [data-origin]').evaluateAll(rows=>rows.map(r=>r.dataset.origin)),[home,store,factory])
   assert.equal(await ui('.site-browser [data-add-target], .site-browser a, .site-browser input').count(),0)
-  assert.equal(await ui('.entry-panel [data-add-target]').count(),1)
+  assert.equal(await ui('.alloc-destinations [data-add-target]').count(),1)
   assert.deepEqual(await ui('.option-meta').allInnerTexts(),['可调拨 6','可调拨 2','可调拨 22'])
   assert.deepEqual(await summary(),[0,0,0,0,0])
   await go()
@@ -356,6 +357,8 @@ async function checkAnnotatedViews() {
   })
   const suffix=await limitStyle(el('.transfer-preview:visible #transfer-limit'))
   await open('finished/transfer',viewport)
+  const initial=await checkColumns(dialog)
+  assert.ok(initial.listHeight>=200,JSON.stringify(initial))
   await shot('blank-compact')
   assert.deepEqual(await ui('.option-meta').allInnerTexts(),['可调拨 6','可调拨 2','可调拨 22'])
   await inventoryUnits(dialog)
@@ -367,15 +370,42 @@ async function checkAnnotatedViews() {
   await qtyAt(1,0).fill('2')
   await add(second)
   assert.deepEqual(await ui('.alloc-max').allInnerTexts(),['/6（可调拨数）','/4（可调拨数）'])
-  const address=ui('.alloc-inline-title .site-address').first()
-  await address.hover()
-  await el('.t-tooltip:visible').filter({hasText:await address.getAttribute('aria-label')}).waitFor()
-  await page.mouse.move(2,2)
+  const addresses=ui('.alloc-incoming .site-address')
+  assert.equal(await addresses.count(),2)
+  for (const address of await addresses.all()) {
+    assert.match(await address.innerText(),/厦门市/)
+    assert.equal(await address.innerText(),await address.getAttribute('title'))
+  }
   await qtyAt(2,0).fill('4')
   assert.deepEqual(await ui('.alloc-max').allInnerTexts(),['/2（可调拨数）','/4（可调拨数）'])
   await qtyAt(2,0).fill('')
   assert.equal(await ui('.alloc-max').first().innerText(),'/6（可调拨数）')
   console.log('三个弹框左侧文案及单位、详情调拨后缀、分配后上限更新通过')
+  await note.fill(homeNote)
+  const before=await checkColumns(dialog)
+  await add(store)
+  await ready()
+  const after=await checkColumns(dialog)
+  assert.deepEqual(after,before)
+  assert.equal(await note.inputValue(),homeNote)
+  assert.equal(await ui('.alloc-scroll [data-drop]').count(),3)
+  const scrolled=await ui('.alloc-scroll').evaluate(e=>{
+    const last=e.lastElementChild.getBoundingClientRect(), area=e.getBoundingClientRect()
+    return {scroll:e.scrollTop, height:e.scrollHeight, viewport:e.clientHeight,
+      top:last.top-area.top,bottom:last.bottom-area.bottom, focus:document.activeElement?.id}
+  })
+  console.log('第三处调入',scrolled)
+  assert.equal(scrolled.focus,'alloc-3-0')
+  assert.ok(scrolled.scroll>0 && scrolled.top>=-1 && scrolled.bottom<=1,'添加第三个调入地点应在右栏内滚动到新地点，保留标题、来源小计和备注')
+  await qtyAt(3,0).fill('3')
+  assert.deepEqual(await summary(),[1,2,5,0,5])
+  assert.equal(await ui('.alloc-source-sum strong').innerText(),'5 张')
+  await origin(factory).click()
+  assert.equal(await note.inputValue(),'')
+  assert.equal(await ui('.alloc-blank').count(),1)
+  await origin(home).click()
+  assert.equal(await qtyAt(3,0).inputValue(),'3')
+  assert.equal(await note.inputValue(),homeNote)
 }
 async function checkStockPresentation(){
   const stockStyle=card=>card.evaluate(e=>{
@@ -386,10 +416,10 @@ async function checkStockPresentation(){
         const scope=e.closest('.split-receipt')
         const rect=query=>scope.querySelector(query).getBoundingClientRect()
         const header=rect('header'), title=rect('.entry-heading'), stock=e.getBoundingClientRect()
-        const entry=rect('.entry-fields,.alloc-title'), field=rect('.entry-field.full-line')
+        const field=rect('.entry-field.full-line')
         const label=rect('.entry-field.full-line > span'), area=rect('.entry-field.full-line textarea')
-        const prior=rect('.issue-field,.alloc-blank,.alloc-scroll')
-        return [title.top-header.bottom,stock.top-title.bottom,entry.top-stock.bottom,
+        const prior=rect('.issue-field,.alloc-blank,.alloc-incoming')
+        return [title.top-header.bottom,stock.top-title.bottom,
           field.top-prior.bottom,area.top-label.bottom,area.left-label.left,area.height].map(Math.round)
       })(),
       noteLabel:style(e.closest('.split-receipt').querySelector('.entry-field.full-line > span'),cell),
@@ -484,6 +514,26 @@ async function checkTenant(){
   console.log('配件调拨、同一租户的两个独立手填地址与回显通过')
 }
 
+async function checkColumns(modal) {
+  const layout=await modal.evaluate(d=>{
+    const rect=q=>d.querySelector(q).getBoundingClientRect()
+    const left=rect('.site-browser'), middle=rect('.alloc-origin'), right=rect('.alloc-destinations')
+    const heading=rect('.entry-heading'), targets=rect('.alloc-title'), add=rect('[data-add-target]')
+    const list=rect('.alloc-blank,.alloc-incoming'), note=rect('.alloc-note')
+    return {
+      widths:[left.width,middle.width,right.width].map(Math.round),
+      titles:[rect('.browser-heading').top,heading.top,targets.top].map(Math.round),
+      separate:left.right<=middle.left+1 && middle.right<=right.left+1 && right.width>middle.width && middle.width>left.width,
+      inside:add.right<=right.right+1 && list.left>=right.left && list.top>=targets.bottom &&
+        note.left===targets.left && note.right<=right.right+1 && note.top>list.bottom && note.bottom<=right.bottom+1,
+      listHeight:Math.round(list.height)
+    }
+  })
+  assert.equal(new Set(layout.titles).size,1,JSON.stringify(layout))
+  assert.ok(layout.separate && layout.inside,JSON.stringify(layout))
+  return layout
+}
+
 async function checkEntry() {
   await page.setViewportSize({width:1184,height:860})
   await page.goto(new URL('compare.html#08',review).href)
@@ -500,6 +550,7 @@ async function checkEntry() {
     await Promise.allSettled(document.getAnimations().filter(a=>a.effect?.getComputedTiming().iterations!==Infinity).map(a=>a.finished))
   })
   await shot('compare',null)
+  console.log('三栏及调入区域',await checkColumns(move))
   const bounds = await move.boundingBox()
   assert.ok(bounds.y>=50 && bounds.y+bounds.height<=860 && bounds.x>=0 && bounds.x+bounds.width<=1184)
   const overflow=await move.locator('.alloc-body').evaluate(e=>[e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight])
@@ -515,7 +566,7 @@ async function checkEntry() {
     return quantities.every(input=>{
       ctx.font=getComputedStyle(input).font
       return input.clientWidth>=Math.ceil(ctx.measureText(input.placeholder).width)
-    }) && sums.right<cancel.left && area.bottom<sums.top && area.bottom<cancel.top
+    }) && (sums.right<cancel.left || sums.bottom<cancel.top) && area.bottom<sums.top && area.bottom<cancel.top
   })
   assert.ok(controls,'调拨提示应显示完整，备注、汇总与操作按钮不重叠')
   console.log('选定稿入口',id,'垂直滚动',overflow[1])
@@ -523,8 +574,9 @@ async function checkEntry() {
     await page.setViewportSize({width,height})
     await ready()
     const box=await move.boundingBox()
+    await checkColumns(move)
     assert.ok(box.x>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1)
-    assert.ok(await move.locator('.alloc-scroll').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'调入表格宽度 '+width)
+    assert.ok(await move.locator('.alloc-scroll').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'调入明细宽度 '+width)
   }
   await page.setViewportSize({width:1184,height:860})
   for (const [mode,summary] of [['split',['1','2','2','5','7']],['merge',['2','1','4','2','6']]]) {

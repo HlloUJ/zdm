@@ -31,7 +31,7 @@ function feedback(field:keyof typeof draft) {
   const message=other || (attempted.value && errors.value[field])
   return fieldFeedback(!!message,message||'')
 }
-async function submit() {
+function submit() {
   attempted.value=true
   if(!destination.value || Object.keys(errors.value).length || conflict.value) {
     rejectFormSubmission(form.value)
@@ -39,10 +39,12 @@ async function submit() {
   }
   const id=b.destination(destination.value,manual.value ? {regionCode:draft.regionCode,street:draft.street} : undefined)
   if (!id) return
-  await nextTick()
-  const row=document.querySelector('[data-drop="'+id+'"]')
-  row?.scrollIntoView({block:'nearest'})
-  row?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus({preventScroll:true})
+  // Wait for the restored note to autosize before measuring the destination list.
+  requestAnimationFrame(()=>{
+    const row=document.querySelector('.allocation-dialog [data-drop="'+id+'"]')
+    row?.scrollIntoView({block:'nearest'})
+    row?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus({preventScroll:true})
+  })
 }
 onMounted(async()=>{
   const to=edit.current?.to

@@ -27,7 +27,7 @@ const site=computed(()=>b.current)
         </button>
       </div>
     </section>
-    <section class="entry-panel" :key="site.name" :data-current-origin="site.name" aria-label="调拨明细">
+    <section class="entry-panel alloc-origin" :key="site.name" :data-current-origin="site.name" aria-label="调出位置详情">
       <div class="entry-heading">
         <div class="entry-identity">
           <div class="entry-name"><h3>{{site.name}}</h3></div>
@@ -40,9 +40,9 @@ const site=computed(()=>b.current)
       </div>
       <div class="alloc-stock">
         <table :aria-label="site.name+'库存明细'">
-          <colgroup><col/><col span="3" class="stock-figure"/></colgroup>
+          <colgroup><col/><col class="stock-figure stock-total"/><col span="2" class="stock-figure"/></colgroup>
           <thead>
-            <tr><th scope="col">购买状态 / 供货方</th><th scope="col">总库存</th><th scope="col">锁定库存</th><th scope="col">可售库存</th></tr>
+            <tr><th scope="col">购买状态 / <span>供货方</span></th><th scope="col">总库存</th><th scope="col">锁定库存</th><th scope="col">可售库存</th></tr>
           </thead>
           <tbody>
             <tr v-for="row of site.lines" :key="row.key" :data-stock-row="row.key">
@@ -54,12 +54,13 @@ const site=computed(()=>b.current)
           </tbody>
         </table>
       </div>
-      <Grid>
-        <div class="alloc-between alloc-title">
-          <h3>调入地点<span class="site-count">{{b.shown.length}} 处</span></h3>
-          <AddTarget/>
-        </div>
-      </Grid>
+    </section>
+    <section class="entry-panel alloc-destinations" :key="'to-'+site.name" :aria-label="site.name+'的调入地点和备注'">
+      <div class="alloc-between alloc-title">
+        <h3>调入地点<span class="site-count">{{b.shown.length}} 处</span></h3>
+        <AddTarget/>
+      </div>
+      <Grid/>
       <label class="entry-field full-line alloc-note"><span>备注</span>
         <TTextarea v-model="site.note" :maxlength="200" :autosize="{minRows:2,maxRows:4}" name="site-note"
           :aria-label="site.name+'调拨备注'" placeholder="请输入备注"/>
