@@ -73,25 +73,28 @@ async function shot(name) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.screenshot({path:fileURLToPath(new URL(name+'.png', output)), animations:'disabled', caret:'hide'})
 }
-async function checkStorage(root,supplier,site) {
+async function checkStorage(root,supplier,site,layout='stack') {
   const fields=root.locator('.alloc-storage')
-  assert.deepEqual(await fields.locator(':scope > .alloc-sub, .storage-supplier > span:first-child').allInnerTexts(),
+  assert.deepEqual(await fields.locator(':scope > .alloc-sub, .storage-supplier > span:first-child, .storage-site').allInnerTexts(),
     ['供应商',supplier,'货物存放地',site])
   const visual=await fields.evaluate(group=>{
     const [label,owner,place,name]=group.children
     const rect=node=>node.getBoundingClientRect()
     const secondary=getComputedStyle(name)
+    const below=(caption,value)=>rect(value).top>=rect(caption).bottom && Math.abs(rect(value).left-rect(caption).left)<1
+    const beside=(caption,value)=>rect(value).left>rect(caption).right && rect(value).top<rect(caption).bottom
     return {
-      separate:rect(place).top>=rect(label).bottom && rect(name).top>=rect(owner).bottom-1,
+      stacked:below(label,owner) && below(place,name) && rect(place).top>rect(owner).bottom,
+      inline:beside(label,owner) && beside(place,name) && rect(place).top>=rect(owner).bottom-1,
       fullLine:rect(name).height<=parseFloat(secondary.lineHeight)+1 && rect(owner).height<=parseFloat(getComputedStyle(owner).lineHeight)+1,
       aligned:Math.abs(rect(owner).left-rect(name).left)<1,
-      secondary:secondary.color===getComputedStyle(label).color &&
-        secondary.fontSize===getComputedStyle(label).fontSize &&
+      primaryColor:secondary.color===getComputedStyle(owner).color && secondary.color!==getComputedStyle(place).color,
+      secondary:secondary.fontSize===getComputedStyle(label).fontSize &&
         parseFloat(secondary.fontSize)<parseFloat(getComputedStyle(owner).fontSize),
       fits:[group,...group.children].every(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1),
     }
   })
-  assert.deepEqual(visual,{separate:true,fullLine:true,aligned:true,secondary:true,fits:true})
+  assert.deepEqual(visual,{stacked:layout==='stack',inline:layout==='inline',fullLine:true,aligned:true,primaryColor:true,secondary:true,fits:true})
 }
 
 async function add(site,supplier) {
@@ -110,7 +113,7 @@ async function add(site,supplier) {
   await incoming.waitFor()
   const card=incoming.locator('[data-drop]').first()
   const label=supplier ? '供应商 '+supplier+'，货物存放地 '+site : site
-  if (supplier) await checkStorage(card.locator('.alloc-strong'),supplier,site)
+  if (supplier) await checkStorage(card.locator('.alloc-strong'),supplier,site,'inline')
   else assert.equal(await card.locator('.alloc-strong').innerText(),label)
   assert.equal(await card.getAttribute('aria-label'),label)
   if (!supplier) assert.equal(await card.locator('[data-target]').getAttribute('data-target'),site)
@@ -140,7 +143,7 @@ async function supplierLocations() {
     await page.setViewportSize({width,height:860})
     await ready()
     await checkStorage(title,supplier,factory)
-    await checkStorage(incoming,supplier,other)
+    await checkStorage(incoming,supplier,other,'inline')
     assert.ok(await transfer.locator('.alloc-origin-title, .alloc-identity .alloc-strong').evaluateAll(nodes=>
       nodes.length===2 && nodes.every(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1)))
   }
@@ -165,7 +168,7 @@ async function supplierLocations() {
   await transfer.locator('[data-origin="'+factory+'"]').click()
   await checkStorage(title,supplier,factory)
   assert.equal(await transfer.locator('[data-origin]').count(),4)
-  console.log('供应商和货物存放地完整显示，同名开头和同一供应商的不同仓库按原地点计数')
+  console.log('调出详情和确认表上下排版，调入卡片左右排版，存放地全名用黑色次级字号，同一供应商的不同仓库独立计数')
 }
 
 async function checkErrorButtons() {

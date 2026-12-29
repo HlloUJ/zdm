@@ -27,7 +27,7 @@
 
 ## 调出位置与数量校验
 
-[调出位置详情](review/transfer-supplier-origin.png)、[调入位置卡片](review/transfer-supplier-target.png)和[确认表的调入、调出地点](review/confirm-supplier.png)均分两行标明「供应商」和「货物存放地」。供应商名称保留原字号，货物存放地用次级字体展示全名。同一供应商的不同存放地独立汇总。
+[调出位置详情](review/transfer-supplier-origin.png)和[确认表的调入、调出地点](review/confirm-supplier.png)中，「供应商」和「货物存放地」各自的标签在上，名称在下。[调入位置卡片](review/transfer-supplier-target.png)仍将标签和名称左右排列。各处货物存放地名称均使用黑色次级字号，完整显示。同一供应商的不同存放地独立汇总。
 
 [调出位置](review/transfer-origin.png)始终显示全名，悬停时不再弹出仓库地址。地址仍在中栏展示。弹框随位置名称和数量框所需宽度调整，桌面端左右各留至少 48 像素，窗口宽度不超过 991 像素时各留至少 16 像素。达到宽度上限后，长名称可换行，「数量超限」保持单行。
 
