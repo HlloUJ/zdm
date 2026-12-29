@@ -64,8 +64,10 @@ for (const product of products) {
           lengthMm: 3200, widthMm: 1600, thicknessMm: 18, scanImageUrl: '/api/open/media/scan' },
       } : {
         product: { id: 71, name: '餐桌', category: '家具 / 餐桌', detail: '<p>天然纹理</p>',
-          attributes: [{ attributeId: 1, attributeName: '外观', value }] },
-        sku: { id, variantLabel: '款式' + id, displayMode: 'single', salesAttributes: { color: '白色' },
+          attributes: Array.from({ length: 6 }, (_, i) => ({
+            attributeId: i + 1, attributeName: '商品属性' + (i + 1) + '（共享）', value: i ? '选项' + i : value,
+          })) },
+        sku: { id, variantLabel: '款式' + id, displayMode: 'single', salesAttributes: { color: '白色', size: '中号' },
           specImage: { url: '/api/open/media/spec-' + id } },
         labels: {},
       };
@@ -73,6 +75,15 @@ for (const product of products) {
     });
     await page.goto('/supply-chain/' + product.path);
     const board = page.locator('.cost-board');
+    const header = board.locator('thead th');
+    await expect(header.last()).toHaveText('操作');
+    const style = await header.first().evaluate(th => {
+      const { backgroundColor, color, borderTopLeftRadius } = getComputedStyle(th);
+      return { backgroundColor, color, borderTopLeftRadius };
+    });
+    await expect(header.last()).toHaveCSS('background-color', style.backgroundColor);
+    await expect(header.last()).toHaveCSS('color', style.color);
+    await expect(header.last()).toHaveCSS('border-top-right-radius', style.borderTopLeftRadius);
     const first = board.locator('[data-cost-key="101"] [role=textbox]');
     await first.fill('188');
     await first.blur();
@@ -87,6 +98,21 @@ for (const product of products) {
     await expect(drawer).toContainText('短值');
     await expect(drawer).toContainText(slab ? '大板编号 A-101' : '规格ID 101');
     await expect(drawer).toContainText(slab ? '5.12 ㎡' : '家具 / 餐桌');
+    const basic = drawer.locator('[data-group="basic"]');
+    await expect(basic.locator('tr')).toHaveCount(3);
+    await expect(basic.locator('tr').first().locator('.field-label')).toHaveCount(2);
+    if (!slab) {
+      const summary = drawer.locator('.spec-summary');
+      await expect(summary.locator('.spec-value')).toHaveText('款式101');
+      await expect.poll(() => summary.evaluate(section => {
+        const title = section.querySelector('h5')!.getBoundingClientRect();
+        const value = section.querySelector('.spec-value')!.getBoundingClientRect();
+        return value.left > title.right && value.top < title.bottom && value.bottom > title.top;
+      })).toBe(true);
+      await expect(drawer.locator('[data-group="sales"] tr')).toHaveCount(1);
+      await expect(drawer.locator('[data-group="sales"] .field-value')).toHaveText(['白色', '中号']);
+    }
+    await expect.poll(() => basic.locator('table').evaluate(table => table.scrollWidth - table.clientWidth)).toBe(0);
     await expect(drawer.locator('.product-photo img').first()).toHaveAttribute('src',
       '/api/open/media/' + (slab ? 'scan' : 'spec-101'));
     await expect(drawer).not.toContainText(/指导价|门店拿货价|成本价/);
@@ -104,6 +130,8 @@ for (const product of products) {
     await expect(drawer).not.toContainText('短值');
     await expect.poll(async () => (await panel.boundingBox())!.width).toBeGreaterThan(shortWidth);
     expect((await panel.boundingBox())!.width).toBeLessThanOrEqual(1552);
+    await expect(basic.locator('tr')).toHaveCount(3);
+    await expect(basic.locator('tr').first().locator('.field-value')).toHaveCount(2);
     await page.mouse.click(24, 300);
     await expect(drawer).toHaveCount(0);
     await expect(board).toHaveClass(/expanded/);

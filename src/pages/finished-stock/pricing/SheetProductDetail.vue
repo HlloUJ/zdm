@@ -48,7 +48,7 @@ function preview(resource: { url?: string; mediaType: string }) {
           </span>
         </div>
       </header>
-      <section class="spec-summary">
+      <section class="spec-summary" :class="{ 'single-spec': !fields.dimensions[0].label }">
         <TypographyTitle level="h5">规格</TypographyTitle>
         <div class="spec-pairs">
           <div v-for="field in fields.dimensions" :key="field.label" class="spec-pair">
@@ -135,13 +135,20 @@ function preview(resource: { url?: string; mediaType: string }) {
 }
 [data-detail="adaptive"] .detail-ids > span { white-space: nowrap; }
 .spec-summary { grid-area: spec; align-self: end; }
+.spec-summary.single-spec {
+  display: flex;
+  align-items: baseline;
+  gap: var(--td-comp-margin-m);
+}
 .spec-pairs {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: var(--td-comp-margin-s) var(--td-comp-margin-xxxl);
 }
 .spec-pair { min-width: 0; }
-.spec-pair .spec-value { margin-inline-start: var(--td-comp-margin-m); font: var(--td-font-body-medium); }
+.spec-value { font: var(--td-font-body-medium); }
+.spec-pair .spec-value:not(:only-child) { margin-inline-start: var(--td-comp-margin-m); }
 @media (max-width: 860px) {
   .detail-grid { column-gap: var(--td-comp-margin-xl); }
 }

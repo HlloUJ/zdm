@@ -2282,7 +2282,7 @@
       }
     },
     "src/components/product-detail/SheetDetailFields.vue": {
-      "script": "d75e7edc3167c0adbbe19fd49e884ce0cb830be6eaa03033bfd67d83f96c8b04",
+      "script": "9907e68caaecd1e6db877cfb4738f2ad5b17301b3f9b0808195b5a448d59c449",
       "actions": {}
     },
     "src/pages/purchase-cost/CostProductDetail.vue": {
@@ -19004,7 +19004,7 @@
     },
     {
       "source": "src/pages/finished-stock/pricing/SheetProductDetail.vue",
-      "sha256": "69ce53d3d47198e4ba05611219a4d23539e1614cc3ef87bc8dd0d5bbabf52ac1",
+      "sha256": "ca994cbd4d2d44e18a33fc18b236ccf715f8985b3d3afd6bdf7a8b49d74cdc82",
       "pages": {
         "src/pages/finished-stock/pricing/SheetProductDetail.vue": {
           "script": "86b9baca2939c6cba6b74d3c5b3f39463efcc8e906b564835758a7bf59bd2bca",
@@ -19082,10 +19082,10 @@
     },
     {
       "source": "src/pages/purchase-cost/CostBoard.vue",
-      "sha256": "ed52a434d0d7ad5e7faa38ce1a75d6c356d42c4bd8fc33f3204f409c6c1c9e0c",
+      "sha256": "ea3aaaf36bfb8cd73dd778b6ed728044d8ebc42ff5d26bdefbc6fa2c0c404cc7",
       "pages": {
         "src/pages/purchase-cost/CostBoard.vue": {
-          "script": "a85bee0b947dd2d4cc9da6cb7eeb9fc4ea5f1e84fa532c2960ee42b7633ecb44",
+          "script": "8d2a899dfc7292f5666a7195edd9096538efc79919cdd45ca95815c9a5d706a3",
           "actions": {
             "move → focus": "view",
             "write → (item,value) => emit('write',item,value)": "form",

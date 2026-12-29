@@ -177,6 +177,10 @@ test('可定价大板的名称和商品 ID 只展示信息，悬浮或点击均�
   await expect(detail.locator('[data-group="sales"] .field-value')).toHaveCSS('white-space', 'nowrap');
   await page.setViewportSize({ width: 640, height: 800 });
   await expect.poll(async () => (await detail.locator('.t-drawer__content-wrapper').boundingBox())!.width).toBe(592);
+  const basicRows = detail.locator('[data-group="basic"] tr');
+  await expect(basicRows).toHaveCount(4);
+  await expect(basicRows.first().locator('.field-label')).toHaveText(['品种', '产地']);
+  await expect(basicRows.last().locator('.field-value')).toHaveText('32 × 18 mm');
   await page.mouse.click(20, 280);
   await expect(detail).toHaveCount(0);
   expect(writes).toHaveLength(0);

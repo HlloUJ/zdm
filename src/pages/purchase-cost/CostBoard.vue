@@ -16,7 +16,7 @@ const columns = computed<TableProps['columns']>(() => [
   { colKey: 'price', title: '成本价（元）', align: 'center', width: '17%', className: 'sheet-text' },
   { colKey: 'actor', title: '最后修改人', width: '11%', className: 'sheet-text' },
   { colKey: 'time', title: '最后修改时间', className: 'sheet-text' },
-  { colKey: 'actions', title: '操作', align: 'center', width: 72 },
+  { colKey: 'actions', title: '操作', align: 'center', width: 72, className: 'sheet-text' },
 ]);
 function focus(index: number) {
   const item = props.rows[index];

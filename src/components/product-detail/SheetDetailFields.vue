@@ -11,7 +11,6 @@ const groups = computed(() => [
 ].filter(group => group.fields.length));
 const preferred = inject(contentWidthKey)!;
 const container = ref<HTMLElement>();
-const columns = ref(2);
 const tracks = ref('');
 let observer: ResizeObserver;
 let frame = 0;
@@ -45,13 +44,14 @@ function measure() {
       else values[col] = Math.max(values[col], width);
     }
   }
+  // The vertical scrollbar uses part of the drawer's inner width. Keep both pairs
+  // on the same row even at the drawer limit, where only the table scrolls.
+  const body = node.closest<HTMLElement>('.t-drawer__body');
+  const gutter = body ? body.offsetWidth - body.clientWidth : 0;
   const paired = labels[0] + values[0] + labels[1] + values[1];
-  preferred.value = Math.max(headingWidth(node), paired, labels[0] + trailing);
-  columns.value = paired > 0 && paired <= node.clientWidth ? 2 : 1;
+  preferred.value = Math.max(headingWidth(node), paired, labels[0] + trailing) + gutter;
   const pair = (label: number, value: number) => `${label}px minmax(${value}px, 1fr)`;
-  tracks.value = columns.value === 2
-    ? pair(labels[0], values[0]) + ' ' + pair(labels[1], values[1])
-    : pair(Math.max(...labels), Math.max(trailing, ...values));
+  tracks.value = pair(labels[0], values[0]) + ' ' + pair(labels[1], values[1]);
 }
 
 function observe() {
@@ -75,7 +75,7 @@ onUnmounted(() => { observer.disconnect(); cancelAnimationFrame(frame); });
   <div ref="container" class="category-fields" :class="{ emphasizeSales }" :style="{ '--detail-tracks': tracks }">
     <section v-for="group in groups" :key="group.id" :data-group="group.id">
       <Divider />
-      <t-descriptions size="small" :column="columns" :colon="false" table-layout="fixed">
+      <t-descriptions size="small" :column="2" :colon="false" table-layout="fixed">
         <template #title>
           {{ group.title }}<span class="count"><TypographyText theme="secondary">{{ group.fields.length }} 项</TypographyText></span>
         </template>
