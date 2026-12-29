@@ -205,7 +205,7 @@
 .alloc-table tbody { border-bottom:1px solid var(--td-component-stroke) }
 .alloc-table tbody td { padding-block:8px }
 .alloc-table tbody tr + tr td { border-top:1px dashed var(--td-component-stroke) }
-.alloc-table tbody:hover > tr > :is(th,td) { background-color:var(--td-brand-color-light) }
+.alloc-table tbody:hover > tr > :is(th,td) { background-color:var(--td-bg-color-secondarycontainer-hover) }
 .alloc-table tbody th { padding-block:12px; font:var(--td-font-mark-medium) }
 .alloc-table .num { text-align:right }
 .alloc-review-source { position:sticky; top:var(--td-comp-size-xxxl); bottom:var(--td-comp-margin-s) }

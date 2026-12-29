@@ -2,7 +2,7 @@
 
 [打开 08 预览](review/compare.html#08)　[空白调拨](review/index.html#finished/transfer)　[成品现货列表](review/index.html#finished)　[配件列表](review/index.html#parts)
 
-08 沿用三栏布局，当前为第十五版。[直接查看确认调拨弹框](review/confirm.html)　[长明细预览](review/confirm-scroll.html)　[整组悬停效果](review/08-v15.png)　[长明细效果](review/review-scroll.png)。[宽屏效果](review/wide.png)　[B 新增置顶效果](review/08-v12.png)　[较窄窗口](review/compare.png)。仅使用离线模拟数据，刷新或切换场景会重置预览。
+08 沿用三栏布局，当前为第十六版。[直接查看确认调拨弹框](review/confirm.html)　[长明细预览](review/confirm-scroll.html)　[整组悬停效果](review/08-v16.png)　[长明细效果](review/review-scroll.png)。[宽屏效果](review/wide.png)　[B 新增置顶效果](review/08-v12.png)　[较窄窗口](review/compare.png)。仅使用离线模拟数据，刷新或切换场景会重置预览。
 
 ## 调入位置排版
 
@@ -46,10 +46,10 @@
 ## 调拨确认
 
 - [确认调拨弹框](review/confirm.html)按调出地点汇总。第一列显示该地点的调出小计和整批调拨前后的库存。右侧按调入地点合并名称、地址与库存变化，已购买和未购买分别列出供货方和数量。商品右侧的调入、调出地点数各自去重。
-- [截图示例](review/08-v15.png)中，装点猫中心仓调出 3 张，厦门周转仓调出 2 张，合计 5 张。厦门周转仓同时收到 2 张，因此整批调拨后库存仍为 6 张。
+- [截图示例](review/08-v16.png)中，装点猫中心仓调出 3 张，厦门周转仓调出 2 张，合计 5 张。厦门周转仓同时收到 2 张，因此整批调拨后库存仍为 6 张。
 - 确认弹窗不显示备注。取消后各调出位置的数量和备注仍可编辑，模拟调拨记录沿用各自的备注。
 - 弹框随明细高度自然展开，居中显示，上下各至少留 48px。超出可用高度时仅明细区上下滚动，隐藏滚动条，不分页。商品、合计、表头和底部按钮保持可见。确认操作仍针对整批。较长地址最多显示三行，悬停可看全文。
-- 鼠标移到任一单元格，同一调出地点下的全部明细一起高亮。组内用短虚线分隔，调出组间保留整行实线。
+- 鼠标移到任一单元格，同一调出地点下的全部明细一起显示浅灰色背景，移出后恢复。组内用短虚线分隔，调出组间保留整行实线。
 - [长明细示例](review/confirm-scroll.html)包含 3 处调出、7 处调入、15 条明细，合计 20 张。可用滚轮、触控板或聚焦明细区后用键盘上下查看。
 - 预览栏的「调拨确认」直接打开[三处调入示例](review/compare.html#08-B/confirm)。装点猫中心仓和福建石材厂仓库共调出 11 张，厦门周转仓接收 6 张，厦门湖里店接收 4 张，福建石材厂的水头成品库接收 1 张。点击「取消」可以返回 B 排版继续编辑。
 
@@ -72,9 +72,9 @@
 
 ## 选版和复现
 
-[第十四版效果图](review/08-v14.png)及其预览保存在本地提交 `a084093ccc658fc59f86ac36ac1e5554e6ccf779`。[第十三版效果图](review/08-v13.png)及其预览保存在本地提交 `edc3428e41f0c9379233575c92d48e407f90f3e2`。[第十二版效果图](review/08-v12.png)及其预览保存在本地提交 `9fa31621ce7611a3b7d3a4b7034967f1516cd42c`。[第十一版效果图](review/08-v11.png)及其预览保存在本地提交 `a72ee606434126f39c71441c86126fdd39f042de`。[第十版效果图](review/08-v10.png)及其预览保存在本地提交 `5254b3a5184c9fdf2174e3af6f7a0b777aa3109a`。[第九版效果图](review/08-v9.png)及其预览保存在本地提交 `30573418b988746bb0c65eaf2212a63a58abf61c`。[第八版效果图](review/08-v8.png)及其预览保存在本地提交 `01e532955d6eb9631e43513f6de940598302f889`。[第七版效果图](review/08-v7.png)及其预览保存在本地提交 `ec55ca995b434ee5e7e8effe9d39c5588dacdf8d`。[第六版效果图](review/08-v6.png)及其预览保存在本地提交 `33bc7743b3b8e99f73d3dca93aa9b41feab2a74c`。[第五版效果图](review/08-v5.png)及其预览保存在本地提交 `b2938c04d1a2dc281a4dcb2b75e46ae51c51356e`。[第四版效果图](review/08-v4.png)及其预览保存在本地提交 `495e18943a58be45945fb85601c2e7a5e77d8c5d`。[第三版效果图](review/08-v3.png)及其预览保存在本地提交 `d19d2d3073df52e3909ce51a5fa82cf27bdec45f`。[第二版效果图](review/08-v2.png)对应的源码和预览保存在本地提交 `7cf42e34cf6bb1c57af34922461949bb94ef92c7`。[08 原始效果图](review/08.png)的完整底稿与当时的依赖、素材、模拟数据、展示源码及渲染记录保存在 Git 提交 `da542368c804ff4ee4520c1fa5a2999135d78346`。原稿在该版本的 `review/compare.html#08` 查看。详情页单地点调拨与已确认的列表出库稿保持原样。
+[第十五版效果图](review/08-v15.png)及其预览保存在本地提交 `6107b2ccab5fa00febcdafb72a0d3ed733e11bfe`。[第十四版效果图](review/08-v14.png)及其预览保存在本地提交 `a084093ccc658fc59f86ac36ac1e5554e6ccf779`。[第十三版效果图](review/08-v13.png)及其预览保存在本地提交 `edc3428e41f0c9379233575c92d48e407f90f3e2`。[第十二版效果图](review/08-v12.png)及其预览保存在本地提交 `9fa31621ce7611a3b7d3a4b7034967f1516cd42c`。[第十一版效果图](review/08-v11.png)及其预览保存在本地提交 `a72ee606434126f39c71441c86126fdd39f042de`。[第十版效果图](review/08-v10.png)及其预览保存在本地提交 `5254b3a5184c9fdf2174e3af6f7a0b777aa3109a`。[第九版效果图](review/08-v9.png)及其预览保存在本地提交 `30573418b988746bb0c65eaf2212a63a58abf61c`。[第八版效果图](review/08-v8.png)及其预览保存在本地提交 `01e532955d6eb9631e43513f6de940598302f889`。[第七版效果图](review/08-v7.png)及其预览保存在本地提交 `ec55ca995b434ee5e7e8effe9d39c5588dacdf8d`。[第六版效果图](review/08-v6.png)及其预览保存在本地提交 `33bc7743b3b8e99f73d3dca93aa9b41feab2a74c`。[第五版效果图](review/08-v5.png)及其预览保存在本地提交 `b2938c04d1a2dc281a4dcb2b75e46ae51c51356e`。[第四版效果图](review/08-v4.png)及其预览保存在本地提交 `495e18943a58be45945fb85601c2e7a5e77d8c5d`。[第三版效果图](review/08-v3.png)及其预览保存在本地提交 `d19d2d3073df52e3909ce51a5fa82cf27bdec45f`。[第二版效果图](review/08-v2.png)对应的源码和预览保存在本地提交 `7cf42e34cf6bb1c57af34922461949bb94ef92c7`。[08 原始效果图](review/08.png)的完整底稿与当时的依赖、素材、模拟数据、展示源码及渲染记录保存在 Git 提交 `da542368c804ff4ee4520c1fa5a2999135d78346`。原稿在该版本的 `review/compare.html#08` 查看。详情页单地点调拨与已确认的列表出库稿保持原样。
 
-本版复用项目 Vue 3、TDesign 组件和图标、项目字体、[商品素材](../../selection-grid/assets/)和[锁定依赖](../../../package-lock.json)。[Vue 入口](main.ts)继续使用[列表](../simple/StockList.vue)的预览注入点。本轮仅调整[确认弹框](Review.vue)及其[样式](allocation.css)、[模拟确认场景](draft.ts)和[长明细直达入口](review/confirm-scroll.html)。沿用[录入三栏](BySite.vue)、[调入明细](Grid.vue)和[详情调拨模拟](../simple/transfer.ts)。
+本版复用项目 Vue 3、TDesign 组件和图标、项目字体、[商品素材](../../selection-grid/assets/)和[锁定依赖](../../../package-lock.json)。[Vue 入口](main.ts)继续使用[列表](../simple/StockList.vue)的预览注入点。本轮仅调整[确认弹框](Review.vue)的[整组悬停背景色](allocation.css)。沿用[录入三栏](BySite.vue)、[调入明细](Grid.vue)和[详情调拨模拟](../simple/transfer.ts)。
 
 在当前版本的工作树根目录执行以下命令。
 
