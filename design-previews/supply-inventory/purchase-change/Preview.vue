@@ -2,6 +2,7 @@
 import { onUnmounted, ref } from 'vue'
 import { RadioGroup as TRadioGroup, RadioButton as TRadioButton, Button as TButton } from 'tdesign-vue-next'
 import PurchaseDialog from './PurchaseDialog.vue'
+import { line, product } from './fixtures'
 
 const readDirection = () => location.hash.split('/')[1] === 'paid' ? 'paid' : 'unpaid'
 const direction = ref(readDirection())
@@ -33,7 +34,8 @@ function close(didSave: boolean) {
       <TRadioButton value="paid">转已购买</TRadioButton>
     </TRadioGroup>
   </nav>
-  <PurchaseDialog v-if="opened" :key="direction" :to-unpaid="direction === 'unpaid'" @close="close"/>
+  <PurchaseDialog v-if="opened" :key="direction" :product="product" :position="line(direction === 'unpaid')"
+    @close="close(false)" @save="close(true)"/>
   <div v-else class="preview-reopen">
     <span v-if="saved">模拟保存成功</span>
     <TButton @click="opened = true">重新打开购买变更</TButton>

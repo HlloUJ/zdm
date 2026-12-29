@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { usePurchaseChange } from './purchaseChange'
 import { Card as TCard } from 'tdesign-vue-next'
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions'
 import { purchaseLabel, type SiteBalance } from './distribution'
@@ -10,6 +11,7 @@ import SiteComposition from './SiteComposition.vue'
 
 const props=defineProps<{site:SiteBalance}>()
 defineEmits<{transfer:[position:Position]; operate:[action:Operation,position:Position]}>()
+const { canChange } = usePurchaseChange()
 const multiple=computed(()=>props.site.rows.length>1)
 const measures=[
   {key:'total',field:'total',label:'总库存'},
@@ -64,8 +66,8 @@ function actionLabel(action:string,position:Position) {
                   @click.prevent="$emit('operate','盘点',position)">盘点</t-link>
                 <t-link :theme="buttonTheme('edit')" hover="color" href="#"
                   :data-convert="site.warehouse" :data-source="position.key"
-                  :disabled="position.available<=0" :aria-disabled="position.available<=0" aria-haspopup="dialog"
-                  :aria-label="actionLabel('购买变更',position)" :title="position.available<=0?'该明细没有可变更库存':undefined"
+                  :disabled="!canChange(position)" :aria-disabled="!canChange(position)" aria-haspopup="dialog"
+                  :aria-label="actionLabel('购买变更',position)" :title="!canChange(position)?'该明细没有可变更库存':undefined"
                   @click.prevent="$emit('operate','购买变更',position)">购买变更</t-link>
               </t-space>
             </td>

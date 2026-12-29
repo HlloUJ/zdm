@@ -9,33 +9,36 @@ import LocationAddress from '../simple/LocationAddress.vue'
 import SiteComposition from '../simple/SiteComposition.vue'
 import PurchaseStatus from '../simple/PurchaseStatus.vue'
 import Product from '../simple/Product.vue'
-import { external, own } from '../simple/stock'
+import { external, own, type Sku } from '../simple/stock'
+import type { Position } from '../simple/detail'
 import { lookup } from '../receipt/locations'
 import StockCounts from './StockCounts.vue'
 import ProviderField from './ProviderField.vue'
-import { line, product } from './fixtures'
 
-const props = defineProps<{ toUnpaid: boolean }>()
-const emit = defineEmits<{ close: [simulatedSave: boolean] }>()
-const position = line(props.toUnpaid)
-const target = props.toUnpaid ? external : own
+const props = defineProps<{
+  product: Pick<Sku, 'id' | 'name' | 'spec' | 'kind' | 'productId' | 'specId' | 'image'>
+  position: Position
+}>()
+const emit = defineEmits<{ close: []; save: [amount: number, provider: string, note: string] }>()
+const toUnpaid = computed(() => props.position.stockType === own)
+const target = computed(() => toUnpaid.value ? external : own)
 const form = ref<InstanceType<typeof AdminFormDialog>>()
 const fields = reactive({ provider: '', quantity: '', note: '' })
 const attempted = ref(false)
-const providerMissing = computed(() => props.toUnpaid && !lookup(fields.provider))
+const providerMissing = computed(() => toUnpaid.value && !lookup(fields.provider))
 const providerInvalid = computed(() => attempted.value && providerMissing.value)
 const amount = computed(() => Number(fields.quantity))
 const error = computed(() => {
   if (!fields.quantity) return attempted.value ? '请输入变更数量' : ''
   if (!/^\d+$/.test(fields.quantity) || !Number.isSafeInteger(amount.value) || amount.value < 1)
     return '请输入大于 0 的整数'
-  return amount.value > position.total ? '本次最多可变更 ' + position.total : ''
+  return amount.value > props.position.total ? '本次最多可变更 ' + props.position.total : ''
 })
 const ready = computed(() => !providerMissing.value && !!fields.quantity && !error.value)
 function confirm() {
   attempted.value = true
   if (!ready.value) return rejectFormSubmission(form.value)
-  emit('close', true)
+  emit('save', amount.value, fields.provider, fields.note)
 }
 </script>
 
@@ -45,7 +48,7 @@ function confirm() {
     :dialog-style="{ maxHeight: 'calc(100dvh - 112px)', display: 'flex', flexDirection: 'column' }"
     dialog-class-name="stock-dialog purchase-dialog" confirm-function="save"
     :confirmation="formConfirmation('edit')" :confirm-btn="{ disabled: !!fields.quantity && !!error }"
-    close-on-overlay-click @confirm="confirm" @close="emit('close', false)">
+    close-on-overlay-click @confirm="confirm" @close="emit('close')">
 
     <div class="purchase-view">
       <header class="item-summary issue-product"><Product :p="product" details/></header>

@@ -14,11 +14,13 @@ import ReceiptSites from './ReceiptSites.vue'
 import { saveReceipt, saveReceipts, type Inbound } from './receive'
 import StockDetail from './StockDetail.vue'
 import type { Section } from './detailState'
-import type { Position } from './detail'
+import { describe, type Position } from './detail'
+import { usePurchaseChange } from './purchaseChange'
 import { listExamples } from './listData'
 import { available, breakdown, count, locked, type Sku, type Change, type Operation } from './stock'
 import { pageFor } from './inventoryPages'
 
+const { purchase, canChange } = usePurchaseChange()
 const products = ref(listExamples())
 const hash = ref(window.location.hash)
 const page = computed(() => pageFor(hash.value.split('/')[0]))
@@ -57,6 +59,7 @@ function navigate() {
   const current=detailProduct.value
   modal.value=null
   resetting.value=false
+  openPurchaseSample()
   if (current && !previous) {
     returnToList=oldPath===page.value.path
     listOffset=window.scrollY
@@ -122,8 +125,27 @@ const table = computed(() => ({
     pageSizeOptions: [10, 20, 50], total: rows.value.length },
 }))
 function operateAt(p:Sku, action:Operation, position:Position) {
-  if ((action==='出库' || action==='购买变更') && position.available<=0) return
+  if (action==='出库' && position.available<=0) return
+  if (action==='购买变更' && !canChange(position)) return
   modal.value={p,action,position}
+}
+// A review link opens the very same row action as the card. Closing returns to the distribution.
+function openPurchaseSample() {
+  const key = section.value?.match(/^change-(\d+)$/)?.[1]
+  const product = detailProduct.value
+  if (!purchase || !product || !key) return
+  const row = describe(product).positions.find(item => item.key === key)
+  if (!row) return
+  window.history.replaceState(null, '', detailHref(product))
+  hash.value = window.location.hash
+  operateAt(product, '购买变更', row)
+}
+openPurchaseSample()
+function convert(amount: number, provider: string, note: string) {
+  if (!purchase || modal.value?.action !== '购买变更') return
+  const { p, position } = modal.value
+  const change = purchase.save(p, position, amount, provider, note)
+  if (change) finished(p, change)
 }
 function receive(receipt:Inbound | Inbound[]) {
   if (!modal.value || !['列表入库','入库'].includes(modal.value.action)) return
@@ -207,6 +229,8 @@ function reset() {
   </template>
   <LocationReceipt v-else-if="modal?.action==='入库'" :product="modal.p" :position="modal.position"
     @save="receive" @close="modal=null"/>
+  <component v-else-if="modal?.action==='购买变更' && purchase" :is="purchase.dialog"
+    :product="modal.p" :position="modal.position" @save="convert" @close="modal=null"/>
   <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :position="modal.position"
     @close="modal=null" @done="finished"/>
   <t-dialog v-model:visible="resetting" close-on-overlay-click placement="center" header="重置体验" confirm-btn="确认重置" @confirm="reset">

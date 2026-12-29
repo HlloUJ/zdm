@@ -37,7 +37,7 @@ const columns=computed<PrimaryTableCol[]>(()=>props.narrow ? [
 </script>
 
 <template>
-  <DetailList pin-header :data="orders" :filters="fields" :columns="columns" row-key="number" :compact="compact" empty="该规格暂无锁定订单">
+  <DetailList pin-header :data="orders" :filters="fields" :columns="columns" row-key="key" :compact="compact" empty="该规格暂无锁定订单">
     <template #number="{row}">
       <span class="detail-number" :data-order="row.number">{{row.number}}<DetailCopy label="复制订单号" :value="row.number"/></span>
     </template>

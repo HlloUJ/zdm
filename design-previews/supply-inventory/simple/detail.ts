@@ -1,11 +1,11 @@
-import { available, count, locked, unheld, positions as stockPositions, type Bin, type Sku, type StorageSite } from './stock'
+import { available, count, locked, unheld, positions as stockPositions, type Bin, type Reservation, type Sku, type StorageSite } from './stock'
 
 export type Balance = { total: number; locked: number; available: number }
 export type Position = Balance & StorageSite & Pick<Bin, 'warehouse'|'stockType'|'provider'> & {
   key: string; address: string; providerKey?: string
 }
 export type Staff = { name: string; phone: string }
-export type Hold = { number: string; store: string; position: Position; responsible: Staff; quantity: number }
+export type Hold = { key: string; number: string; store: string; position: Position; responsible: Staff; quantity: number }
 export type Detail = {
   product: Sku; balance: Balance; positions: Position[]; orders: Hold[]
 }
@@ -48,6 +48,16 @@ const staff: Staff[] = [
 ]
 export const phoneText = (phone: string) => phone.replace(/^(\d{3})(\d{4})(\d{4})$/, '$1 $2 $3')
 
+// Derive the original sample identities only once a row needs them. A split preserves its order.
+export function reservations(p: Sku, bin: Bin): Reservation[] {
+  if (bin.reservations) return bin.reservations
+  const { locked: held } = bin
+  if (!held) return []
+  const origin = p.bins.indexOf(bin)
+  const pieces = p.id==='P200406' ? Array<number>(held).fill(1) : held > 3 ? [Math.ceil(held * 0.6), Math.floor(held * 0.4)] : [held]
+  return pieces.map((quantity, part) => ({ origin, part, quantity }))
+}
+
 export function describe(p: Sku): Detail {
   const positions: Position[] = []
   const orders: Hold[] = []
@@ -61,16 +71,14 @@ export function describe(p: Sku): Detail {
       total: bin.quantity, locked: held, available: unheld(bin) }
     positions.push(position)
     if (!held) return
-    // One SKU spans several order pages so the preview can preserve a real page position.
-    const pieces = p.id==='P200406' ? Array<number>(held).fill(1) : held > 3 ? [Math.ceil(held * 0.6), Math.floor(held * 0.4)] : [held]
-    pieces.forEach((quantity,i) => {
+    reservations(p, bin).forEach(({ origin, part, quantity }) => {
       const seed = Number(p.id.slice(1))
-      const serial = index * 2 + i
+      const serial = origin * 2 + part
       const second = 1798253400 - (seed % 1000) * 67 - serial * 1381
       const number = 'XS' + second + String((seed * 23 + serial * 113) % 1000).padStart(3,'0')
-      const responsible = p.id === 'P200381' ? { name: '郭宁', phone: '' } : staff[(index + i) % staff.length]
-      const store = orderStores[(seed + index + i) % orderStores.length]
-      orders.push({ number, store, quantity, position, responsible })
+      const responsible = p.id === 'P200381' ? { name: '郭宁', phone: '' } : staff[(origin + part) % staff.length]
+      const store = orderStores[(seed + origin + part) % orderStores.length]
+      orders.push({ key: number + '/' + position.key, number, store, quantity, position, responsible })
     })
   })
   return { product: p, balance: { total: count(p), locked: locked(p), available: available(p) },
