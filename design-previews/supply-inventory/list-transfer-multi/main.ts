@@ -7,7 +7,7 @@ import './allocation.css'
 
 import buttons from '@/components/foundation/actions/button-functions.json'
 
-Object.assign(buttons.confirmationActions, { 添加: '添加', 选择: '选择', 更换: '更换' })
+Object.assign(buttons.confirmationActions, { 添加: '添加', 选择: '选择' })
 createCombinedInventory()
   .provide(listIssueKey, IssueDialog)
   .provide(listTransferKey, TransferDialog)

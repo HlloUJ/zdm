@@ -1,65 +1,53 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import SiteComposition from '../simple/SiteComposition.vue'
+import { LocationIcon } from 'tdesign-icons-vue-next'
+import PurchaseStatus from '../simple/PurchaseStatus.vue'
 import Amount from './Amount.vue'
-import AddTarget from './AddTarget.vue'
 import TargetName from './TargetName.vue'
-import { useAllocation, plan } from './draft'
+import { useAllocation, qty, type Drop } from './draft'
 const b=useAllocation()
-const matrix = plan==='07'
-const byTarget = plan==='08'
-const columns = computed(()=>matrix?b.drops:byTarget&&b.selected?[b.selected]:[])
-const minimum = computed(()=>matrix?Math.max(790,534+Math.max(columns.value.length,1)*164):byTarget?602:672)
+const s=computed(()=>b.current)
+const minimum = computed(()=>291+s.value.lines.length*168)
+const invalid = (d:Drop)=>s.value.lines.some(l=>qty(d,l)>0 && b.left(l)<0)
 </script>
 
 <template>
-  <div class="alloc-between alloc-title" v-if="matrix || b.start">
-    <h3>调出明细<span class="site-count">{{ b.sites.length }} 处</span></h3>
-    <AddTarget v-if="matrix"/>
-  </div>
   <div class="alloc-scroll">
-    <table class="alloc-table alloc-grid" :style="{minWidth:minimum+'px'}">
+    <table class="alloc-table alloc-incoming" :style="{minWidth:minimum+'px'}" :aria-label="s.name+'的调入地点及数量'">
       <colgroup>
-        <col :style="{width:matrix?'154px':'23%'}"/>
-        <col :style="{width:matrix?'196px':'26%'}"/>
-        <col :style="{width:matrix?'84px':'12%'}"/>
-        <col v-if="matrix" style="width:100px"/>
-        <col v-if="byTarget" style="width:15%"/>
+        <col :style="{width:s.lines.length===1?'48%':'36%'}"/>
+        <col v-for="l in s.lines" :key="l.key"/>
+        <col style="width:78px"/>
       </colgroup>
       <thead>
         <tr>
-          <th class="alloc-fix">调出地点</th><th class="alloc-fix-status">购买状态 / 供货方</th><th class="num">可调拨</th>
-          <th v-if="matrix" class="num">剩余可调</th>
-          <th v-if="b.start">调出数量</th>
-          <th v-else-if="byTarget" class="num">已分至他处</th>
-          <th v-else-if="!columns.length">调入地点</th>
-          <th v-for="d in columns" :key="d.id">
-            <TargetName v-if="matrix" :drop="d"/>
-            <template v-else>本处调入</template>
+          <th>调入位置</th>
+          <th v-for="l in s.lines" :key="l.key" :data-balance="l.key">
+            <div class="alloc-kind"><PurchaseStatus :type="l.stockType"/>调拨</div>
+            <div class="alloc-sub"><template v-if="l.provider">{{l.provider}} · </template>可售 {{l.limit}} {{b.unit}}</div>
           </th>
+          <th class="num">小计</th>
         </tr>
       </thead>
-      <tbody><template v-for="(s,j) in b.sites" :key="s.name">
-        <tr v-for="(l,i) in s.lines" :key="l.key">
-          <th v-if="!i" class="alloc-fix" scope="rowgroup" :rowspan="s.lines.length" :title="s.address">
-            {{s.name}}
-            <div v-if="matrix && b.atSource(s) && !b.sourceOverflow(s)" class="alloc-sub">调出 {{b.atSource(s)}} {{b.unit}}</div>
-          </th>
-          <td class="alloc-fix-status"><SiteComposition :position="l"/></td>
-          <td class="num">{{l.limit}}</td>
-          <td v-if="matrix" class="num" :class="{'alloc-error':b.left(l)<0}">{{b.left(l)<0?'超 '+(-b.left(l)):b.left(l)}}</td>
-          <td v-if="b.start"><Amount :line="l"/></td>
-          <td v-else-if="byTarget" class="num">{{b.assigned(l)-Number(b.selected.amounts[l.key]||0)}}</td>
-          <td v-else-if="!columns.length&&!i&&!j" :rowspan="b.lines.length" class="alloc-blank">添加调入地点后，在对应列填写数量</td>
-          <td v-for="d in columns" :key="d.id"><Amount :line="l" :drop="d" compact/></td>
+      <tbody>
+        <tr v-if="!b.shown.length">
+          <td :colspan="2+s.lines.length" class="alloc-blank">添加调入地点后，填写各处的调拨数量</td>
         </tr>
-      </template></tbody>
-      <tfoot v-if="matrix && columns.length">
-        <tr><th class="alloc-fix" colspan="2">合计调入</th><td/><td/>
-          <td v-for="d in columns" :key="d.id">
-            <strong v-if="!b.targetOverflow(d)" :data-incoming="b.name(d)">{{b.atTarget(d)}} {{b.unit}}</strong>
-            <span v-else class="alloc-error">数量超限</span>
+        <tr v-for="d in b.shown" :key="d.id" :data-drop="d.id" :data-empty="b.attempted && !b.atTarget(d)||undefined">
+          <td>
+            <TargetName :drop="d"/>
+            <div class="site-address"><LocationIcon/><span>{{d.to.address}}</span></div>
+            <div v-if="b.attempted && !b.atTarget(d)" class="error" role="alert">请至少填写一项数量</div>
           </td>
+          <td v-for="l in s.lines" :key="l.key"><Amount :line="l" :drop="d"/></td>
+          <td class="num">{{invalid(d)?'—':b.atTarget(d)+' '+b.unit}}</td>
+        </tr>
+      </tbody>
+      <tfoot v-if="b.shown.length">
+        <tr>
+          <th>本处调出</th>
+          <td v-for="l in s.lines" :key="l.key">{{b.left(l)<0?'—':b.assigned(l)+' '+b.unit}}</td>
+          <td class="num"><strong>{{b.sourceOverflow(s)?'—':b.atSource(s)+' '+b.unit}}</strong></td>
         </tr>
       </tfoot>
     </table>

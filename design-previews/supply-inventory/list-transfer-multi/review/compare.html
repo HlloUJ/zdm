@@ -4,18 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>多地点调拨 · 五版对比</title>
+<title>多地点调拨 · 08 按调出位置分配</title>
 <style>
   * { box-sizing:border-box }
   html, body { height:100%; margin:0 }
   body { display:flex; flex-direction:column; color:rgba(0,0,0,.9); background:#f3f3f3; font:14px/22px "PingFang SC","Microsoft YaHei",system-ui,sans-serif }
-  header, nav, .actions, a, button { display:flex; align-items:center }
-  header { background:white; border-bottom:1px solid #ddd; padding:0 22px; gap:22px; white-space:nowrap }
+  header, .actions, a, button { display:flex; align-items:center }
+  header { min-height:52px; background:white; border-bottom:1px solid #ddd; padding:0 22px; gap:22px; white-space:nowrap }
   h1 { font-size:16px; font-weight:600; line-height:24px; margin:0; padding-right:21px; border-right:1px solid #e7e7e7 }
-  nav { gap:clamp(14px,1.6vw,28px); overflow-x:auto; scrollbar-width:thin }
+  .plan { color:#0052d9; font-weight:600 }
   a { color:inherit; text-decoration:none; gap:6px }
-  nav a { color:rgba(0,0,0,.6); min-height:51px; border-top:2px solid transparent; border-bottom:2px solid transparent; font-variant-numeric:tabular-nums }
-  nav a[aria-current] { color:#0052d9; font-weight:600; border-bottom-color:#0052d9 }
   .actions { margin-left:auto; gap:12px }
   button, select { font:inherit; color:inherit; border-radius:3px; cursor:pointer; background:white; height:32px }
   select { padding:0 8px; border:1px solid #dcdcdc }
@@ -25,16 +23,9 @@
   :focus-visible { outline:2px solid #266fe8; outline-offset:-2px }
   .open { color:#0052d9; gap:4px }
   iframe { flex:1 1 0; min-height:0; border:0; width:100%; display:block }
-  @media(max-width:1090px) {
-    header { padding:0 14px; gap:14px }
+  @media(max-width:690px) {
+    header { gap:12px; padding:0 12px }
     h1 { display:none }
-    nav { gap:16px }
-  }
-  @media(max-width:925px) {
-    header { flex-wrap:wrap; gap:0; padding-top:8px }
-    h1 { display:block; border:0; padding:0 }
-    nav { order:3; flex:1 0 100%; justify-content:space-between }
-    nav a { min-height:42px }
     .actions { gap:8px }
   }
   @media(max-width:460px) { .open span { display:none } }
@@ -43,13 +34,7 @@
 <body>
 <header>
   <h1>多地点调拨</h1>
-  <nav aria-label="选择调拨方案">
-    <a href="#06">06 按调出分配</a>
-    <a href="#07">07 调拨矩阵</a>
-    <a href="#08">08 按调入分配</a>
-    <a href="#09">09 逐条添加</a>
-    <a href="#10">10 分步分配</a>
-  </nav>
+  <span class="plan">08 按调出位置分配</span>
   <div class="actions">
     <select aria-label="预览场景">
       <option value="finished/transfer-mixed">多对多示例</option>
@@ -68,27 +53,19 @@
     </a>
   </div>
 </header>
-<iframe title="多地点调拨交互预览"></iframe>
+<iframe title="多地点调拨 · 08 按调出位置分配"></iframe>
 <script>
-  const tabs = Array.from(document.querySelectorAll('nav a'))
   const scene = document.querySelector('select')
   const open = document.querySelector('.open')
   const frame = document.querySelector('iframe')
   let view = 0
   function show() {
-    const tab = tabs.find(a => a.hash === location.hash) || tabs[1]
-    tabs.forEach(a => a.removeAttribute('aria-current'))
-    tab.setAttribute('aria-current','page')
-    tab.scrollIntoView({ inline:'nearest', block:'nearest' })
-    const name = '多地点调拨 · ' + tab.textContent
-    document.title = frame.title = name
     const sample = ['split','merge'].includes(scene.value)
-    const url = 'index.html?plan=' + tab.hash.slice(1) + (sample ? '&sample=' + scene.value : '')
+    const url = 'index.html?plan=08' + (sample ? '&sample=' + scene.value : '')
     const path = sample ? 'finished/transfer-mixed' : scene.value
     open.href = url + '#' + path
     frame.src = url + '&view=' + (++view) + '#' + path
   }
-  window.addEventListener('hashchange', show)
   document.querySelector('button').addEventListener('click',show)
   scene.addEventListener('change',show)
   show()

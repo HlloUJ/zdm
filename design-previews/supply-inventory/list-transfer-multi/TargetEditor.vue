@@ -11,7 +11,7 @@ import { controlPlaceholder } from '@/utils/controlPlaceholder'
 import OrganisationSelect from '../receipt/OrganisationSelect.vue'
 import { places } from '../receipt/locations'
 import { useTransferLocation } from '../simple/transferLocation'
-import { useAllocation, routes } from './draft'
+import { useAllocation } from './draft'
 
 const b=useAllocation()
 const edit=b.editing!
@@ -19,7 +19,7 @@ const { draft, partner, custodian, siteTitle, manual, knownAddress, options:allO
 const form=ref<InstanceType<typeof AdminFormDialog>>()
 const attempted=ref(false)
 const changing=!!edit.current?.to
-const action=operationConfirmation(routes||changing?'选择':'添加')
+const action=operationConfirmation(changing?'选择':'添加')
 const options=computed(()=>allOptions.value.filter(({value})=>{
   if(!draft.place||value==='其他') return true
   const to={place:draft.place,organisation:draft.organisation,site:value,address:''}
@@ -31,13 +31,18 @@ function feedback(field:keyof typeof draft) {
   const message=other || (attempted.value && errors.value[field])
   return fieldFeedback(!!message,message||'')
 }
-function submit() {
+async function submit() {
   attempted.value=true
   if(!destination.value || Object.keys(errors.value).length || conflict.value) {
     rejectFormSubmission(form.value)
     return
   }
-  b.destination(destination.value,manual.value ? {regionCode:draft.regionCode,street:draft.street} : undefined)
+  const id=b.destination(destination.value,manual.value ? {regionCode:draft.regionCode,street:draft.street} : undefined)
+  if (!id) return
+  await nextTick()
+  const row=document.querySelector('[data-drop="'+id+'"]')
+  row?.scrollIntoView({block:'nearest'})
+  row?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus({preventScroll:true})
 }
 onMounted(async()=>{
   const to=edit.current?.to
@@ -56,11 +61,11 @@ onMounted(async()=>{
 </script>
 
 <template>
-  <AdminFormDialog ref="form" visible :header="changing?'更换调入地点':routes?'选择调入地点':'添加调入地点'" :data="draft"
+  <AdminFormDialog ref="form" visible :header="changing?'更换调入地点':'添加调入地点'" :data="draft"
     :confirmation="action" confirm-function="submit" width="min(644px,94vw)" form-layout="custom"
     dialog-class-name="stock-dialog alloc-editor" :dialog-style="{maxHeight:'calc(100dvh - 48px)',display:'flex',flexDirection:'column'}"
     close-on-overlay-click @close="b.editing=undefined" @confirm="submit">
-    <div v-if="routes && edit.from" class="alloc-from">调出地点<span>{{edit.from}}</span></div>
+    <div class="alloc-from">调出位置<span>{{edit.from}}</span></div>
     <t-form-item label="调入地点" name="place" required-mark v-bind="feedback('place')">
       <t-radio-group v-model="draft.place" aria-label="调入地点" data-place>
         <t-radio v-for="place in places" :key="place" :value="place">{{place}}</t-radio>
@@ -72,7 +77,9 @@ onMounted(async()=>{
           <OrganisationSelect v-if="partner" title="存放单位" data-organisation v-model="draft.organisation"/>
           <t-select :key="draft.place+'-'+draft.organisation" v-model="draft.site" clearable filterable
             :disabled="!draft.place || (partner&&!custodian)" :options="options" data-site
-            :placeholder="draft.place?controlPlaceholder(siteTitle,'select'):'请先选择调入地点'"/>
+            :placeholder="draft.place?controlPlaceholder(siteTitle,'select'):'请先选择调入地点'">
+            <template #empty>{{options.length?'未找到匹配地点':'暂无其他可选的调入地点'}}</template>
+          </t-select>
         </div>
         <div v-if="knownAddress" class="alloc-address" aria-live="polite" data-address>
           <LocationIcon/><span>{{knownAddress}}</span>
