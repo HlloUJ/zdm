@@ -20,7 +20,7 @@ watchEffect(()=>{
   if(!input) return
   input.id=id.value
   input.inputMode='numeric'
-  const label=[props.line.warehouse,purchaseLabel(props.line.stockType),props.line.provider,b.name(props.drop),'调拨数量']
+  const label=[props.line.warehouse,purchaseLabel(props.line.stockType),props.line.provider,b.targetLabel(props.drop),'调拨数量']
   input.setAttribute('aria-label',label.filter(Boolean).join(' · '))
   input.setAttribute('aria-invalid',String(invalid.value))
   input.setAttribute('aria-describedby','alloc-assigned-'+props.line.key)

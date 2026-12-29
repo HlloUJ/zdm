@@ -1,7 +1,7 @@
 import { computed, inject, reactive, ref, type InjectionKey } from 'vue'
 import { describe, type Balance, type Position } from '../simple/detail'
 import { distribution } from '../simple/distribution'
-import { count, own, type Sku } from '../simple/stock'
+import { count, own, type Sku, type StorageSite } from '../simple/stock'
 import { transferLimit, transferStock } from '../simple/transfer'
 import { siteName, type Destination } from '../simple/receive'
 import { lookup, organisations, ownSites, providerKey } from '../receipt/locations'
@@ -21,6 +21,18 @@ const sum = <T>(items: T[], value: (item:T)=>number) => items.reduce((n,item)=>n
 const number = (text?: string) => Math.min(Number(text)||0,Number.MAX_SAFE_INTEGER)
 export const qty = (d: Drop, l: Line) => number(d.amounts[l.key])
 export const sameAddress = (a: string, b: string) => !!a && a.replace(/\s/g,'') === b.replace(/\s/g,'')
+
+// Display the custodian and the full storage site without changing the warehouse
+// key used for balances, duplicate checks and numbered custom addresses.
+function storageNames(location:StorageSite, warehouse:string) {
+  if (location.place!=='供应商' || location.site==='其他') return [warehouse]
+  const site=location.site || warehouse
+  // Opening stock has no organisation key. Match its registered site and address.
+  const custodian=location.organisation
+    ? lookup(location.organisation)
+    : organisations.find(org=>org.sites[site] && org.sites[site]===location.address)
+  return custodian ? [custodian.name,site] : [warehouse]
+}
 
 export function useDraft(product:Sku, example:boolean) {
   const sample=example ? params.get('sample') : ''
@@ -82,6 +94,8 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
     return result
   })
   const name = (d:Drop) => destinations.value.get(d.id)??''
+  const originNames = computed(()=>storageNames(current.value.lines[0],current.value.name))
+  const targetLabel = (d:Drop) => storageNames(d.to,name(d)).join(' · ')
   const source = (d:Drop) => sites.find(s=>s.name===d.from)!
   const same = (s:Source|Line,to:Destination) =>
     ('warehouse' in s ? s.warehouse : s.name) === siteName(product,to) ||
@@ -238,7 +252,7 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
     }
   }
   return reactive({ product,sites,unit,origin,current,attempted,checking,addingFrom,empty,
-    drops,shown,name,blocked,setAmount,assigned,causesOverflow,atSource,atTarget,sourceOverflow,
+    drops,shown,name,originNames,targetLabel,blocked,setAmount,assigned,causesOverflow,atSource,atTarget,sourceOverflow,
     overflow,total,paid,out,incoming,before,after,conflict,destination,openTarget,remove,invalid,review,save })
 }
 

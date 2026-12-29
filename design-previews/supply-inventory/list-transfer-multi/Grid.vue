@@ -18,7 +18,7 @@ const s=computed(()=>b.current)
     <div v-if="destinationLayout==='table'" class="alloc-column-head" aria-hidden="true">
       <span>位置名称</span><span>调拨数量</span><span>小计</span>
     </div>
-    <section v-for="d in b.shown" :key="d.id" :data-drop="d.id" :aria-label="b.name(d)"
+    <section v-for="d in b.shown" :key="d.id" :data-drop="d.id" :aria-label="b.targetLabel(d)"
       :data-empty="b.attempted && !b.atTarget(d)||undefined">
       <TargetName :drop="d"/>
       <div class="alloc-quantities">

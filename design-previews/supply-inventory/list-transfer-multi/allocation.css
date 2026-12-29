@@ -34,6 +34,9 @@
 }
 .alloc-origin { border-right:1px solid var(--rule); padding-right:var(--gutter) }
 .alloc-split .entry-heading { flex:none }
+.alloc-origin .alloc-origin-title { display:block; min-width:0; overflow-wrap:anywhere }
+.alloc-origin-title span { display:block }
+.alloc-origin-title span + span { margin-top:2px; font:var(--td-font-mark-medium) }
 .alloc-origin .site-address { text-wrap:balance }
 .alloc-split .option-main { gap:8px }
 .alloc-split .option-title > span:first-child {

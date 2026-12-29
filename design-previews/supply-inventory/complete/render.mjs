@@ -73,16 +73,64 @@ async function shot(name) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.screenshot({path:fileURLToPath(new URL(name+'.png', output)), animations:'disabled', caret:'hide'})
 }
-async function add(site) {
+async function add(site,supplier) {
   const editor = el('.alloc-editor:visible')
   await transfer.locator('[data-add-target]').click()
-  await click(editor.locator('[data-place]'), [warehouse,home].includes(site) ? '装点猫仓库' : '装点猫门店')
+  const place=supplier ? '供应商' : [warehouse,home].includes(site) ? '装点猫仓库' : '装点猫门店'
+  await click(editor.locator('[data-place]'),place)
+  if (supplier) {
+    await editor.locator('[data-organisation] input').click()
+    await click(el('.t-select__list:visible'),supplier)
+  }
   await editor.locator('[data-site] input').click()
   await click(el('.t-select__list:visible'), site)
   await editor.locator('[data-address]').waitFor()
   await close(editor, '确认添加')
   await incoming.waitFor()
-  assert.equal(await incoming.locator('[data-target]').first().getAttribute('data-target'), site)
+  const card=incoming.locator('[data-drop]').first()
+  const label=supplier ? supplier+' · '+site : site
+  assert.equal(await card.locator('.alloc-strong').innerText(),label)
+  assert.equal(await card.getAttribute('aria-label'),label)
+  if (!supplier) assert.equal(await card.locator('[data-target]').getAttribute('data-target'),site)
+}
+
+async function supplierLocations() {
+  const supplier='福建石材厂'
+  const other='水头成品库'
+  const title=transfer.locator('.alloc-origin .entry-name h3')
+  const address='福建省泉州市南安市水头镇海禾石材园 6 号库'
+  await open('#finished/transfer',1745,860)
+  assert.equal(await title.innerText(),home)
+  await add(factory,supplier)
+  assert.equal(await incoming.locator('.site-address').innerText(),address)
+  assert.equal(await incoming.locator('[data-target]').getAttribute('data-target'),factory)
+  assert.equal(await incoming.getByRole('button',{name:'移除'+supplier+' · '+factory}).count(),1)
+  await newest.first().blur()
+  await shot('transfer-supplier-target')
+  await newest.first().fill('1')
+  await transfer.locator('[data-origin="'+factory+'"]').click()
+  assert.deepEqual(await title.locator('span').allInnerTexts(),[supplier,factory])
+  assert.equal(await transfer.locator('.alloc-origin .site-address span').innerText(),address)
+  await add(other,supplier)
+  await newest.first().blur()
+  await shot('transfer-supplier-origin')
+  for (const width of [1745,1024]) {
+    await page.setViewportSize({width,height:860})
+    await ready()
+    assert.ok(await transfer.locator('.alloc-origin-title, .alloc-identity .alloc-strong').evaluateAll(nodes=>
+      nodes.length===2 && nodes.every(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1)))
+  }
+  await newest.first().fill('1')
+  await submit(transfer,'调拨')
+  await review.waitFor()
+  assert.deepEqual(await flow(factory),['25','+1','26','−1','25'])
+  assert.deepEqual(await flow(supplier+' · '+other),['0','+1','1','0','1'])
+  await close(review,'确认调拨')
+  await click(actions(table),'调拨')
+  await transfer.locator('[data-origin="'+factory+'"]').click()
+  assert.deepEqual(await title.locator('span').allInnerTexts(),[supplier,factory])
+  assert.equal(await transfer.locator('[data-origin]').count(),4)
+  console.log('供应商和货物存放地完整显示，同名开头和同一供应商的不同仓库按原地点计数')
 }
 
 async function checkErrorButtons() {
@@ -586,6 +634,7 @@ async function allocationLimits() {
 
 try {
   await checkErrorButtons()
+  await supplierLocations()
   await singleDestination()
   await allocationLimits()
   await checkEqualExchange()

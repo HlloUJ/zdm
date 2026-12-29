@@ -39,7 +39,9 @@ const stockGroups=computed(()=>stockTypes.map(type=>({
     <section class="entry-panel alloc-origin" :key="site.name" :data-current-origin="site.name" aria-label="调出位置详情">
       <div class="entry-heading">
         <div class="entry-identity">
-          <div class="entry-name"><h3>{{site.name}}</h3></div>
+          <div class="entry-name">
+            <h3 class="alloc-origin-title"><span v-for="(part,i) in b.originNames" :key="i">{{part}}</span></h3>
+          </div>
           <div class="site-address"><LocationIcon/><span>{{site.address || '暂未登记地址'}}</span></div>
         </div>
         <div class="local-stock">
