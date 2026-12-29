@@ -10,10 +10,12 @@ import org.springframework.web.bind.annotation.*;
 public class PurchaseCostController {
   private final PurchaseCosts costs;
   private final PurchaseCostLogs logs;
+  private final PurchaseCostDetails details;
 
-  public PurchaseCostController(PurchaseCosts costs, PurchaseCostLogs logs) {
+  public PurchaseCostController(PurchaseCosts costs, PurchaseCostLogs logs, PurchaseCostDetails details) {
     this.costs = costs;
     this.logs = logs;
+    this.details = details;
   }
 
   @GetMapping
@@ -23,6 +25,12 @@ public class PurchaseCostController {
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(defaultValue = "20") int pageSize) {
     return ApiResponse.ok(costs.list(kind, keyword.strip(), missing, page, pageSize));
+  }
+
+  @GetMapping("/products/{productId}/items/{id}")
+  public ApiResponse<PurchaseCostDetails.Detail> productDetail(@PathVariable String kind,
+      @PathVariable long productId, @PathVariable long id) {
+    return ApiResponse.ok(details.get(kind, productId, id));
   }
 
   @GetMapping("/logs")

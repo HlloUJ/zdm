@@ -1,7 +1,7 @@
 import { productWarehouseUrl } from './product-test-navigation';
 import { checkDecimalEditing } from './decimal-editing';
 import { expect, test } from '@playwright/test';
-import { waitForOpenedDialog } from './dialog-confirmation';
+import { clickOpenedDialogConfirmation, waitForOpenedDialog } from './dialog-confirmation';
 
 import { installAdminApiMocks } from './admin-api-mocks';
 
@@ -462,8 +462,13 @@ test('大板隐藏已删除级别历史价格，启用级别缺失价格不预�
     await expect(row.getByLabel('901 ' + level + '，门店拿货价')).toBeEmpty();
   }
   // 未保存的价格保持空白，确认跟随后才使用当前配置。
-  await row.locator('[data-price="level_1"]').getByRole('button').click();
-  await page.locator('.t-dialog:visible').getByRole('button', { name: /确认/ }).click();
+  const source = row.locator('[data-price="level_1"]').getByRole('button');
+  await expect(source).toHaveAccessibleName('手工价格，点击切换跟随配置');
+  await source.click();
+  const dialog = page.locator('.t-dialog:visible').filter({ hasText: '是否切换为跟随价格配置？' });
+  await clickOpenedDialogConfirmation(dialog, '确认更改价格浮动方式');
+  await expect(dialog).toHaveCount(0);
+  await expect(source).toHaveAccessibleName('跟随配置，点击切换手工价格');
   await expect(row.getByLabel('901 1级，系数')).toHaveText('1.20');
   await expect(row.getByLabel('901 1级，门店拿货价')).toHaveText('120.00');
   await expect(row.getByLabel('901 2级，门店拿货价')).toBeEmpty();

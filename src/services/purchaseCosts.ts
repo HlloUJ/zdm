@@ -1,6 +1,8 @@
 import { request } from './http';
 import { logQuery, type PricingLogQuery, type PricingLogRow, type PricingLogDetail } from './catalogPricingLogs';
 import type { CostKind } from './purchaseCostPages';
+import type { DetailRow } from '@/pages/finished-stock/pricing/sheet-data';
+import type { SlabDetail } from '@/pages/slab/pricing/sheet-data';
 
 export interface CostRecord {
   id: number;
@@ -38,6 +40,12 @@ export function listCosts(kind: CostKind, keyword: string, missing: boolean, pag
     keyword: keyword.trim(), missing: String(missing), page: String(page), pageSize: String(size),
   });
   return request<CostPage>('/admin/purchase-costs/' + kind + '?' + params, { signal });
+}
+
+export type CostDetail = (DetailRow & { labels: Record<string, string> }) | { slab: SlabDetail };
+
+export function getCostDetail(kind: CostKind, row: Pick<CostRecord, 'productId' | 'id'>, signal: AbortSignal) {
+  return request<CostDetail>(`/admin/purchase-costs/${kind}/products/${row.productId}/items/${row.id}`, { signal });
 }
 
 export function saveCosts(kind: CostKind, edits: CostEdit[]) {

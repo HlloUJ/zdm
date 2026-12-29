@@ -16,6 +16,7 @@ import type { SlabItem } from '../shared/slabPageModel';
 import { useOperationPreflight } from '@/composables/useOperationPreflight';
 import defaultImage from '@/pages/store-services/default-image.png';
 import SheetProductDetail from './SheetProductDetail.vue';
+import ProductDetailDrawer from '@/components/product-detail/ProductDetailDrawer.vue';
 import {
   sheetRow, missing, display, photo, area, dimensions, canFollow, toggleSource, fill, restoreBlank,
   changed, issue, priceChanges, type Level, type SheetRow,
@@ -450,10 +451,9 @@ onUnmounted(() => {
       </AdminListLayout>
     </div>
   </Teleport>
-  <t-drawer :visible="!!detail" header="商品详情" :close-btn="true" placement="right" :footer="false"
-    size="min(872px, 100%)" @close="detail = undefined">
+  <ProductDetailDrawer :visible="!!detail" :previewing="!!preview" @close="detail = undefined">
     <SheetProductDetail v-if="detail" :slab="detail.product" @preview="preview = $event" />
-  </t-drawer>
+  </ProductDetailDrawer>
   <AdminMediaPreviewDialog :visible="!!preview" :header="preview?.title ?? ''"
     @update:visible="v => { if (!v) preview = undefined }">
     <div v-if="preview" class="zdm-media-preview__group"><video v-if="preview.video" :src="preview.url" controls playsinline /><img v-else :src="preview.url" :alt="preview.title" /></div>

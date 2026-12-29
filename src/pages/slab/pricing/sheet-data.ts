@@ -19,11 +19,13 @@ export type SheetRow = {
   prices: Prices;
   saved: Prices;
 };
-export type DetailField = { label: string; value?: string | number | null };
-export const photo = (slab: SlabItem) => slab.image
+export type SlabDetail = Pick<SlabItem, 'id' | 'name' | 'code' | 'blockNo' | 'variety' | 'origin' | 'texture' | 'color'
+  | 'grade' | 'image' | 'scanImageUrl' | 'designImageUrl' | 'videoUrl' | 'videoCoverUrl' | 'areaSquareMeter'
+  | 'lengthMm' | 'widthMm' | 'thicknessMm' | 'toleranceMm' | `corner${1 | 2 | 3 | 4}${'Length' | 'Width'}Mm`>;
+export const photo = (slab: SlabDetail) => slab.image
   ? { url: slab.image, title: '1:1主图' }
   : { url: slab.scanImageUrl || '', title: '扫描图' };
-export function area(slab: SlabItem) {
+export function area(slab: SlabDetail) {
   const value = slab.areaSquareMeter ?? (slab.lengthMm && slab.widthMm ? slab.lengthMm * slab.widthMm / 1e6 : undefined);
   return value == null ? '—' : value.toFixed(2) + ' ㎡';
 }
