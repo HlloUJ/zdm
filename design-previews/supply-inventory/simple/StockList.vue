@@ -8,7 +8,7 @@ import AdminSideMenu from './AdminSideMenu.vue'
 import ProductIdCopy from '@/components/ProductIdCopy.vue'
 import Product from './Product.vue'
 import StockOperation from './StockOperation.vue'
-import ReceiptDialog from '../receipt/ReceiptDialog.vue'
+import LocationReceipt from './LocationReceipt.vue'
 import SplitReceiptDialog from '../receipt-split/ReceiptDialog.vue'
 import ReceiptSites from './ReceiptSites.vue'
 import { saveReceipt, saveReceipts, type Inbound } from './receive'
@@ -45,7 +45,10 @@ const filters: ListFilter[] = [
 const preview = new URLSearchParams(window.location.search)
 // The original comparison page links explicitly to the five earlier dialogs.
 const comparisonVariant = ['01','02','03','04','05'].find(id => id === preview.get('variant'))
-const modal = shallowRef<{ p: Sku; action: Operation; fixedSource?: Position; sample?: string } | null>(null)
+type StockModal =
+  | { p: Sku; action: '列表入库'; sample?: string }
+  | { p: Sku; action: Operation; position: Position }
+const modal = shallowRef<StockModal | null>(null)
 const resetting = ref(false)
 function navigate() {
   const previous=detailProduct.value
@@ -79,7 +82,7 @@ const rows = computed(() => {
 const sample=preview.get('sample')
 if(!detailProduct.value && sample && ['mixed','first','blank','address'].includes(sample)) {
   const p=sample==='first'?rows.value.find(item=>!count(item)):rows.value[0]
-  if(p) modal.value={p,action:'入库',sample}
+  if(p) modal.value={p,action:'列表入库',sample}
 }
 function search() {
   view.value.applied = { ...view.value.draft }
@@ -118,12 +121,12 @@ const table = computed(() => ({
   pagination: { current: view.value.current, pageSize: view.value.pageSize,
     pageSizeOptions: [10, 20, 50], total: rows.value.length },
 }))
-function openOperation(p:Sku,action:Operation,fixedSource?:Position) {
-  if (action==='盘点' && !fixedSource) return
-  if (action==='入库' || action==='盘点' || available(p)) modal.value={p,action,fixedSource}
+function operateAt(p:Sku, action:Operation, position:Position) {
+  if ((action==='出库' || action==='购买变更') && position.available<=0) return
+  modal.value={p,action,position}
 }
 function receive(receipt:Inbound | Inbound[]) {
-  if (modal.value?.action!=='入库') return
+  if (!modal.value || !['列表入库','入库'].includes(modal.value.action)) return
   const {p}=modal.value
   const change=Array.isArray(receipt)?saveReceipts(p,receipt):saveReceipt(p,receipt)
   if (change) finished(p,change)
@@ -169,13 +172,13 @@ function reset() {
             </template>
             <template #available="{row}">
               <t-tooltip :content="breakdown(row,'available')">
-                <TText class="stock-figure" :theme="available(row) === 0 ? 'warning' : undefined" :data-available="row.id">{{available(row)}}</TText>
+                <TText class="stock-figure" :theme="available(row) <= 0 ? 'warning' : undefined" :data-available="row.id">{{available(row)}}</TText>
               </t-tooltip>
             </template>
             <template #operation="{row}">
               <t-space :data-actions="row.id" :break-line="compact" class="list-actions">
-                <t-link :theme="buttonTheme('view')" :href="detailHref(row)" :data-detail="row.specId">详情</t-link>
-                <t-link :theme="buttonTheme('edit')" href="#" @click.prevent="openOperation(row,'入库')">入库</t-link>
+                <t-link :theme="buttonTheme('view')" hover="color" :href="detailHref(row)" :data-detail="row.specId">详情</t-link>
+                <t-link :theme="buttonTheme('edit')" hover="color" href="#" @click.prevent="modal={p:row,action:'列表入库'}">入库</t-link>
               </t-space>
             </template>
             <template #empty>
@@ -192,20 +195,20 @@ function reset() {
           </div>
         </template>
         <StockDetail v-if="detailProduct" :key="detailProduct.specId" :section="section" :product="detailProduct" :back="page.path"
-          @close="closeDetail" @change="changeSection" @operate="openOperation"/>
+          @close="closeDetail" @change="changeSection" @operate="operateAt"/>
       </main>
     </div>
   </div>
-  <template v-if="modal?.action==='入库' && !detailProduct">
+  <template v-if="modal?.action==='列表入库'">
     <ReceiptSites v-if="comparisonVariant" :product="modal.p" :variant="comparisonVariant"
       :sample="modal.sample" @save="receive" @close="modal=null"/>
     <SplitReceiptDialog v-else :product="modal.p" :sample="modal.sample ?? 'blank'"
       @save="receive" @close="modal=null"/>
   </template>
-  <ReceiptDialog v-else-if="modal?.action==='入库'" close-on-overlay-click :product="modal.p" :total="count(modal.p)"
-    :fixed-location="modal.fixedSource" @save="receive" @save-at-location="receive" @close="modal=null" />
-  <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :fixed-source="modal.fixedSource"
-    @close="modal=null" @done="finished" />
+  <LocationReceipt v-else-if="modal?.action==='入库'" :product="modal.p" :position="modal.position"
+    @save="receive" @close="modal=null"/>
+  <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :position="modal.position"
+    @close="modal=null" @done="finished"/>
   <t-dialog v-model:visible="resetting" close-on-overlay-click placement="center" header="重置体验" confirm-btn="确认重置" @confirm="reset">
     将恢复成品现货和配件的示例库存，并清空本次体验的变动记录。
   </t-dialog>

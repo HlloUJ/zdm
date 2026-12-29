@@ -5,9 +5,7 @@ export const own = '装点猫自有'
 export const external = '非装点猫自有'
 export const stockTypes = [own, external] as const
 export type StockType = typeof stockTypes[number]
-export const operations = ['入库', '出库', '购买变更'] as const
-// Stocktaking is available only on an individual balance, never in the page toolbar.
-export type Operation = typeof operations[number] | '盘点'
+export type Operation = '入库' | '出库' | '盘点' | '购买变更'
 export type Bin = {
   warehouse:string; stockType:StockType; provider:string; quantity:number; locked:number
 }
@@ -39,7 +37,7 @@ export function initialise(sample:Sample & {productId:string;specId:string}, hol
   const inStore = (id==='C100826' || id==='P200406') ? 2 : 0
   const bins:Bin[] = []
   function add(site:number,provider:string,quantity=0,locked=0) {
-    if (locked>quantity) throw new Error('模拟锁定超出实物库存 '+id)
+    if (quantity<0 || locked<0) throw new Error('模拟库存数量不能为负 '+id)
     bins.push({warehouse:warehouses[site],stockType:provider?external:own,provider,quantity,locked})
   }
   add(0,'',sample.bins[0].quantity-inStore,home)
@@ -70,14 +68,15 @@ export function breakdown(p:Sku,field:'total'|'locked'|'available') {
     return type+' '+value
   }).join('　')
 }
+// A zero count does not remove the location or its outstanding order reservations.
 export const positions = (p:Sku) =>
-  p.warehouses.flatMap(place=>p.bins.filter(bin=>bin.warehouse===place && bin.quantity>0))
+  p.warehouses.flatMap(place=>p.bins.filter(bin=>bin.warehouse===place && (bin.quantity>0 || bin.locked>0)))
 
 export type Request = {action:Operation; source:Bin; amount:number; toProvider?:string}
 export function preview(p:Sku, {action,source,amount,toProvider}:Request):Movement|null {
   if (!p.bins.includes(source) || !Number.isSafeInteger(amount)) return null
   if (action==='盘点') {
-    if (amount<source.locked) return null
+    if (amount<0) return null
   } else if (amount<=0 || (action!=='入库' && unheld(source)<amount)) return null
   const warehouse=source.warehouse
   const line=(b:Bin,delta:number)=>({

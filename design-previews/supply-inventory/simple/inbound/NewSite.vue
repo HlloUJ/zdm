@@ -3,6 +3,8 @@ import {computed, reactive, ref} from 'vue'
 import {Cascader as TCascader} from 'tdesign-vue-next'
 import {LocationIcon} from 'tdesign-icons-vue-next'
 import {AdminFormDialog} from '@/components/foundation'
+import {fieldFeedback} from '@/utils/formValidation'
+import {rejectFormSubmission} from '@/utils/submitValidation'
 import {chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel} from '@/utils/chinaRegions'
 import OrganisationSelect from '../../receipt/OrganisationSelect.vue'
 import {asOptions, blank, lookup, ownSites, places, type Place} from '../../receipt/locations'
@@ -15,6 +17,7 @@ const props=defineProps<{product:Sku;rows:ReceiptRow[];example?:boolean;comparis
 const emit=defineEmits<{add:[destination:Destination];close:[]}>()
 const draft=reactive(blank())
 if(props.example) Object.assign(draft,{place:'供应商',organisation:'供应商/泉州五金厂',site:'其他'})
+const form=ref<InstanceType<typeof AdminFormDialog>>()
 const attempted=ref(false)
 const partner=computed(()=>draft.place==='供应商')
 const custodian=computed(()=>partner.value?lookup(draft.organisation):undefined)
@@ -42,18 +45,18 @@ function resetSite(organisation='') {
 }
 const duplicate=computed(()=>!!address.value && exists(draft.site,address.value))
 function feedback(message:string){
-  return message && attempted.value ? {status:'error' as const,tips:message}:{}
+  return fieldFeedback(attempted.value && message,message)
 }
 function submit() {
   attempted.value=true
   if(!draft.place || (partner.value&&!custodian.value) || !address.value ||
-    (manual.value && (!region.value || !draft.street.trim())) || duplicate.value) return
+    (manual.value && (!region.value || !draft.street.trim())) || duplicate.value) return rejectFormSubmission(form.value)
   emit('add',target(draft.site,address.value))
 }
 </script>
 
 <template>
-  <AdminFormDialog :visible="true" header="新增地点" :data="draft" confirm-function="create"
+  <AdminFormDialog ref="form" :visible="true" header="新增地点" :data="draft" confirm-function="create"
     :confirmation="{kind:'form',mode:'create'}" close-on-overlay-click
     :dialog-style="{maxHeight:'calc(100vh - 52px)',display:'flex',flexDirection:'column'}"
     width="min(660px, 94vw)" form-layout="custom" :label-width="104"

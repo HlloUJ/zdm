@@ -93,3 +93,23 @@ function confirm(){
     </template>
   </AdminFormDialog>
 </template>
+
+<style scoped>
+.choose-source {margin-bottom:var(--td-comp-margin-xxl)}
+.source-group {display:grid;width:100%;gap:4px}
+.source-grid {display:grid;grid-template-columns:44% 33% 23%;align-items:center;flex:1;min-width:0;color:var(--td-text-color-primary)}
+.source-grid>:last-child {text-align:right}
+.source-titles {padding:0 14px 8px 62px;font:var(--td-font-body-small);color:var(--td-text-color-secondary)}
+.source-choice {display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;cursor:pointer;padding:10px 14px;border-radius:var(--td-radius-default)}
+.source-choice:not(.selected):hover {background:var(--td-bg-color-container-hover)}
+.source-choice.selected {background:var(--td-brand-color-light)}
+.source-invalid {font:var(--td-font-body-small);color:var(--td-error-color);margin-top:6px}
+@media(max-height:840px) {
+  .source-choice {padding-block:5px}
+  .source-group {gap:2px}
+}
+@media(max-width:650px) {
+  .source-choice {padding-inline:6px;grid-template-columns:30px minmax(0,1fr)}
+  .source-titles {padding-inline:36px 6px}
+}
+</style>

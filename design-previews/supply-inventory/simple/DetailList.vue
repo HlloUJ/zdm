@@ -15,7 +15,7 @@ const filtered=computed(()=>Object.values(scope.value).some(Boolean))
 // At narrow widths, use Table's bottomContent slot for the native small pager.
 const smallPager=computed(()=>panelWidth.value<=736)
 const pager=computed(()=>({
-  current:panel.value.current,pageSize:panel.value.pageSize,pageSizeOptions:[5,10,20],total:props.data.length,
+  current:panel.value.current,pageSize:panel.value.pageSize,pageSizeOptions:panel.value.pageSizeOptions,total:props.data.length,
 }))
 const table=computed(()=>{
   const {current,pageSize}=pager.value
@@ -62,7 +62,7 @@ function changePage({current,pageSize}:{current:number;pageSize:number}) {
 </script>
 
 <template>
-  <div ref="top" class="detail-list">
+  <div ref="top" class="detail-list" :class="{'detail-list--pinned':pinHeader}">
     <AdminListPage v-model:filter-values="panel.draft" :filters="filters" :table-props="table"
       @search="apply()" @reset="reset" @page-change="changePage">
       <template v-for="(_,name) in $slots" #[name]="slot"><slot :name="name" v-bind="slot ?? {}"/></template>

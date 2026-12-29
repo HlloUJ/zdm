@@ -20,22 +20,24 @@ const orders=computed(()=>{
     o.number.toLowerCase().includes(query))
 })
 const columns=computed<PrimaryTableCol[]>(()=>props.narrow ? [
-  {colKey:'number',title:'订单号',width:180},
-  {colKey:'quantity',title:'锁定数量',width:82},
-  {colKey:'place',title:'发货地点 / 装点猫购买',width:164},
-  {colKey:'contact',title:'订单负责人 / 电话',width:144},
+  {colKey:'number',title:'订单号',width:156},
+  {colKey:'quantity',title:'锁定数量',width:74},
+  {colKey:'place',title:'发货地点 / 装点猫购买',width:160},
+  {colKey:'store',title:'订单门店',width:90},
+  {colKey:'contact',title:'订单负责人 / 电话',width:134},
 ] : [
-  {colKey:'number',title:'订单号',width:206},
-  {colKey:'quantity',title:'锁定数量',width:106},
-  {colKey:'place',title:'发货地点',width:152},
-  {colKey:'stockType',title:'装点猫购买',width:144},
-  {colKey:'person',title:'订单负责人',width:122},
-  {colKey:'phone',title:'负责人电话',width:184},
+  {colKey:'number',title:'订单号',width:186},
+  {colKey:'quantity',title:'锁定数量',width:92},
+  {colKey:'place',title:'发货地点',width:132},
+  {colKey:'stockType',title:'装点猫购买',width:120},
+  {colKey:'store',title:'订单门店',width:128},
+  {colKey:'person',title:'订单负责人',width:110},
+  {colKey:'phone',title:'负责人电话',width:146},
 ])
 </script>
 
 <template>
-  <DetailList :data="orders" :filters="fields" :columns="columns" row-key="number" :compact="compact" empty="该规格暂无锁定订单">
+  <DetailList pin-header :data="orders" :filters="fields" :columns="columns" row-key="number" :compact="compact" empty="该规格暂无锁定订单">
     <template #number="{row}">
       <span class="detail-number" :data-order="row.number">{{row.number}}<DetailCopy label="复制订单号" :value="row.number"/></span>
     </template>
@@ -49,6 +51,7 @@ const columns=computed<PrimaryTableCol[]>(()=>props.narrow ? [
       <PurchaseStatus :type="row.position.stockType"/>
       <div v-if="row.position.provider" class="detail-secondary">{{row.position.provider}}</div>
     </template>
+    <template #store="{row}"><span data-order-store>{{row.store}}</span></template>
     <template #contact="{row}">
       <div data-responsible>{{row.responsible.name}}</div>
       <StaffPhone :person="row.responsible"/>

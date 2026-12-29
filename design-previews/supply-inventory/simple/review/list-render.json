@@ -76,6 +76,10 @@
       1745,
       1111
     ],
+    "list-action-hover": [
+      1745,
+      860
+    ],
     "list-parts": [
       1745,
       1111
@@ -104,13 +108,17 @@
       1745,
       860
     ],
+    "stocktake-shortage": [
+      1745,
+      860
+    ],
     "stocktake": [
       1745,
       860
     ],
     "stocktake-history": [
       1745,
-      1047
+      1512
     ],
     "stocktake-supplier": [
       1745,
@@ -134,7 +142,7 @@
     ],
     "detail-639": [
       639,
-      1360
+      1312
     ],
     "detail-01": [
       1745,
@@ -150,13 +158,25 @@
     ],
     "detail-01-history": [
       1745,
-      1047
+      1512
     ],
     "detail-history-sticky": [
       1745,
       860
     ],
+    "history-pagination": [
+      1745,
+      860
+    ],
     "detail-parts": [
+      1745,
+      1166
+    ],
+    "detail-orders-sticky": [
+      1745,
+      860
+    ],
+    "orders-pagination": [
       1745,
       860
     ],
@@ -202,7 +222,7 @@
     ],
     "flow-ledger": [
       1745,
-      1047
+      1512
     ],
     "parts-change": [
       1745,
@@ -218,11 +238,11 @@
     ],
     "distribution-mixed": [
       1745,
-      1197
+      1129
     ],
     "distribution-composition": [
       1745,
-      1188
+      1471
     ],
     "parts-receipt": [
       1745,
@@ -256,6 +276,7 @@
   "locale": "zh-CN",
   "shots": [
     "list-finished",
+    "list-action-hover",
     "list-parts",
     "list-narrow",
     "receipt-mixed",
@@ -263,6 +284,7 @@
     "receipt-narrow",
     "receipt-location",
     "receipt-location-supplier",
+    "stocktake-shortage",
     "stocktake",
     "stocktake-history",
     "stocktake-supplier",
@@ -276,7 +298,10 @@
     "detail-01-orders",
     "detail-01-history",
     "detail-history-sticky",
+    "history-pagination",
     "detail-parts",
+    "detail-orders-sticky",
+    "orders-pagination",
     "detail-narrow",
     "distribution-summary",
     "distribution-supplier",

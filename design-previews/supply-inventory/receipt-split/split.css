@@ -98,7 +98,6 @@
   margin-top: 20px;
   padding-top: 16px;
 }
-.split-receipt .batch > .error {margin: 0}
 @media(max-width: 940px) {
   .split-workspace {gap: 20px; grid-template-columns: minmax(218px, 35%) minmax(0, 1fr)}
   .site-browser {padding-right: 16px}

@@ -5,12 +5,13 @@ export type Position = Balance & StorageSite & Pick<Bin, 'warehouse'|'stockType'
   key: string; address: string; providerKey?: string
 }
 export type Staff = { name: string; phone: string }
-export type Hold = { number: string; position: Position; responsible: Staff; quantity: number }
+export type Hold = { number: string; store: string; position: Position; responsible: Staff; quantity: number }
 export type Detail = {
   product: Sku; balance: Balance; positions: Position[]; orders: Hold[]
 }
 
-// These local fixtures describe warehouses and order owners only. No customer data.
+// Offline fixtures only. The store taking the order is independent of its shipping location.
+const orderStores = ['泉州旗舰店', '厦门湖里店']
 export const addresses: Record<string, string> = {
   '泉州旗舰店': '福建省泉州市丰泽区东湖街道云锦家居广场 1 层 102 室',
   '装点猫中心仓': '福建省泉州市晋江市内坑镇锦程物流园 2 号库',
@@ -68,7 +69,8 @@ export function describe(p: Sku): Detail {
       const second = 1798253400 - (seed % 1000) * 67 - serial * 1381
       const number = 'XS' + second + String((seed * 23 + serial * 113) % 1000).padStart(3,'0')
       const responsible = p.id === 'P200381' ? { name: '郭宁', phone: '' } : staff[(index + i) % staff.length]
-      orders.push({ number, quantity, position, responsible })
+      const store = orderStores[(seed + index + i) % orderStores.length]
+      orders.push({ number, store, quantity, position, responsible })
     })
   })
   return { product: p, balance: { total: count(p), locked: locked(p), available: available(p) },

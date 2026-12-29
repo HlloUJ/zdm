@@ -4,10 +4,10 @@ import { ArrowLeftIcon } from 'tdesign-icons-vue-next'
 import DetailBody from './DetailBody.vue'
 import type { Position } from './detail'
 import { createWorkspace, workspaceKey, type Section } from './detailState'
-import { available, operations, type Operation, type Sku } from './stock'
+import type { Operation, Sku } from './stock'
 
 const props=defineProps<{product:Sku;section?:string;back:string}>()
-const emit=defineEmits<{close:[]; change:[section:Section]; operate:[p:Sku, action:Operation, fixedSource?:Position]}>()
+const emit=defineEmits<{close:[]; change:[section:Section]; operate:[p:Sku, action:Operation, position:Position]}>()
 provide(workspaceKey, createWorkspace(props,
   section=>emit('change',section),
   (action,position)=>emit('operate',props.product,action,position),
@@ -24,14 +24,6 @@ provide(workspaceKey, createWorkspace(props,
             <template #icon><ArrowLeftIcon/></template>
           </t-button>
         </t-tooltip>
-      </template>
-      <template #actions>
-        <t-space align="center" data-detail-actions size="small">
-          <span class="detail-sample">模拟数据</span>
-          <t-button v-for="op in operations" :key="op" :theme="op==='入库'?'primary':'default'"
-            :variant="op==='入库'?'base':'outline'" :disabled="op!=='入库'&&!available(product)"
-            @click="emit('operate',product,op)">{{op}}</t-button>
-        </t-space>
       </template>
     </DetailBody>
   </section>

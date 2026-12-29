@@ -16,7 +16,7 @@ import { fields, fill, increase, invalid, quantity, useDirectReceipt } from '../
 
 const props = defineProps<{ sample: string; product: Sku }>()
 const emit = defineEmits<{ close: []; save: [entries: Inbound[]] }>()
-const { rows, active, notes, used, paid, unpaid, base, sum, overflow, issue, add, discard, receipts } =
+const { rows, active, notes, used, paid, unpaid, base, sum, overflow, add, discard, receipts } =
   useDirectReceipt(props.product, ['mixed', 'many'].includes(props.sample))
 if (props.sample === 'many') {
   // The long list adds stock locations, not additional incoming goods.
@@ -38,20 +38,26 @@ const current = computed(() => rows.value.find(row => row.id === active.value))
 const needsProvider = (row: ReceiptRow) => quantity(row.unpaid) > 0 && !lookup(row.provider)
 // Empty quantities with a note must be caught before receipts() skips unused sites.
 function needsQuantity(row: ReceiptRow) {
-  return attempted.value && !!notes[row.id]?.trim() && fields.every(({key}) => {
+  return !!notes[row.id]?.trim() && fields.every(({key}) => {
     const value = row[key].quantity
     return value == null || value === ''
   })
 }
-const firstMissingQuantity = computed(() => locations.value.find(needsQuantity))
 function problem(row: ReceiptRow) {
   if (needsQuantity(row)) return '待填入库数量'
   if (invalid(row.paid) || invalid(row.unpaid)) return '请核对数量'
   if (needsProvider(row)) return '待选供应商'
   return ''
 }
-const message = computed(() => overflow.value ? '数量过大，请核对后再填写' :
-  attempted.value && !used.value.length && !issue.value && !firstMissingQuantity.value ? '请至少填写一处入库数量' : '')
+const firstProblem = computed(() => locations.value.find(row => problem(row)))
+const quantityError = computed(() => {
+  const row = current.value
+  if (!row) return ''
+  if (needsQuantity(row)) return '请至少填写一项入库数量'
+  if (overflow.value && increase(row)) return '数量过大，请核对后再填写'
+  if (attempted.value && !used.value.length && !firstProblem.value) return '请至少填写一处入库数量'
+  return ''
+})
 
 function activeButton() {
   return list.value?.querySelector<HTMLButtonElement>('[aria-current="true"]')
@@ -104,17 +110,18 @@ function remove(row: ReceiptRow) {
 }
 async function submit() {
   attempted.value = true
-  if (firstMissingQuantity.value) {
-    await select(firstMissingQuantity.value, '[data-qty=paid] input')
-    revealSite()
-    return rejectFormSubmission(panel.value)
+  const problemSite = firstProblem.value
+  if (!problemSite) {
+    const entries = receipts()
+    if (entries.length) return emit('save', entries)
   }
-  const entries = receipts()
-  if (entries.length) return emit('save', entries)
-  const target = issue.value ?? current.value ?? rows.value[0]
+  const target = problemSite ?? (overflow.value ? locations.value.find(row => increase(row)) : current.value)
+  if (!target) return
   const selector = invalid(target.paid) ? '[data-qty=paid]' : invalid(target.unpaid) ? '[data-qty=unpaid]' :
     needsProvider(target) ? '[data-provider]' : '[data-qty=paid]'
-  select(target, selector + ' input')
+  await select(target, selector + ' input')
+  revealSite()
+  return rejectFormSubmission(panel.value)
 }
 </script>
 
@@ -193,12 +200,13 @@ async function submit() {
                 <DecimalInput :model-value="current[field.key].quantity" plain :decimal-places="0" clearable
                   placeholder="入库数"
                   :name="field.key" :aria-label="current.name+field.label+'数量'"
-                  :status="needsQuantity(current) || invalid(current[field.key]) ? 'error' : undefined"
+                  :status="quantityError || invalid(current[field.key]) ? 'error' : undefined"
                   @update:model-value="fill(current,field.key,$event)"/>
                 <span v-if="invalid(current[field.key])" class="error" role="alert">请输入正整数</span>
-                <span v-else-if="field.key === 'paid' && needsQuantity(current)" class="error" role="alert">请至少填写一项入库数量</span>
+                <span v-else-if="field.key === 'paid' && quantityError" class="error" role="alert">{{ quantityError }}</span>
               </label>
-              <div v-if="quantity(current.unpaid)" class="entry-field full-line">
+              <div v-if="quantity(current.unpaid)" class="entry-field full-line" data-form-field
+                :data-form-error="attempted && needsProvider(current)">
                 <span id="provider-label">供应商</span>
                 <div class="provider-control">
                   <OrganisationSelect title="供货方" data-provider v-model="current.provider"
@@ -222,7 +230,6 @@ async function submit() {
         </section>
       </div>
       <div class="batch">
-        <div v-if="message" class="error" role="alert">{{ message }}</div>
         <div class="sums" data-summary aria-live="polite">
           <span>入库地点 <b data-count>{{ used.length }}</b> 处</span>
           <span>已购买 <b>{{ paid }}</b></span>

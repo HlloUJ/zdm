@@ -40,7 +40,7 @@ function actionLabel(action:string,position:Position) {
             <td v-for="m in measures" :key="m.key" class="amount">
               <span v-if="!multiple" class="detail-secondary">{{m.label}}</span>
               <span v-bind="{[(multiple?'data-part-':'data-site-')+m.field]:''}"
-                :class="{'detail-zero':m.key==='available' && !position.available}">{{position[m.key]}}</span>
+                :class="{'detail-zero':m.key==='available' && position.available<=0}">{{position[m.key]}}</span>
             </td>
             <td>
               <t-space align="center" size="var(--site-action-gap)">
@@ -50,13 +50,13 @@ function actionLabel(action:string,position:Position) {
                   @click.prevent="$emit('operate','入库',position)">入库</t-link>
                 <t-link :theme="buttonTheme('edit')" hover="color" href="#"
                   :data-issue="site.warehouse" :data-source="position.key"
-                  :disabled="!position.available" :aria-disabled="!position.available" aria-haspopup="dialog"
-                  :aria-label="actionLabel('出库',position)" :title="!position.available?'该明细没有可出库库存':undefined"
+                  :disabled="position.available<=0" :aria-disabled="position.available<=0" aria-haspopup="dialog"
+                  :aria-label="actionLabel('出库',position)" :title="position.available<=0?'该明细没有可出库库存':undefined"
                   @click.prevent="$emit('operate','出库',position)">出库</t-link>
                 <t-link :theme="buttonTheme('preview')" hover="color" href="#"
                   :data-transfer="site.warehouse" :data-source="position.key"
-                  :disabled="!position.available" :aria-disabled="!position.available" aria-haspopup="dialog"
-                  :aria-label="actionLabel('调拨',position)" :title="!position.available?'该明细没有可调拨库存':undefined"
+                  :disabled="position.available<=0" :aria-disabled="position.available<=0" aria-haspopup="dialog"
+                  :aria-label="actionLabel('调拨',position)" :title="position.available<=0?'该明细没有可调拨库存':undefined"
                   @click.prevent="$emit('transfer',position)">调拨</t-link>
                 <t-link :theme="buttonTheme('edit')" hover="color" href="#"
                   :data-stocktake="site.warehouse" :data-source="position.key"
@@ -64,8 +64,8 @@ function actionLabel(action:string,position:Position) {
                   @click.prevent="$emit('operate','盘点',position)">盘点</t-link>
                 <t-link :theme="buttonTheme('edit')" hover="color" href="#"
                   :data-convert="site.warehouse" :data-source="position.key"
-                  :disabled="!position.available" :aria-disabled="!position.available" aria-haspopup="dialog"
-                  :aria-label="actionLabel('购买变更',position)" :title="!position.available?'该明细没有可变更库存':undefined"
+                  :disabled="position.available<=0" :aria-disabled="position.available<=0" aria-haspopup="dialog"
+                  :aria-label="actionLabel('购买变更',position)" :title="position.available<=0?'该明细没有可变更库存':undefined"
                   @click.prevent="$emit('operate','购买变更',position)">购买变更</t-link>
               </t-space>
             </td>
@@ -75,7 +75,7 @@ function actionLabel(action:string,position:Position) {
           <tr class="site-subtotal" :data-subtotal-of="site.warehouse" :aria-label="site.warehouse+'库存汇总'">
             <td></td>
             <td v-for="m in measures" :key="m.key" class="amount">
-              <span v-bind="{['data-site-'+m.field]:''}" :class="{'detail-zero':m.key==='available' && !site.available}">{{site[m.key]}}</span>
+              <span v-bind="{['data-site-'+m.field]:''}" :class="{'detail-zero':m.key==='available' && site.available<=0}">{{site[m.key]}}</span>
             </td>
             <td></td>
           </tr>

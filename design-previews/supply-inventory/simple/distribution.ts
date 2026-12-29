@@ -13,7 +13,7 @@ function sum(rows:Balance[]):Balance {
   }),{total:0,locked:0,available:0})
 }
 
-// Keep a site and all its purchase lines together on the same page.
+// Group all purchase lines for a site in one card.
 function bySite(positions:Position[]){
   const sites=new Map<string,Position[]>()
   for(const row of positions){

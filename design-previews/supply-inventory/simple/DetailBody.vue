@@ -54,7 +54,7 @@ function switchArea(value:unknown) { show(value as Section) }
           <dl class="detail-balance">
             <div><dt>总库存</dt><dd data-balance="total">{{info.balance.total}}</dd></div>
             <div><dt>锁定库存</dt><dd data-balance="held">{{info.balance.locked}}</dd></div>
-            <div><dt>可售库存</dt><dd data-balance="available" :class="{'detail-zero':!info.balance.available}">{{info.balance.available}}</dd></div>
+            <div><dt>可售库存</dt><dd data-balance="available" :class="{'detail-zero':info.balance.available<=0}">{{info.balance.available}}</dd></div>
           </dl>
           <div class="detail-split">
             <span v-for="type in stockTypes" :key="type"><PurchaseStatus :type="type"/> <span data-split>{{count(p,b=>b.stockType===type)}}</span></span>
@@ -68,9 +68,7 @@ function switchArea(value:unknown) { show(value as Section) }
             <template v-if="width>=744" #icon><component :is="icons[item.key]"/></template>
             {{item.label}}
           </t-menu-item>
-          <template v-if="!stacked && active!=='history'" #operations><slot name="actions"/></template>
         </THeadMenu>
-        <div v-if="stacked && active!=='history'" class="detail-toolbar"><slot name="actions"/></div>
       </nav>
     </div>
     <div class="detail-workarea">
