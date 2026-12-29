@@ -2,7 +2,7 @@ import { supplyRate } from '@/utils/supplyPrice';
 import { guideAmount } from '@/utils/guidePrice';
 import type { FinishedProductGuidePrice, FinishedProductPrice, FinishedProductVariant } from '@/services/finishedProducts';
 import type { SpecRow, StockItem } from '../shared/finishedStockPageModel';
-import { operationsHistoricalLayeredFields } from '../management/historicalSpecification';
+import { operationsHistoricalLayeredFields, type HistoricalSpec } from '../management/historicalSpecification';
 
 export interface Level {
   id: number;
@@ -22,8 +22,12 @@ export type SheetRow = {
   saved: Prices;
 };
 export const canFollow = (level: Level) => !!level.configurationId && level.priceCoefficient != null;
-export const productCover = (product: StockItem) => product.mainImageUrls?.[0] || product.image;
-export const picture = ({ product, sku }: SheetRow) => sku.specImage?.url || productCover(product);
+export type DetailRow = {
+  product: Partial<HistoricalSpec> & Pick<StockItem, 'id' | 'name' | 'image' | 'mainImageUrls' | 'category' | 'detail' | 'attributes'>;
+  sku: Pick<Variant, 'id' | 'variantLabel' | 'displayMode' | 'salesAttributes' | 'material' | 'lengthValue' | 'color' | 'sizeValue' | 'specImage'>;
+};
+export const productCover = (product: DetailRow['product']) => product.mainImageUrls?.[0] || product.image;
+export const picture = ({ product, sku }: DetailRow) => sku.specImage?.url || productCover(product);
 const formatter = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const display = (v: number | string) => v === '' ? '' : formatter.format(Number(v));
 
@@ -147,8 +151,7 @@ export function partialBatchPrices(product: StockItem, edited: SpecRow[], payloa
   };
 }
 
-export type DetailField = { label: string; value?: string | number | null };
-export function categoryFields({ product, sku }: SheetRow, labels: Record<string, string>) {
+export function categoryFields({ product, sku }: DetailRow, labels: Record<string, string>) {
   const snapshot = product.attributeTemplateSnapshot ?? [];
   const names: Record<string, string> = {
     material: '材质', length: '长度', color: '颜色', size: '尺寸', ...labels,
@@ -157,7 +160,8 @@ export function categoryFields({ product, sku }: SheetRow, labels: Record<string
   const salesValues: Record<string, string | undefined> = {
     material: sku.material, length: sku.lengthValue, color: sku.color, size: sku.sizeValue, ...sku.salesAttributes,
   };
-  const specKeys = sku.displayMode === 'layered' ? operationsHistoricalLayeredFields(product).slice(0, 3) : [];
+  const specKeys = sku.displayMode === 'layered'
+    ? operationsHistoricalLayeredFields({ ...product, variants: product.variants ?? [sku] }).slice(0, 3) : [];
   const dimensions = specKeys.map(key => ({
     label: names[key] || product.specDimensions?.find(dim => dim.key === key)?.name || key,
     value: salesValues[key] ?? '未填写',
@@ -172,11 +176,8 @@ export function categoryFields({ product, sku }: SheetRow, labels: Record<string
   const sales = keys('sales', Object.keys(salesValues).filter(key => salesValues[key] != null))
     .filter(key => !specKeys.some(dimension => dimension === key))
     .map(key => ({ label: names[key] || key, value: salesValues[key] }));
-  const basic = [
-    { label: '商品分类', value: product.category },
-    ...keys('product', [...attributes.keys()]).map(key => ({
-      label: attributes.get(key)?.attributeName || names[key] || key, value: attributes.get(key)?.value,
-    })),
-  ];
+  const basic = keys('product', [...attributes.keys()]).map(key => ({
+    label: attributes.get(key)?.attributeName || names[key] || key, value: attributes.get(key)?.value,
+  }));
   return { dimensions: dimensions.length ? dimensions : [{ label: '', value: sku.variantLabel }], basic, sales };
 }

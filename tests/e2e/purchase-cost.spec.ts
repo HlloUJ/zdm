@@ -48,6 +48,109 @@ async function prepare(page: Page, readonly = false, logKinds: string[] = []) {
   return writes;
 }
 
+for (const product of products) {
+  test(product.title + '按行预览商品，长内容撑宽抽屉，关闭保留草稿与全屏', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const writes = await prepare(page);
+    const slab = product.kind === 'slab';
+    const long = '天然石材长度与表面纹路'.repeat(6);
+    await page.route('**/api/admin/purchase-costs/' + product.kind + '/products/*/items/*', route => {
+      const [parent,, item] = new URL(route.request().url()).pathname.split('/').slice(-3);
+      const id = Number(item);
+      expect(Number(parent)).toBe(slab ? id : 71);
+      const value = id === 101 ? '短值' : long;
+      const data = slab ? {
+        slab: { id, name: '采购大板', code: 'A-' + id, blockNo: value, variety: '洞石',
+          lengthMm: 3200, widthMm: 1600, thicknessMm: 18, scanImageUrl: '/api/open/media/scan' },
+      } : {
+        product: { id: 71, name: '餐桌', category: '家具 / 餐桌', detail: '<p>天然纹理</p>',
+          attributes: [{ attributeId: 1, attributeName: '外观', value }] },
+        sku: { id, variantLabel: '款式' + id, displayMode: 'single', salesAttributes: { color: '白色' },
+          specImage: { url: '/api/open/media/spec-' + id } },
+        labels: {},
+      };
+      return route.fulfill({ json: { code: 0, data } });
+    });
+    await page.goto('/supply-chain/' + product.path);
+    const board = page.locator('.cost-board');
+    const first = board.locator('[data-cost-key="101"] [role=textbox]');
+    await first.fill('188');
+    await first.blur();
+    await expect(first).toHaveText('188.00');
+    await expect(board).toContainText('1 项未保存');
+    await board.getByRole('button', { name: '全屏显示' }).click();
+    await expect(board).toHaveClass(/expanded/);
+    await expect(first).toHaveText('188.00');
+    await board.getByLabel('查看商品详情 101').click();
+    const drawer = page.locator('.t-drawer--open');
+    const panel = drawer.locator('.t-drawer__content-wrapper');
+    await expect(drawer).toContainText('短值');
+    await expect(drawer).toContainText(slab ? '大板编号 A-101' : '规格ID 101');
+    await expect(drawer).toContainText(slab ? '5.12 ㎡' : '家具 / 餐桌');
+    await expect(drawer.locator('.product-photo img').first()).toHaveAttribute('src',
+      '/api/open/media/' + (slab ? 'scan' : 'spec-101'));
+    await expect(drawer).not.toContainText(/指导价|门店拿货价|成本价/);
+    const shortWidth = (await panel.boundingBox())!.width;
+    expect(shortWidth).toBeGreaterThanOrEqual(700);
+    await drawer.locator('.product-photo').first().click();
+    await expect(page.locator('.zdm-media-preview img')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.zdm-media-preview img')).not.toBeVisible();
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await board.getByLabel('查看商品详情 102').click();
+    await expect(drawer).toContainText(long);
+    await expect(drawer).not.toContainText('短值');
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBeGreaterThan(shortWidth);
+    expect((await panel.boundingBox())!.width).toBeLessThanOrEqual(1552);
+    await page.mouse.click(24, 300);
+    await expect(drawer).toHaveCount(0);
+    await expect(board).toHaveClass(/expanded/);
+    await expect(first).toHaveText('188.00');
+    await expect(board).toContainText('1 项未保存');
+    expect(writes).toEqual([]);
+  });
+}
+
+test('只读账号关闭加载中的详情会取消请求，失败后重开只显示当前规格', async ({ page }) => {
+  const writes = await prepare(page, true);
+  const api = '**/api/admin/purchase-costs/accessory/products/71/items/';
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route(api + '101', async route => {
+    await pending;
+    await route.fulfill({ json: { code: 0, data: { product: { id: 71, name: '上一条', detail: '', attributes: [] },
+      sku: { id: 101, variantLabel: '旧规格' }, labels: {} } } });
+  });
+  await page.route(api + '102', route => route.fulfill({ status: 403, json: { code: 403, message: '无权查看该商品' } }));
+  await page.route(api + '103', route => route.fulfill({ json: { code: 0, data: {
+    product: { id: 71, name: '当前配件', detail: '', attributes: [] }, sku: { id: 103, variantLabel: '新规格' }, labels: {},
+  } } }));
+  await page.goto('/supply-chain/accessory-cost');
+  const board = page.locator('.cost-board');
+  await expect(board.getByRole('button', { name: '保存' })).toHaveCount(0);
+  const drawer = page.locator('.t-drawer--open');
+  const started = page.waitForRequest(api + '101');
+  await board.getByLabel('查看商品详情 101').click();
+  await started;
+  await expect(drawer.getByText('商品详情', { exact: true })).toBeVisible();
+  const aborted = page.waitForEvent('requestfailed', request => request.url().endsWith('/items/101'));
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await board.getByLabel('查看商品详情 102').click();
+  await expect(drawer.locator('.t-alert')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await board.getByLabel('查看商品详情 103').click();
+  await expect(drawer).toContainText('新规格');
+  release();
+  expect((await aborted).failure()?.errorText).toContain('ABORTED');
+  await expect(drawer).not.toContainText('旧规格');
+  await expect(drawer).toContainText('规格ID 103');
+  expect(writes).toEqual([]);
+});
+
 test('01 逐行录入使用商品首图，跨菜单保留草稿，分品类保存且不提交售价', async ({ page }) => {
   const writes = await prepare(page);
   await page.goto('/supply-chain/finished-stock-cost');
@@ -62,7 +165,7 @@ test('01 逐行录入使用商品首图，跨菜单保留草稿，分品类保�
     await expect(main.locator('th')).toHaveText([
       product.kind === 'slab' ? '大板名称 / 商品ID' : '商品名称 / 商品ID',
       product.kind === 'slab' ? '大板编号 / 尺寸' : '销售规格 / 规格ID',
-      '成本价（元）','最后修改人','最后修改时间',
+      '成本价（元）','最后修改人','最后修改时间','操作',
     ]);
     await expect(cell).toHaveCount(3);
     await expect(main.locator('.t-pagination__select input')).toHaveValue('10 条/页');

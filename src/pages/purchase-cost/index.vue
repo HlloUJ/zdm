@@ -21,6 +21,8 @@ import '@/pages/finished-stock/pricing/sheet.css';
 import './layout.css';
 
 const PricingLogs = defineAsyncComponent(() => import('@/components/pricing-logs/PricingLogs.vue'));
+const CostProductDetail = defineAsyncComponent(() => import('./CostProductDetail.vue'));
+const detail = ref<Item>();
 const logPanel = ref<{ drawer: boolean }>();
 const props = defineProps<{ kind: CostKind; permissionPrefix: string }>();
 const title = computed(() => costLinks.find(link => link.kind === props.kind)?.label);
@@ -53,6 +55,7 @@ watch(getLoginUser, () => {
   total.value = missing.value = 0;
 }, { flush: 'sync' });
 watch([() => props.kind, getLoginUser], () => {
+  detail.value = undefined;
   term.value = ''; filter.value = 'all'; page.value = 1;
 });
 watch([term, filter], () => { page.value = 1; });
@@ -111,7 +114,7 @@ function save() {
 }
 
 function keys(event: KeyboardEvent) {
-  if (event.key === 'Escape' && !logPanel.value?.drawer) screen.value = false;
+  if (event.key === 'Escape' && !logPanel.value?.drawer && !detail.value) screen.value = false;
 }
 onMounted(() => window.addEventListener('keydown', keys, true));
 onUnmounted(() => window.removeEventListener('keydown', keys, true));
@@ -152,7 +155,7 @@ onUnmounted(() => window.removeEventListener('keydown', keys, true));
             </template>
             <template #table>
               <CostBoard :key="kind" :rows="rows" :slab="slab" :empty="empty"
-                :readonly="!canSave || saving || loading" @write="fill" />
+                :readonly="!canSave || saving || loading" @write="fill" @detail="detail = $event" />
             </template>
             <template #pagination>
               <AdminPagination v-model:current="page" v-model:page-size="size" :total="filter === 'all' ? total : missing" />
@@ -162,4 +165,6 @@ onUnmounted(() => window.removeEventListener('keydown', keys, true));
       </main>
     </div>
   </div>
+  <CostProductDetail v-if="canView" :key="kind" :kind="kind" :item="detail"
+    @close="detail = undefined" />
 </template>

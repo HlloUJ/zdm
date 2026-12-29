@@ -42,6 +42,7 @@ class PurchaseCostsApiTest extends SpringContainerTestSupport {
   }
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private org.mybatis.spring.SqlSessionTemplate sqlSession;
   private static final String API = "/api/admin/purchase-costs/";
   private static final String SLAB = "supply-chain.slab-cost";
   private static final String CHANGE = """
@@ -172,6 +173,70 @@ class PurchaseCostsApiTest extends SpringContainerTestSupport {
         """);
     jdbc.update("INSERT INTO slab_prices(slab_id,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source)"
         + " VALUES(96701,96790,'采购测试级别',2,10,20,'manual')");
+  }
+
+  @ParameterizedTest @ValueSource(strings = {"finished", "accessory"})
+  void purchaseViewReadsOnlyTheSelectedActiveVariant(String kind) throws Exception {
+    cover();
+    String permission = "supply-chain." + ("finished".equals(kind) ? "finished-stock" : kind) + "-cost.view";
+    String url = API + kind + "/products/96700/items/";
+    jdbc.update("INSERT INTO " + kind + "_products(id,name,sku,source_status,status,created_by_account_id,total_stock,main_image_media_id,detail)"
+        + " VALUES(96700,'白色餐桌','purchase-96700','selling','warehouse',1,3,96788,'<p>天然石材</p>')");
+    jdbc.update("INSERT INTO " + kind + "_product_variants(id," + kind + "_product_id,variant_label,stock,cost_price,spec_deleted,sales_attributes)"
+        + " VALUES(96701,96700,'甲',1,10,FALSE,JSON_OBJECT('color','白色')),"
+        + " (96702,96700,'乙',1,NULL,FALSE,NULL),(96703,96700,'丙',1,100,TRUE,NULL)");
+    as("supply-chain", "self", permission);
+    mvc.perform(get(url + "96701")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.product.id").value(96700))
+        .andExpect(jsonPath("$.data.product.category").value("未分类"))
+        .andExpect(jsonPath("$.data.product.image").value("/api/open/media/cost-first"))
+        .andExpect(jsonPath("$.data.product.detail").value("<p>天然石材</p>"))
+        .andExpect(jsonPath("$.data.sku.id").value(96701))
+        .andExpect(jsonPath("$.data.sku.salesAttributes.color").value("白色"))
+        .andExpect(jsonPath("$.data.product.variants").doesNotExist())
+        .andExpect(jsonPath("$.data.sku.costPrice").doesNotExist())
+        .andExpect(jsonPath("$.data.product.guidePrices").doesNotExist())
+        .andExpect(jsonPath("$.data.product.markupPrices").doesNotExist());
+    mvc.perform(get(url + "96702")).andExpect(jsonPath("$.data.sku.variantLabel").value("乙"));
+    mvc.perform(get(url + "96703")).andExpect(status().isForbidden());
+    mvc.perform(get(API + kind + "/products/96702/items/96701")).andExpect(status().isForbidden());
+    jdbc.update("UPDATE " + kind + "_products SET created_by_account_id=2 WHERE id=96700");
+    mvc.perform(get(url + "96701").param("createdBy","2")).andExpect(status().isForbidden());
+    as("supply-chain", "all", permission);
+    mvc.perform(get(url + "96701")).andExpect(status().isOk());
+    jdbc.update("UPDATE " + kind + "_products SET supply_sold_out=TRUE WHERE id=96700");
+    mvc.perform(get(url + "96701")).andExpect(status().isForbidden());
+  }
+
+  @Test void slabDetailRequiresCostViewAndTheSameScopeAsTheList() throws Exception {
+    slabs();
+    String path = API + "slab/products/{productId}/items/{id}";
+    as("supply-chain", "self", SLAB + ".view");
+    mvc.perform(get(path,96701,96701)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.slab.code").value("PC-01"))
+        .andExpect(jsonPath("$.data.slab.blockNo").value("PC-BLOCK"))
+        .andExpect(jsonPath("$.data.slab.image").value("/api/open/media/cost-first"))
+        .andExpect(jsonPath("$.data.slab.scanImageUrl").value("/api/open/media/cost-other"))
+        .andExpect(jsonPath("$.data.slab.costPrice").doesNotExist())
+        .andExpect(jsonPath("$.data.slab.guidePrice").doesNotExist())
+        .andExpect(jsonPath("$.data.slab.markupPrices").doesNotExist());
+    for (long id : List.of(96702L,96703L,96704L,99999L)) {
+      mvc.perform(get(path,id,id).param("createdBy","2")).andExpect(status().isForbidden());
+    }
+    mvc.perform(get(path,96701,96702)).andExpect(status().isForbidden());
+    as("supply-chain", "all", SLAB + ".save");
+    mvc.perform(get(path,96701,96701)).andExpect(status().isForbidden());
+    for (String client : List.of("admin","store")) {
+      as(client, "all", SLAB + ".view");
+      mvc.perform(get(path,96701,96701)).andExpect(status().isForbidden());
+    }
+    as("supply-chain", "all", SLAB + ".view");
+    mvc.perform(get(path,96702,96702)).andExpect(status().isOk());
+    assertThat(jdbc.update("UPDATE media_assets SET access_level='private' WHERE id=96789")).isOne();
+    // MockMvc shares this test transaction. A real subsequent request gets a fresh MyBatis session.
+    sqlSession.clearCache();
+    mvc.perform(get(path,96701,96701)).andExpect(jsonPath("$.data.slab.scanImageUrl").doesNotExist());
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM purchase_cost_logs WHERE product_id=96701",Long.class)).isZero();
   }
 
   @Test void slabRemainsPricedAndRejectsStaleDraft() throws Exception {

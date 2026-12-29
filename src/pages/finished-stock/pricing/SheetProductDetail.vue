@@ -3,13 +3,13 @@ import { computed } from 'vue';
 import { Card, Divider, Text as TypographyText, Title as TypographyTitle } from 'tdesign-vue-next';
 import { ZoomInIcon } from 'tdesign-icons-vue-next';
 import ProductIdCopy from '@/components/ProductIdCopy.vue';
-import { categoryFields, picture, type SheetRow } from './sheet-data';
-import SheetDetailFields from './SheetDetailFields.vue';
+import { categoryFields, picture, type DetailRow } from './sheet-data';
+import SheetDetailFields from '@/components/product-detail/SheetDetailFields.vue';
 import HistoricalRichText from '../management/components/HistoricalRichText.vue';
 import DOMPurify from 'dompurify';
 import defaultImage from '@/pages/store-services/default-image.png';
 
-const props = defineProps<{ row: SheetRow; labels: Record<string, string> }>();
+const props = defineProps<{ row: DetailRow; labels: Record<string, string> }>();
 const emit = defineEmits<{ preview: [image: { url: string; title: string; video?: boolean }] }>();
 const product = computed(() => props.row.product);
 const sku = computed(() => props.row.sku);
@@ -38,6 +38,7 @@ function preview(resource: { url?: string; mediaType: string }) {
       </button>
       <header class="product-heading">
         <h2 class="product-name" title="商品名称">{{ product.name }}</h2>
+        <TypographyText class="product-category" theme="secondary">{{ product.category }}</TypographyText>
         <div class="detail-ids">
           <span><TypographyText theme="secondary">商品ID {{ product.id }}</TypographyText>
             <ProductIdCopy kind="商品" :value="product.id" />
@@ -52,7 +53,7 @@ function preview(resource: { url?: string; mediaType: string }) {
         <div class="spec-pairs">
           <div v-for="field in fields.dimensions" :key="field.label" class="spec-pair">
             <TypographyText v-if="field.label" theme="secondary">{{ field.label }}</TypographyText>
-            <strong class="spec-value">{{ field.value }}</strong>
+            <span class="spec-value">{{ field.value }}</span>
           </div>
         </div>
       </section>
@@ -85,7 +86,6 @@ function preview(resource: { url?: string; mediaType: string }) {
   font: var(--td-font-headline-small);
   margin: 0;
 }
-.spec-value { font: var(--td-font-mark-medium); }
 .product-story { grid-area: story; }
 .product-photo {
   grid-area: photo;
@@ -141,7 +141,7 @@ function preview(resource: { url?: string; mediaType: string }) {
   gap: var(--td-comp-margin-s) var(--td-comp-margin-xxxl);
 }
 .spec-pair { min-width: 0; }
-.spec-pair .spec-value { margin-inline-start: var(--td-comp-margin-m); font: var(--td-font-title-medium); }
+.spec-pair .spec-value { margin-inline-start: var(--td-comp-margin-m); font: var(--td-font-body-medium); }
 @media (max-width: 860px) {
   .detail-grid { column-gap: var(--td-comp-margin-xl); }
 }

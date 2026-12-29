@@ -171,7 +171,14 @@ test('可定价大板的名称和商品 ID 只展示信息，悬浮或点击均�
     await expect(page.locator('.slab-publish-page, .t-drawer--open')).toHaveCount(0);
   }
   await board.getByLabel('查看商品详情 1102').click();
-  await expect(page.locator('.t-drawer--open')).toContainText('罗马洞石');
+  const detail = page.locator('.t-drawer--open');
+  await expect(detail).toContainText('罗马洞石');
+  await expect(detail.locator('[data-group="basic"] .field-label').first()).toHaveCSS('white-space', 'nowrap');
+  await expect(detail.locator('[data-group="sales"] .field-value')).toHaveCSS('white-space', 'nowrap');
+  await page.setViewportSize({ width: 640, height: 800 });
+  await expect.poll(async () => (await detail.locator('.t-drawer__content-wrapper').boundingBox())!.width).toBe(592);
+  await page.mouse.click(20, 280);
+  await expect(detail).toHaveCount(0);
   expect(writes).toHaveLength(0);
 });
 

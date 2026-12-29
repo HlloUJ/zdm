@@ -234,14 +234,18 @@ for (const kind of ['finished', 'accessory'] as const) {
     const drawer = page.locator('.t-drawer--open .sheet-product');
     const basic = drawer.locator('[data-group="basic"]');
     const sales = drawer.locator('[data-group="sales"]');
+    await expect(drawer.locator('.product-name + .product-category')).toHaveText('浴室柜 / 壁挂式浴室柜 / 单盆壁挂式浴室柜 / 台上盆单盆壁挂式浴室柜');
+    await expect(drawer.locator('.spec-value')).toHaveCSS('font-weight', '400');
+    await expect(sales.locator('.field-value').first()).toHaveCSS('font-weight', '400');
+    await expect(basic).not.toContainText('商品分类');
     const pair = basic.locator('tr').filter({ hasText: '商品属性1（共享）' });
     await expect(pair.locator('.field-label')).toHaveText(['商品属性1（共享）', '商品属性2（专属）']);
     await expect(pair.locator('.field-value')).toHaveText(['大理石', '镜面抛光']);
-    await expect(basic.locator('tr')).toHaveCount(3);
+    await expect(basic.locator('tr')).toHaveCount(2);
     await expect(basic.locator('tr').last().locator('.field-value')).toContainText('预留进出水管');
     await expect(sales.locator('tr')).toHaveCount(1);
     await expect(sales.locator('.field-label')).toHaveText(['销售属性1（专属）', '安装位置']);
-    // A long category in the first row must not shift the two columns below it.
+    // The two groups keep their field columns aligned even when labels differ in length.
     const offset = await drawer.evaluate(el => {
       const secondColumn = (group: string) => el.querySelector(
         '[data-group="' + group + '"] td:nth-child(3) .field-label',
@@ -255,8 +259,17 @@ for (const kind of ['finished', 'accessory'] as const) {
     await expect(story.locator('.historical-rich-text')).toContainText('天然石材纹理略有差异');
     expect(await story.evaluate(el => el.clientWidth - el.querySelector('.historical-rich-text')!.clientWidth)).toBe(0);
     await page.setViewportSize({ width: 560, height: 820 });
-    await expect(basic.locator('tr')).toHaveCount(4);
+    await expect(basic.locator('tr')).toHaveCount(3);
     await expect(sales.locator('tr')).toHaveCount(2);
+    const panel = page.locator('.t-drawer--open .t-drawer__content-wrapper');
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(512);
+    await expect(basic.locator('.field-value').last()).toHaveCSS('white-space', 'nowrap');
+    await expect(basic.locator('.field-label').first()).toHaveCSS('white-space', 'nowrap');
+    await expect.poll(() => basic.locator('table').evaluate(table => table.scrollWidth > table.clientWidth)).toBe(true);
+    expect(await panel.evaluate(el => el.scrollWidth === el.clientWidth)).toBe(true);
+    await page.mouse.click(20, 300);
+    await expect(drawer).toHaveCount(0);
+    await expect(sheet).toHaveClass(/expanded/);
     expect(writes).toHaveLength(0);
   });
   test(module + ' pricing sheet keeps cost read-only and opens the original editor to supply a missing cost', async ({ page }) => {

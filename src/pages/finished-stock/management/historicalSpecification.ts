@@ -1,8 +1,15 @@
 import type { LayeredSpecField, StockItem } from '../shared/finishedStockPageModel';
 
+export type HistoricalSpec = Pick<StockItem, 'attributeDisplayOrder'> & {
+  specDimensions?: Pick<NonNullable<StockItem['specDimensions']>[number], 'key' | 'name'>[];
+  attributeTemplateSnapshot?: Pick<NonNullable<StockItem['attributeTemplateSnapshot']>[number],
+    'attributeId' | 'name' | 'attributeRole' | 'skuFlag' | 'sortOrder'>[];
+  variants: Pick<StockItem['variants'][number], 'salesAttributes'>[];
+};
+
 /** Presentation fallback only; never reconstruct or persist missing historical dimensions. */
 export function operationsHistoricalLayeredFields(
-  product: Pick<StockItem, 'specDimensions' | 'attributeTemplateSnapshot' | 'attributeDisplayOrder' | 'variants'>,
+  product: HistoricalSpec,
 ): LayeredSpecField[] {
   if (product.specDimensions?.length)
     return product.specDimensions.map((dimension) => dimension.key) as LayeredSpecField[];

@@ -3,12 +3,11 @@ import { computed } from 'vue';
 import { Card, Divider, Text as TypographyText, Title as TypographyTitle } from 'tdesign-vue-next';
 import { ZoomInIcon } from 'tdesign-icons-vue-next';
 import ProductIdCopy from '@/components/ProductIdCopy.vue';
-import type { SlabItem } from '../shared/slabPageModel';
 import defaultImage from '@/pages/store-services/default-image.png';
-import { photo, area } from './sheet-data';
-import SheetDetailFields from './SheetDetailFields.vue';
+import { photo, area, type SlabDetail } from './sheet-data';
+import SheetDetailFields from '@/components/product-detail/SheetDetailFields.vue';
 
-const props = defineProps<{ slab: SlabItem }>();
+const props = defineProps<{ slab: SlabDetail }>();
 defineEmits<{ preview: [image: { url: string; title: string; video?: boolean }] }>();
 const cover = computed(() => photo(props.slab));
 const millimeters = (value?: number) => value == null ? '—' : value + ' mm';
@@ -69,7 +68,7 @@ const media = computed(() => [
           </div>
         </div>
       </section>
-      <SheetDetailFields :sales="sales" :basic="basic" />
+      <SheetDetailFields :sales="sales" :basic="basic" emphasize-sales />
       <section v-if="media.length" class="product-story">
         <Divider />
         <TypographyTitle level="h5">图文描述</TypographyTitle>
