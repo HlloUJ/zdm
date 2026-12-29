@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, provide, ref } from 'vue'
-import { Textarea as TTextarea } from 'tdesign-vue-next'
 import { AdminConfirmDialog, AdminFormDialog, adminFeedback } from '@/components/foundation'
 import { operationConfirmation } from '@/components/foundation/actions/confirmation'
 import { rejectFormSubmission } from '@/utils/submitValidation'
@@ -61,10 +60,6 @@ function finish(){
       </header>
       <div class="alloc-body" ref="element">
         <BySite/>
-        <label class="alloc-note"><span>备注</span>
-          <TTextarea v-model="b.note" :maxlength="200" :autosize="{minRows:1,maxRows:4}"
-            aria-label="调拨备注" placeholder="请输入备注"/>
-        </label>
       </div>
       <div class="batch">
         <span v-if="prompt" class="alloc-error" role="alert">{{prompt}}</span>

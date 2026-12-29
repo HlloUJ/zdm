@@ -1,5 +1,5 @@
 import { computed, inject, reactive, ref, type InjectionKey } from 'vue'
-import { describe, type Position } from '../simple/detail'
+import { describe, type Balance, type Position } from '../simple/detail'
 import { distribution } from '../simple/distribution'
 import { count, own, type Sku } from '../simple/stock'
 import { transferLimit, transferStock } from '../simple/transfer'
@@ -9,7 +9,10 @@ import { ownSites } from '../receipt/locations'
 const params=new URLSearchParams(location.search)
 export const plan = '08'
 export type Line = Position & { limit: number }
-export type Source = { name: string; address: string; total: number; limit: number; lines: Line[] }
+export type Source = Balance & {
+  name: string; address: string; paidAvailable: number
+  limit: number; lines: Line[]; note: string
+}
 export type Drop = { id: number; from: string; to: Destination; manual?: {regionCode:string;street:string}; amounts: Record<string,string> }
 export type Edit = { current?: Drop; from: string }
 const sum = <T>(items: T[], value: (item:T)=>number) => items.reduce((n,item)=>n+value(item),0)
@@ -22,12 +25,16 @@ export function useDraft(product:Sku, example:boolean) {
     const lines = site.rows.map(row => ({
       ...row, limit:Math.max(0,Math.min(row.available,transferLimit(product,row))),
     }))
-    return { name:site.warehouse, address:site.first.address, total:site.total, limit:sum(lines,l=>l.limit), lines }
+    return {
+      name:site.warehouse, address:site.first.address,
+      total:site.total, locked:site.locked, available:site.available,
+      paidAvailable:sum(lines,l=>l.stockType===own ? l.available : 0),
+      limit:sum(lines,l=>l.limit), lines, note:'',
+    }
   }))
   const lines = sites.flatMap(s=>s.lines)
   const unit = product.unit
   const exampleMode = example ? params.get('sample') : ''
-  const note = ref(!example ? '' : exampleMode==='merge' ? '分货源清点，合并送至厦门周转仓' : '按调入地点分车装运，已购买和未购买分别清点')
   const origin = ref(example ? sites.find(s=>s.limit && s.lines[0].place==='供应商')?.name : '')
   const current = computed(()=>sites.find(s=>s.name===origin.value) ?? sites.find(s=>s.limit)!)
   const attempted = ref(false)
@@ -65,6 +72,7 @@ export function useDraft(product:Sku, example:boolean) {
   const total = computed(()=>sum(lines,assigned))
   const paid = computed(()=>sum(lines.filter(l=>l.stockType===own),assigned))
   const out = computed(()=>sites.filter(s=>atSource(s)>0))
+  const noted = computed(()=>out.value.filter(s=>s.note.trim()))
   const legs = computed(()=>drops.flatMap(d=>source(d).lines.filter(l=>qty(d,l)>0).map(l=>({d,l,n:qty(d,l)}))))
   const incoming = computed(()=>[...new Set(legs.value.map(({d})=>name(d)))].map(label=>{
     const rows = legs.value.filter(({d})=>name(d)===label)
@@ -119,6 +127,11 @@ export function useDraft(product:Sku, example:boolean) {
     const store:Destination = {place:'装点猫门店',organisation:'',site:'厦门湖里店',address:ownSites.装点猫门店.厦门湖里店}
     const targets=exampleMode==='merge'?[warehouse]:[warehouse,store]
     const sources=sites.filter(s=>s.lines[0].place==='供应商' || (exampleMode!=='split' && s.lines[0].place==='装点猫仓库'))
+    for (const s of sources) {
+      if (s.paidAvailable && s.paidAvailable<s.available) s.note='已购买和未购买的货品分开清点'
+      else if (s.lines[0].place==='供应商') s.note='按调入地点分箱，随货附上明细'
+      else s.note=exampleMode==='merge' ? '随车附上出仓清单' : '按调入地点分车装运'
+    }
     for (const [index,to] of targets.entries()) {
       for (const s of sources) {
         const d=add(s.name,to)
@@ -156,13 +169,13 @@ export function useDraft(product:Sku, example:boolean) {
     const next:Sku={...product,bins:product.bins.map(bin=>({...bin})),sites:{...product.sites},
       warehouses:[...product.warehouses],history:[...product.history]}
     for(const {d,l,n} of legs.value) {
-      if (!transferStock(next,l,d.to,n,note.value)) return false
+      if (!transferStock(next,l,d.to,n,source(d).note)) return false
     }
     Object.assign(product,next)
     checking.value=false
     return true
   }
-  return reactive({ product,sites,unit,note,origin,current,attempted,checking,editing,removing,empty,
+  return reactive({ product,sites,unit,noted,origin,current,attempted,checking,editing,removing,empty,
     drops,shown,name,blocked,assigned,left,allowance,atSource,atTarget,sourceOverflow,
     overflow,total,paid,out,incoming,before,after,conflict,destination,openTarget,remove,invalid,review,save })
 }

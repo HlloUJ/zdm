@@ -11,7 +11,7 @@
 .alloc-body, .alloc-scroll, .alloc-review, .alloc-editor .t-dialog__body {
   min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin
 }
-.alloc-scroll { min-width:0 }
+.alloc-scroll { min-width:0; flex:none }
 .alloc-strong, .alloc-table strong { font:var(--td-font-mark-medium); color:var(--ink); overflow-wrap:anywhere }
 .alloc-sub, .alloc-max, .alloc .detail-secondary, .alloc-review .detail-secondary { color:var(--muted); font:var(--small) }
 .alloc-error { color:var(--td-error-color); font:var(--small) }
@@ -24,32 +24,38 @@
 .alloc-table tbody th, .alloc-table tfoot { font:var(--td-font-mark-medium) }
 .alloc-table tfoot strong { color:var(--brand) }
 .alloc-table tfoot :is(th,td) { border-bottom:0; background:var(--td-bg-color-secondarycontainer) }
-.alloc-table th .alloc-sub { margin-top:2px }
 .alloc-table .num { text-align:right; font-variant-numeric:tabular-nums }
-.alloc-table .alloc-blank { text-align:center; color:var(--muted); padding:32px 0 }
+.alloc-blank { display:grid; place-items:center; flex:1 0 auto; padding-block:var(--td-comp-paddingTB-l) }
 .alloc-amount { min-width:0 }
 .alloc-amount .error { display:block; white-space:normal }
 .alloc-max { white-space:nowrap }
-.alloc-note { display:grid; grid-template-columns:64px minmax(0,1fr); align-items:start; margin-top:var(--space) }
+.alloc-note { display:grid; grid-template-columns:48px minmax(0,1fr); align-items:start; flex:none; margin-top:var(--space) }
 .alloc-note > span { padding-top:5px }
 .alloc .batch { margin-top:var(--td-comp-margin-l); padding-top:var(--td-comp-paddingTB-l); gap:10px; flex-wrap:wrap }
-.alloc-split { grid-template-columns:minmax(228px,25%) minmax(0,1fr); height:355px; gap:26px }
+.alloc-split { grid-template-columns:minmax(228px,25%) minmax(0,1fr); height:min(486px, 100dvh - 367px); gap:26px }
+.alloc-split .entry-panel { display:flex; flex-direction:column }
+.alloc-split .entry-heading { flex:none }
+.alloc-stock {
+  display:grid; grid-template-columns:1fr 1fr 1fr 1.32fr 1fr; flex:none;
+  margin:12px 0 var(--space); padding:10px var(--td-comp-paddingLR-l);
+  background:var(--td-bg-color-secondarycontainer); border-radius:var(--td-radius-default);
+  font-variant-numeric:tabular-nums
+}
+.alloc-stock dt { display:flex; align-items:center; font:var(--small); color:var(--muted) }
+.alloc-stock dd { margin:4px 0 0 }
+.alloc-stock .alloc-breakdown { border-left:1px solid var(--rule); padding-left:var(--td-comp-paddingLR-xl) }
 .alloc-split .site-browser { padding-right:20px }
 .alloc-split .option-title { flex:auto }
 .alloc-split .site-option { overflow-wrap:anywhere }
 .alloc-split .site-option:disabled { cursor:not-allowed; color:var(--td-text-color-disabled); background:transparent }
 .alloc-split .site-address svg { margin-top:2px }
-.alloc .alloc-title { min-height:24px; margin-bottom:12px }
-.alloc-incoming thead th { vertical-align:middle; padding-block:10px }
-.alloc-kind { display:flex; align-items:center; color:var(--ink) }
-.alloc-incoming .alloc-sub { line-height:20px }
-.alloc-incoming .alloc-blank { padding:58px 8px }
+.alloc .alloc-title { min-height:24px; margin-bottom:10px }
+.alloc-incoming thead th { vertical-align:middle; padding-block:8px }
 .alloc-incoming .site-address { margin-top:3px; line-height:18px }
 .alloc-incoming .num { white-space:nowrap }
 .alloc-incoming .alloc-inline { flex-wrap:nowrap }
 .alloc-incoming .alloc-inline .t-button { flex:none }
-.alloc-incoming tbody td { padding-block:11px }
-.alloc-incoming tfoot :is(td,th) { padding-block:11px }
+.alloc-incoming tbody td, .alloc-incoming tfoot :is(td,th) { padding-block:8px }
 .alloc-review { max-height:calc(100dvh - 208px) }
 .alloc-section { margin-top:var(--td-comp-margin-l) }
 .alloc-receipt { padding:10px 14px; background:var(--td-bg-color-secondarycontainer); border-radius:var(--td-radius-default) }
@@ -58,8 +64,11 @@
 .alloc-review .alloc-table :is(td,th) { padding:7px 12px }
 .alloc-review .alloc-table thead th:first-child { width:36% }
 .alloc-review .alloc-table thead th:last-child { width:22% }
-.alloc-confirm-note { display:flex; gap:16px; margin:16px 0; overflow-wrap:anywhere; white-space:pre-wrap; align-items:baseline }
-.alloc-confirm-note > span { flex:none }
+.alloc-confirm-notes { margin-top:var(--td-comp-margin-l) }
+.alloc-confirm-note {
+  display:grid; grid-template-columns: minmax(100px,24%) 1fr; gap:12px;
+  margin-top:6px; overflow-wrap:anywhere; white-space:pre-wrap; align-items:baseline
+}
 .alloc-review .batch { margin-top:12px; padding-top:10px; border-top:1px solid var(--rule) }
 .alloc-from { display:flex; margin-bottom:20px; color:var(--td-text-color-secondary); gap:24px }
 .alloc-from span { color:var(--td-text-color-primary) }
@@ -71,15 +80,23 @@
 @media(max-height:840px){
   .alloc { --space:14px }
   .alloc .batch { margin-top:12px; padding-top:12px }
-  .alloc-table :is(td,th) { padding-block:10px }
-  .alloc-split { height:366px }
+  .alloc-split { height:clamp(418px, 100dvh - 354px, 446px) }
+  .alloc-stock { margin-top:8px; padding-block:8px }
+  .alloc .alloc-title { margin-bottom:8px }
+  .alloc-incoming :is(thead,tbody,tfoot) :is(td,th) { padding-block:6px }
 }
 @media(max-height:780px){
   .alloc { --space:12px }
-  .alloc-split { height:342px }
-  .alloc .alloc-title { margin-bottom:8px }
-  .alloc-table :is(td,th) { padding-block:7px }
+  .alloc-split { height:clamp(340px, 100dvh - 348px, 418px) }
+  .alloc-stock { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px }
+  .alloc-stock > div { display:flex; gap:6px; align-items:center }
+  .alloc-stock dd { margin:0 }
+  .alloc-stock .alloc-breakdown { padding-left:var(--td-comp-paddingLR-m) }
+  .alloc-incoming .site-address span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .alloc .batch { margin-top:10px; padding-top:10px }
+}
+@media(max-width:1110px){
+  .alloc-incoming :is(td,th) { padding-inline:8px }
 }
 @media(max-width:1000px){
   .alloc-split { gap:14px; grid-template-columns:210px minmax(0,1fr) }
@@ -93,6 +110,9 @@
   .alloc .site-option { width:auto; flex:none }
   .alloc .site-option + .site-option { margin-top:0 }
   .alloc .alloc-split .entry-panel { overflow:visible }
+  .alloc-stock { display:grid; grid-template-columns:repeat(3,1fr); row-gap:12px }
+  .alloc-stock > div { display:block }
+  .alloc-stock .alloc-breakdown { border-left:0; padding-left:0 }
   .alloc .alloc-title { flex-wrap:wrap }
   .alloc-note { display:block }
   .alloc-note > span { display:block; padding:0; margin-bottom:6px }

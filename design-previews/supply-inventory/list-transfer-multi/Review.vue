@@ -26,7 +26,12 @@ const b=useAllocation()
         </tr></tbody>
       </table>
     </section>
-    <div class="alloc-confirm-note" v-if="b.note.trim()"><span class="alloc-sub">备注</span>{{b.note.trim()}}</div>
+    <section v-if="b.noted.length" class="alloc-confirm-notes">
+      <div class="alloc-strong">调出位置备注</div>
+      <div v-for="s of b.noted" :key="s.name" class="alloc-confirm-note" :data-site-note="s.name">
+        <span class="alloc-sub">{{s.name}}</span><span>{{s.note.trim()}}</span>
+      </div>
+    </section>
     <div class="batch"><div class="sums">
       <span>调出 <b>{{b.out.length}}</b> 处</span>
       <span>调入 <b>{{b.incoming.length}}</b> 处</span>
