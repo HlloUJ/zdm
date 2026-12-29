@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 const review = new URL('./review/', import.meta.url)
@@ -238,9 +238,10 @@ async function checkAllocation() {
   await qtyAt(1,0).fill('2')
   await go()
   await check.waitFor()
-  assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['6','4'])
+  assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['6','4','6','4'])
   assert.equal(await check.locator('[data-leg]').count(),5)
-  assert.equal(await check.locator('[data-check="'+second+'"] [data-leg]').count(),2)
+  assert.equal(await check.locator('[data-check="'+home+'"] [data-leg]').count(),2)
+  assert.equal(await check.locator('[data-check="'+factory+'"] [data-leg]').count(),3)
   await checkReviewFrame()
   await modalButton(check,'取消').click()
   await dialog.waitFor()
@@ -323,7 +324,8 @@ async function checkEdges(){
   await qtyAt(3,0).fill('4')
   assert.deepEqual(await summary(),[1,2,6,0,6])
   await go()
-  assert.equal(await check.locator('[data-check]').count(),2)
+  assert.equal(await check.locator('[data-check]').count(),1)
+  assert.equal(await check.locator('[data-receiver]').count(),2)
   assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['2','4'])
   await modalButton(check,'取消').click()
   assert.equal(await qtyAt(3,0).inputValue(),'4')
@@ -339,7 +341,7 @@ async function checkEdges(){
   await go()
   assert.equal(await check.locator('[data-leg]').count(),2)
   await checkReviewFrame()
-  assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['3'])
+  assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['3','3'])
   await modalButton(check,'取消').click()
   await removeTarget(target)
   assert.equal(await ui('[data-target]').count(),0)
@@ -388,9 +390,12 @@ async function checkReviewFrame() {
   assert.doesNotMatch(await check.innerText(),/备注|同车分批|已购买和未购买分别清点|分开清点|按调入地点分车装运|不参与调出的门店/)
   return bounds.height
 }
-async function checkCompactReview() {
-  await open('finished/transfer-mixed',{width:1745,height:808},'stack')
-  const originalNote=await note.inputValue()
+const receivers=()=>check.locator('[data-receiver]').evaluateAll(cells=>cells.map(cell=>cell.dataset.receiver))
+const sources=()=>check.locator('[data-check]').evaluateAll(groups=>groups.map(group=>group.dataset.check))
+const reviewTotals=()=>check.locator('.sums b,.sums strong').allInnerTexts()
+const third='福建石材厂 · 水头成品库'
+
+async function addSupplierSite() {
   await ui('[data-add-target]').click()
   await editPlace('供应商')
   await editor.locator('[data-organisation] input').click()
@@ -398,41 +403,102 @@ async function checkCompactReview() {
   await editor.locator('[data-site] input').click()
   await selectOption('水头成品库')
   await modalButton(editor,'确认添加').click()
+}
+
+async function checkOriginReview() {
+  await page.setViewportSize({width:1440,height:808})
+  await page.goto(url+'?plan=08&layout=stack&sample=confirm#finished/transfer-mixed')
+  await checkReviewFrame()
+  assert.deepEqual(await sources(),[home,factory])
+  assert.deepEqual(await reviewTotals(),['2','3','11'])
+  // Reproduce the annotated second transfer in the offline draft only.
+  await modalButton(check,'确认调拨').click()
+  await check.waitFor({state:'hidden'})
+  await el('[data-actions="C100826"] [data-list-transfer]').click()
+  await origin(home).click()
+  await add(target)
+  await ui('[data-drop]').first().locator('input').first().fill('2')
+  await add(second)
+  await ui('[data-drop]').first().locator('input').first().fill('1')
+  await origin(target).click()
+  await addSupplierSite()
+  const quantities=ui('[data-drop]').first().locator('input')
+  await quantities.first().fill('1')
+  await quantities.last().fill('1')
+  await go()
+  await checkReviewFrame()
+  assert.deepEqual(await sources(),[home,target])
+  assert.deepEqual(await reviewTotals(),['2','3','5'])
+  assert.deepEqual(await check.locator('tbody th').evaluateAll(cells=>cells.map(cell=>cell.rowSpan)),[2,2])
+  assert.deepEqual(await check.locator('.alloc-blue').allInnerTexts(),['-3 张','-2 张'])
+  assert.deepEqual(await check.locator('.alloc-review-balance').evaluateAll(cells=>cells.map(cell=>cell.innerText.match(/\d+/g))),[['5','2'],['6','6']])
+  assert.deepEqual(await receivers(),[target,second,third])
+  assert.deepEqual(await check.locator('[data-receiver]').evaluateAll(cells=>cells.map(cell=>cell.rowSpan)),[1,1,2])
+  assert.deepEqual(await check.locator('[data-purchase-status]').allInnerTexts(),['已购买','已购买','已购买','未购买'])
+  assert.deepEqual(await check.locator('.provider').allInnerTexts(),['福建石材厂'])
+  assert.deepEqual(await check.locator('td.num:not([rowspan])').allInnerTexts(),['2 张','1 张','1 张','1 张'])
+  assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['6','5','3'])
+  assert.equal(await check.locator('.alloc-review-pages').count(),0)
+  const expected=await check.locator('[data-review]').innerText()
+  await page.goto(new URL('confirm.html',review).href)
+  await page.waitForURL('**/index.html?plan=08&layout=stack&sample=confirm-origin#finished/transfer-mixed')
+  await checkReviewFrame()
+  assert.equal(await check.locator('[data-review]').innerText(),expected,'直达稿应与手动录入的确认内容一致')
+  await shot('08-v14',check)
+  console.log('调出 3 + 2 张，整批 5 张。厦门周转仓同时调入和调出各 2 张，库存保持 6 张')
+}
+
+async function checkCompactReview() {
+  await open('finished/transfer-mixed',{width:1745,height:808},'stack')
+  const originalNote=await note.inputValue()
+  await addSupplierSite()
   await qtyAt(5,2).fill('1')
   assert.deepEqual(await summary(),[2,3,6,5,11])
   await go()
-  const names=[target,second,'福建石材厂 · 水头成品库']
-  const destinations=()=>check.locator('[data-check]').evaluateAll(nodes=>nodes.map(el=>el.dataset.check))
-  const totals=()=>check.locator('.sums b,.sums strong').allInnerTexts()
+  const names=[target,second,target,second,third]
   const height=await checkReviewFrame()
-  await shot('08-v13',check)
-  assert.deepEqual(await destinations(),names)
-  assert.deepEqual(await totals(),['2','3','11'])
-  assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['6','4','1'])
-  assert.deepEqual(await check.locator('.alloc-blue').allInnerTexts(),['+6 张','+4 张','+1 张'])
+  assert.deepEqual(await sources(),[home,factory])
+  assert.deepEqual(await receivers(),names)
+  assert.deepEqual(await reviewTotals(),['2','3','11'])
+  assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['6','4','6','4','1'])
+  assert.deepEqual(await check.locator('.alloc-blue').allInnerTexts(),['-3 张','-8 张'])
   assert.equal(await check.locator('[data-leg]').count(),6)
   assert.equal(await check.locator('[data-purchase-status]').count(),6)
   assert.equal(await check.locator('.provider').count(),2)
-  assert.equal(await check.locator('.alloc-review-pages').count(),0)
-  assert.ok(height<=620,'三处调入应在一屏内紧凑展示')
+  const pager=check.locator('.alloc-review-pages')
+  assert.equal(await pager.count(),0)
+  assert.ok(height<=620,'三处调入应在一屏内紧凑展示，高度 '+height)
   console.log('08-B 三处调入、六条明细、合计 11 张，确认弹窗高度',height)
   await page.setViewportSize({width:1024,height:728})
   await checkReviewFrame()
-  assert.deepEqual(await destinations(),names)
+  assert.deepEqual(await receivers(),names)
   await page.setViewportSize({width:1024,height:580})
-  const pager=check.locator('.alloc-review-pages')
   await pager.waitFor()
   await checkReviewFrame()
   await shot('review-paged',check)
-  const first=await destinations()
-  await pager.getByText('2',{exact:true}).click()
-  await checkReviewFrame()
-  assert.deepEqual([...first,...await destinations()],names)
-  assert.deepEqual(await totals(),['2','3','11'])
+  assert.equal(await pager.getByText('3',{exact:true}).count(),0,'较矮窗口下两处调出分别整组显示在两页')
+  async function reviewPages(totals,rows) {
+    const routes=[]
+    let count=0
+    for(let i=1;i<=rows;i++) {
+      if(i>1) {
+        const next=pager.getByText(String(i),{exact:true})
+        if (!await next.count()) break
+        await next.click()
+        await checkReviewFrame()
+      }
+      assert.deepEqual(await reviewTotals(),totals)
+      routes.push(...await receivers())
+      count+=await check.locator('[data-leg]').count()
+    }
+    assert.equal(count,rows)
+    return routes
+  }
+  assert.deepEqual(await reviewPages(['2','3','11'],6),names)
   await page.setViewportSize(desktop)
   await pager.waitFor({state:'hidden'})
   await checkReviewFrame()
-  assert.deepEqual(await destinations(),names)
+  assert.deepEqual(await receivers(),names)
   await modalButton(check,'取消').click()
   assert.equal(await note.inputValue(),originalNote)
   assert.equal(await qtyAt(5,2).inputValue(),'1')
@@ -444,13 +510,7 @@ async function checkCompactReview() {
   await go()
   await checkReviewFrame()
   await pager.waitFor()
-  const head=await destinations()
-  const legCount=await check.locator('[data-leg]').count()
-  await pager.getByText('2',{exact:true}).click()
-  await checkReviewFrame()
-  assert.deepEqual([...head,...await destinations()],[...names,home,store])
-  assert.equal(legCount+await check.locator('[data-leg]').count(),8)
-  assert.deepEqual(await totals(),['2','5','13'])
+  assert.deepEqual(await reviewPages(['2','5','13'],8),[...names,home,store])
   await modalButton(check,'取消').click()
   assert.equal(await note.inputValue(),originalNote)
   console.log('五处调入全部明细跨页可核对')
@@ -678,7 +738,8 @@ async function checkTenant(){
   }
   await go()
   await check.waitFor()
-  assert.equal(await check.locator('[data-check]').count(),2)
+  assert.equal(await check.locator('[data-check]').count(),1)
+  assert.equal(await check.locator('[data-receiver]').count(),2)
   for (const i of [1,2]) assert.ok((await check.innerText()).includes('光华路 '+i+' 号'))
   await modalButton(check,'取消').click()
   const addresses=await ui('.alloc-place-info .site-address').allTextContents()
@@ -920,7 +981,7 @@ async function checkEntry() {
   assert.equal(await el('select').inputValue(),'confirm')
   assert.equal(await el('nav [aria-current]').getAttribute('data-layout'),'stack')
   assert.deepEqual(await sample.locator('.sums b,.sums strong').allInnerTexts(),['2','3','11'])
-  assert.equal(await sample.locator('[data-check]').count(),3)
+  assert.equal(await sample.locator('[data-check]').count(),2)
   assert.equal(await sample.locator('[data-leg]').count(),6)
   await panel.getByRole('button',{name:'取消',exact:true}).click()
   await move.locator('.alloc-incoming[data-layout="stack"]').waitFor()
@@ -933,16 +994,27 @@ async function checkEntry() {
 }
 
 try {
-  await views()
+  const confirmOnly=process.argv.includes('--confirm-only')
+  if (confirmOnly) {
+    const previous=JSON.parse(await readFile(new URL('render.json',review),'utf8'))
+    Object.assign(shots,previous.shots)
+    await open()
+    await go()
+    await checkReviewFrame()
+    await shot('review',check)
+  } else await views()
+  await checkOriginReview()
   await checkCompactReview()
-  await checkAnnotatedViews()
-  await checkNewestStack()
-  await checkEntry()
-  await checkEdges()
-  await checkTenant()
-  await checkAllocation()
-  await checkStockPresentation()
-  await checkLocked()
+  if (!confirmOnly) {
+    await checkAnnotatedViews()
+    await checkNewestStack()
+    await checkEntry()
+    await checkEdges()
+    await checkTenant()
+    await checkAllocation()
+    await checkStockPresentation()
+    await checkLocked()
+  }
   assert.deepEqual(errors, [])
   await writeFile(new URL('render.json',review),JSON.stringify({
     plan:id, browser:'Chromium ' + browser.version(),locale:'zh-CN',dpr:1,zoom:'100%',shots

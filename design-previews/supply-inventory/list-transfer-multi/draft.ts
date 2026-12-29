@@ -20,6 +20,31 @@ export const qty = (d: Drop, l: Line) => number(d.amounts[l.key])
 export const sameAddress = (a: string, b: string) => !!a && a.replace(/\s/g,'') === b.replace(/\s/g,'')
 
 export function useDraft(product:Sku, example:boolean) {
+  const sample=example ? params.get('sample') : ''
+  if (sample!=='confirm-origin' || product.id!=='C100826') return buildDraft(product,example,sample)
+
+  // This preview starts after the 11-unit example. The transit warehouse
+  // sends two of its six stored units and also receives two in the same batch.
+  const first=buildDraft(product,true,'confirm')
+  const outgoing=first.drops.filter(d=>d.from==='装点猫中心仓')
+  const factory=first.drops.find(d=>d.to.site==='水头成品库')
+  if (!factory || !first.save()) return first
+  const next=buildDraft(product,false,'')
+  for (const d of outgoing) {
+    next.origin=d.from
+    next.openTarget()
+    next.destination(d.to)
+    Object.assign(next.shown[0].amounts,d.amounts)
+  }
+  next.origin='厦门周转仓'
+  next.openTarget()
+  next.destination(factory.to)
+  for (const line of next.current.lines) next.shown[0].amounts[line.key]='1'
+  next.review()
+  return next
+}
+
+function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
   const sites = reactive<Source[]>(distribution(describe(product).positions)[0].sites.map(site => {
     const lines = site.rows.map(row => ({
       ...row, limit:Math.max(0,Math.min(row.available,transferLimit(product,row))),
@@ -33,7 +58,6 @@ export function useDraft(product:Sku, example:boolean) {
   }))
   const lines = sites.flatMap(s=>s.lines)
   const unit = product.unit
-  const exampleMode = example ? params.get('sample') : ''
   const origin = ref(example ? sites.find(s=>s.limit && s.lines[0].place==='供应商')?.name : '')
   const current = computed(()=>sites.find(s=>s.name===origin.value) ?? sites.find(s=>s.limit)!)
   const attempted = ref(false)

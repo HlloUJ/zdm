@@ -2,7 +2,7 @@
 
 [打开 08 预览](review/compare.html#08)　[空白调拨](review/index.html#finished/transfer)　[成品现货列表](review/index.html#finished)　[配件列表](review/index.html#parts)
 
-08 沿用三栏布局，当前为第十三版。[直接查看 08-B 调拨确认](review/compare.html#08-B/confirm)　[三处调入效果](review/08-v13.png)　[翻页效果](review/review-paged.png)。[宽屏效果](review/wide.png)　[B 新增置顶效果](review/08-v12.png)　[较窄窗口](review/compare.png)。仅使用离线模拟数据，刷新或切换场景会重置预览。
+08 沿用三栏布局，当前为第十四版。[直接查看确认调拨弹框](review/confirm.html)　[按调出地点汇总效果](review/08-v14.png)　[翻页效果](review/review-paged.png)。[宽屏效果](review/wide.png)　[B 新增置顶效果](review/08-v12.png)　[较窄窗口](review/compare.png)。仅使用离线模拟数据，刷新或切换场景会重置预览。
 
 ## 调入位置排版
 
@@ -14,7 +14,7 @@
 | [B 上下分组](review/compare.html#08-B) | 每处占一整块浅底，组间留白。仅一种购买状态时横向填写，两种状态时并排填写。 | [弹窗](review/08-stack.png) |
 | [C 明细表格](review/compare.html#08-C) | 每处一行，按位置名称、调拨数量和小计对齐。两种购买状态在同一行内上下排列，滚动时保留表头。 | [弹窗](review/08-table.png) |
 
-三种排版共用同一套调拨数据和输入控件。每个调出位置单独排序，最新添加的调入位置显示在最前面，自动聚焦第一个可填写的数量框。编辑数量和切换排版不改变顺序，移除后重新添加视为最新一处。确认页的调入明细仍按原顺序排列。
+三种排版共用同一套调拨数据和输入控件。每个调出位置单独排序，最新添加的调入位置显示在最前面，自动聚焦第一个可填写的数量框。编辑数量和切换排版不改变顺序，移除后重新添加视为最新一处。确认弹框按调出地点分组，组内按调入地点首次添加的顺序显示。
 
 在 [B 上下分组](review/compare.html#08-B) 的多对多示例中，选中「福建石材厂仓库」，添加「装点猫门店」中的「泉州旗舰店」。[新增后](review/08-v12.png)，泉州旗舰店排在厦门湖里店和厦门周转仓之前。
 
@@ -45,9 +45,10 @@
 
 ## 调拨确认
 
-- [二次确认](review/review.png)在商品右侧显示整批调出、调入位置数和合计数量。所有明细使用一张表。按调入地点合并名称、地址、调入小计和调拨前后库存，同一来源的已购买与未购买明细共用调出地点名称，保留各自的供货方和数量。
+- [确认调拨弹框](review/confirm.html)按调出地点汇总。第一列显示该地点的调出小计和整批调拨前后的库存。右侧按调入地点合并名称、地址与库存变化，已购买和未购买分别列出供货方和数量。商品右侧的调入、调出地点数各自去重。
+- [截图示例](review/08-v14.png)中，装点猫中心仓调出 3 张，厦门周转仓调出 2 张，合计 5 张。厦门周转仓同时收到 2 张，因此整批调拨后库存仍为 6 张。
 - 确认弹窗不显示备注。取消后各调出位置的数量和备注仍可编辑，模拟调拨记录沿用各自的备注。
-- 弹窗按可用高度和明细的实际高度分页，优先将一个地点的明细放在同一页。翻页时合计始终覆盖整批，确认操作也针对整批。较长地址最多显示三行，悬停可看全文。
+- 弹窗按可用高度和明细的实际高度分页，优先将同一调出地点的明细放在同一页。单个调出地点的明细超过一页时，优先在两个调入地点之间分页。翻页时合计始终覆盖整批，确认操作也针对整批。较长地址最多显示三行，悬停可看全文。
 - 预览栏的「调拨确认」直接打开[三处调入示例](review/compare.html#08-B/confirm)。装点猫中心仓和福建石材厂仓库共调出 11 张，厦门周转仓接收 6 张，厦门湖里店接收 4 张，福建石材厂的水头成品库接收 1 张。点击「取消」可以返回 B 排版继续编辑。
 
 ## 三种场景
@@ -69,15 +70,17 @@
 
 ## 选版和复现
 
-[第十二版效果图](review/08-v12.png)及其预览保存在本地提交 `9fa31621ce7611a3b7d3a4b7034967f1516cd42c`。[第十一版效果图](review/08-v11.png)及其预览保存在本地提交 `a72ee606434126f39c71441c86126fdd39f042de`。[第十版效果图](review/08-v10.png)及其预览保存在本地提交 `5254b3a5184c9fdf2174e3af6f7a0b777aa3109a`。[第九版效果图](review/08-v9.png)及其预览保存在本地提交 `30573418b988746bb0c65eaf2212a63a58abf61c`。[第八版效果图](review/08-v8.png)及其预览保存在本地提交 `01e532955d6eb9631e43513f6de940598302f889`。[第七版效果图](review/08-v7.png)及其预览保存在本地提交 `ec55ca995b434ee5e7e8effe9d39c5588dacdf8d`。[第六版效果图](review/08-v6.png)及其预览保存在本地提交 `33bc7743b3b8e99f73d3dca93aa9b41feab2a74c`。[第五版效果图](review/08-v5.png)及其预览保存在本地提交 `b2938c04d1a2dc281a4dcb2b75e46ae51c51356e`。[第四版效果图](review/08-v4.png)及其预览保存在本地提交 `495e18943a58be45945fb85601c2e7a5e77d8c5d`。[第三版效果图](review/08-v3.png)及其预览保存在本地提交 `d19d2d3073df52e3909ce51a5fa82cf27bdec45f`。[第二版效果图](review/08-v2.png)对应的源码和预览保存在本地提交 `7cf42e34cf6bb1c57af34922461949bb94ef92c7`。[08 原始效果图](review/08.png)的完整底稿与当时的依赖、素材、模拟数据、展示源码及渲染记录保存在 Git 提交 `da542368c804ff4ee4520c1fa5a2999135d78346`。原稿在该版本的 `review/compare.html#08` 查看。详情页单地点调拨与已确认的列表出库稿保持原样。
+[第十三版效果图](review/08-v13.png)及其预览保存在本地提交 `edc3428e41f0c9379233575c92d48e407f90f3e2`。[第十二版效果图](review/08-v12.png)及其预览保存在本地提交 `9fa31621ce7611a3b7d3a4b7034967f1516cd42c`。[第十一版效果图](review/08-v11.png)及其预览保存在本地提交 `a72ee606434126f39c71441c86126fdd39f042de`。[第十版效果图](review/08-v10.png)及其预览保存在本地提交 `5254b3a5184c9fdf2174e3af6f7a0b777aa3109a`。[第九版效果图](review/08-v9.png)及其预览保存在本地提交 `30573418b988746bb0c65eaf2212a63a58abf61c`。[第八版效果图](review/08-v8.png)及其预览保存在本地提交 `01e532955d6eb9631e43513f6de940598302f889`。[第七版效果图](review/08-v7.png)及其预览保存在本地提交 `ec55ca995b434ee5e7e8effe9d39c5588dacdf8d`。[第六版效果图](review/08-v6.png)及其预览保存在本地提交 `33bc7743b3b8e99f73d3dca93aa9b41feab2a74c`。[第五版效果图](review/08-v5.png)及其预览保存在本地提交 `b2938c04d1a2dc281a4dcb2b75e46ae51c51356e`。[第四版效果图](review/08-v4.png)及其预览保存在本地提交 `495e18943a58be45945fb85601c2e7a5e77d8c5d`。[第三版效果图](review/08-v3.png)及其预览保存在本地提交 `d19d2d3073df52e3909ce51a5fa82cf27bdec45f`。[第二版效果图](review/08-v2.png)对应的源码和预览保存在本地提交 `7cf42e34cf6bb1c57af34922461949bb94ef92c7`。[08 原始效果图](review/08.png)的完整底稿与当时的依赖、素材、模拟数据、展示源码及渲染记录保存在 Git 提交 `da542368c804ff4ee4520c1fa5a2999135d78346`。原稿在该版本的 `review/compare.html#08` 查看。详情页单地点调拨与已确认的列表出库稿保持原样。
 
-本版复用项目 Vue 3、TDesign 组件和图标、项目字体、[商品素材](../../selection-grid/assets/)和[锁定依赖](../../../package-lock.json)。[Vue 入口](main.ts)继续使用[列表](../simple/StockList.vue)的预览注入点。本轮修改[确认页](Review.vue)、[弹窗宽度](AllocationDialog.vue)、[样式](allocation.css)、[模拟确认场景](draft.ts)和[预览入口](review/compare.html)。沿用[录入三栏](BySite.vue)、[调入明细](Grid.vue)和[详情调拨模拟](../simple/transfer.ts)。
+本版复用项目 Vue 3、TDesign 组件和图标、项目字体、[商品素材](../../selection-grid/assets/)和[锁定依赖](../../../package-lock.json)。[Vue 入口](main.ts)继续使用[列表](../simple/StockList.vue)的预览注入点。本轮仅调整[确认弹框](Review.vue)及其[样式](allocation.css)、[模拟确认场景](draft.ts)和[直达入口](review/confirm.html)。沿用[录入三栏](BySite.vue)、[调入明细](Grid.vue)和[详情调拨模拟](../simple/transfer.ts)。
 
 在当前版本的工作树根目录执行以下命令。
 
 ```sh
 node design-previews/supply-inventory/simple/build.mjs --multi-transfer
-node design-previews/supply-inventory/list-transfer-multi/render.mjs
+node design-previews/supply-inventory/list-transfer-multi/render.mjs --confirm-only
 ```
+
+`--confirm-only` 只渲染和检查调拨确认弹框，省略该参数可运行整套设计预览检查。
 
 [离线检查](render.mjs)覆盖 08 入口、确认示例直达、分组明细、无滚动、跨页合计、确认隐藏备注和返回保留备注、新增与重新添加后置顶、数量框聚焦、三种排版的分组边界和切换时输入与超限状态的保留、场景切换、不同屏宽和单列双列规格的弹窗尺寸、地点分隔和间距、各处小计与合计的单位、空白提交的 Toast、调入地点滚动、调出位置清单、库存分块、与出库的库存数据及备注留白对照、与详情调拨数量输入的对照、三个弹框左侧文案和单位、单一和混合购买状态、未购买全部锁定、调入空状态、分位置备注与模拟变动记录、可售上限、逐处添加、多个来源共用去向、切换保留、数量框宽度、直接移除及其他来源的保留、输入和清空、确认后库存分布和锁定订单。[渲染记录](review/render.json)包含浏览器版本、视口、缩放比例与像素比。

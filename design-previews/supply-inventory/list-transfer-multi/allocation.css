@@ -173,11 +173,11 @@
   width:100%; border-collapse:collapse; table-layout:fixed; color:var(--ink);
   font:inherit; font-variant-numeric:tabular-nums; text-align:left
 }
-.alloc-table col:nth-child(1) { width:30% }
-.alloc-table col:nth-child(2) { width:18% }
-.alloc-table col:nth-child(3) { width:24% }
-.alloc-table col:nth-child(4) { width:12% }
-.alloc-table col:nth-child(5) { width:16% }
+.alloc-table col:nth-child(1) { width:20% }
+.alloc-table col:nth-child(2) { width:36% }
+.alloc-table col:nth-child(3) { width:19% }
+.alloc-table col:nth-child(4) { width:10% }
+.alloc-table col:nth-child(5) { width:15% }
 .alloc-table :is(th,td) {
   padding:10px 12px; text-align:left; vertical-align:middle;
   font:inherit; overflow-wrap:anywhere
@@ -185,11 +185,13 @@
 .alloc-table thead { color:var(--muted); background:var(--td-bg-color-secondarycontainer) }
 .alloc-table thead th { font:var(--td-font-body-medium) }
 .alloc-table tbody { border-bottom:1px solid var(--td-component-stroke) }
+.alloc-table tbody td { padding-block:8px }
 .alloc-table tbody tr + tr td { border-top:1px solid var(--td-bg-color-secondarycontainer) }
 .alloc-table tbody th { padding-block:12px; font:var(--td-font-mark-medium) }
 .alloc-table .num { text-align:right }
-.alloc-review-target { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 10px }
+.alloc-review-origin { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 10px }
 .alloc-blue { color:var(--brand); white-space:nowrap }
+.alloc-review-balance { display:flex; gap:4px; align-items:center; margin-top:4px }
 .alloc-review-address {
   margin-top:4px; text-wrap:balance; display:-webkit-box;
   -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden
@@ -200,8 +202,10 @@
 .alloc-review-pages { display:flex; justify-content:flex-end; margin-top:14px }
 .alloc-review-pages .t-pagination { width:auto }
 @media(max-width:900px), (max-height:680px) {
-  .alloc-table :is(th,td), .alloc-table tbody th { padding:7px 8px }
-  .alloc-review-summary { margin-bottom:12px }
+  .alloc-table :is(th,td), .alloc-table tbody :is(th,td) { padding:6px 8px }
+  .alloc-review-summary { margin-bottom:10px }
+  .alloc-review-pages { margin-top:10px }
+  .alloc-review-address, .alloc-review-balance { margin-top:2px }
 }
 .alloc-from { display:flex; margin-bottom:20px; color:var(--td-text-color-secondary); gap:24px }
 .alloc-from span { color:var(--td-text-color-primary) }
