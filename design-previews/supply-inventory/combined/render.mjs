@@ -165,12 +165,16 @@ async function orderTotals() {
   })
 }
 async function assertLimit(max) {
-  for (const invalid of ['0', '-1', '1.5', String(max + 1)]) {
+  await qty.fill('0')
+  assert.equal(await qty.inputValue(), '')
+  await qty.fill('10')
+  for (const invalid of ['0', '-1', '1.5', '03', '1e2', '2件']) {
     await qty.fill(invalid)
-    await dialog.locator('.t-form-item-tips').first().waitFor()
-    assert.ok(await submit.isDisabled())
+    assert.equal(await qty.inputValue(), '10', invalid)
   }
+  await qty.fill(String(max + 1))
   await dialog.getByText('本次最多可变更 ' + max, { exact: true }).waitFor()
+  assert.ok(await submit.isDisabled())
   await qty.fill(String(max))
   assert.ok(await submit.isEnabled())
 }

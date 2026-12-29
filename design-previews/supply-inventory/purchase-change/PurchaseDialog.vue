@@ -12,6 +12,7 @@ import Product from '../simple/Product.vue'
 import { external, own, type Sku } from '../simple/stock'
 import type { Position } from '../simple/detail'
 import { lookup } from '../receipt/locations'
+import { guardQuantity, positiveQuantity } from '../simple/positiveQuantity'
 import StockCounts from './StockCounts.vue'
 import ProviderField from './ProviderField.vue'
 
@@ -30,7 +31,7 @@ const providerInvalid = computed(() => attempted.value && providerMissing.value)
 const amount = computed(() => Number(fields.quantity))
 const error = computed(() => {
   if (!fields.quantity) return attempted.value ? '请输入变更数量' : ''
-  if (!/^\d+$/.test(fields.quantity) || !Number.isSafeInteger(amount.value) || amount.value < 1)
+  if (!positiveQuantity.test(fields.quantity) || !Number.isSafeInteger(amount.value) || amount.value < 1)
     return '请输入大于 0 的整数'
   return amount.value > props.position.total ? '本次最多可变更 ' + props.position.total : ''
 })
@@ -68,7 +69,8 @@ function confirm() {
           <PurchaseStatus :type="target"/>
         </t-form-item>
         <ProviderField v-if="toUnpaid" v-model="fields.provider" :invalid="providerInvalid"/>
-        <t-form-item label="变更数量" name="quantity" required-mark v-bind="fieldFeedback(error, error)">
+        <t-form-item label="变更数量" name="quantity" required-mark v-bind="fieldFeedback(error, error)"
+          @input.capture="guardQuantity($event, fields.quantity)">
           <t-input v-model="fields.quantity" clearable placeholder="请输入变更数量"
             aria-label="变更数量" :input-props="{ inputmode: 'numeric' }" :status="error ? 'error' : undefined">
             <template #suffix><span class="limit detail-secondary">/{{ position.total }}（可变更数）</span></template>

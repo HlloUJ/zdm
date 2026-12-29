@@ -89,7 +89,29 @@ async function checkDirection(paid) {
   })
   assert.deepEqual(await font(ui('.limit')), await font(ui('dt').first()))
 }
+async function checkPositiveInteger() {
+  await qty.fill('')
+  await qty.press('0')
+  assert.equal(await qty.inputValue(), '')
+  await qty.pressSequentially('10')
+  assert.equal(await qty.inputValue(), '10')
+  for (const key of ['-', '+', '.', 'e', 'x', 'Space']) {
+    await qty.press(key)
+    assert.equal(await qty.inputValue(), '10', key)
+  }
+  // Replace the entire selection in a single input event without using the system clipboard.
+  for (const text of ['0', '01', '-1', '+2', '1.5', '1e1', '5件', ' 3', '12']) {
+    await qty.evaluate((input, value) => {
+      input.setRangeText(value, 0, input.value.length, 'end')
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: value }))
+    }, text)
+    assert.equal(await qty.inputValue(), text === '12' ? '12' : '10', text)
+  }
+  await qty.clear()
+  assert.equal(await qty.inputValue(), '')
+}
 async function checkLimit(total) {
+  await checkPositiveInteger()
   await qty.fill(String(total + 1))
   await ui('.t-form-item-tips').filter({ hasText: '本次最多可变更 ' + total }).waitFor()
   assert.equal(await submit.isDisabled(), true)
@@ -132,6 +154,8 @@ async function checkFlow() {
   await page.getByRole('button', { name: '重新打开购买变更' }).click()
   await qty.waitFor()
   assert.equal(await qty.inputValue(), '')
+  await submit.click()
+  await ui('.t-form-item-tips').filter({ hasText: '请输入变更数量' }).waitFor()
   await qty.fill('5')
   await submit.click()
   await ui('[role="alert"]').filter({ hasText: '请选择供应商' }).waitFor()
@@ -148,7 +172,7 @@ async function checkFlow() {
   await page.getByRole('button', { name: '重新打开购买变更' }).waitFor()
   await switcher.getByText('转未购买', { exact: true }).click()
   await checkDirection(false)
-  console.log('02 已核对入库提示、选择器、次级字体、两个方向的总库存上限、无试算、备注和模拟保存')
+  console.log('02 已核对正整数键入、模拟粘贴、清空必填、双向总库存上限、供应商、备注和模拟保存')
 }
 
 async function checkSizes() {
