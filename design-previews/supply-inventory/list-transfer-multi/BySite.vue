@@ -2,8 +2,7 @@
 import { computed } from 'vue'
 import { Textarea as TTextarea } from 'tdesign-vue-next'
 import { LocationIcon } from 'tdesign-icons-vue-next'
-import { own, external } from '../simple/stock'
-import PurchaseStatus from '../simple/PurchaseStatus.vue'
+import SiteComposition from '../simple/SiteComposition.vue'
 import { useAllocation } from './draft'
 import AddTarget from './AddTarget.vue'
 import Grid from './Grid.vue'
@@ -34,14 +33,39 @@ const site=computed(()=>b.current)
           <div class="entry-name"><h3>{{site.name}}</h3></div>
           <div class="site-address"><LocationIcon/><span>{{site.address || '暂未登记地址'}}</span></div>
         </div>
+        <div class="alloc-balances">
+          <div class="local-stock">
+            <span>当前库存</span>
+            <div class="stock"><span>{{site.total}}</span>{{b.unit}}</div>
+          </div>
+          <template v-if="site.lines.length > 1">
+            <div class="local-stock">
+              <span>锁定库存</span>
+              <div class="stock"><span>{{site.locked}}</span>{{b.unit}}</div>
+            </div>
+            <div class="local-stock">
+              <span>可售库存</span>
+              <div class="stock"><span>{{site.available}}</span>{{b.unit}}</div>
+            </div>
+          </template>
+        </div>
       </div>
-      <dl class="alloc-stock" :aria-label="site.name+'库存明细'">
-        <div><dt>总库存</dt><dd>{{site.total}} {{b.unit}}</dd></div>
-        <div><dt>锁定库存</dt><dd>{{site.locked}} {{b.unit}}</dd></div>
-        <div><dt>可售库存</dt><dd class="alloc-strong">{{site.available}} {{b.unit}}</dd></div>
-        <div class="alloc-breakdown"><dt><PurchaseStatus :type="own"/>可售</dt><dd>{{site.paidAvailable}} {{b.unit}}</dd></div>
-        <div><dt><PurchaseStatus :type="external"/>可售</dt><dd>{{site.available-site.paidAvailable}} {{b.unit}}</dd></div>
-      </dl>
+      <div class="alloc-stock">
+        <table :aria-label="site.name+'库存明细'">
+          <colgroup><col/><col span="3" class="stock-figure"/></colgroup>
+          <thead>
+            <tr><th scope="col">购买状态 / 供货方</th><th scope="col">总库存</th><th scope="col">锁定库存</th><th scope="col">可售库存</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="row of site.lines" :key="row.key" :data-stock-row="row.key">
+              <th scope="row"><SiteComposition :position="row"/></th>
+              <td>{{row.total}}</td>
+              <td>{{row.locked}}</td>
+              <td :class="{ 'detail-zero': row.available <= 0 }">{{row.available}}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <div class="alloc-between alloc-title">
         <h3>调入地点<span class="site-count">{{b.shown.length}} 处</span></h3>
         <AddTarget/>

@@ -71,7 +71,7 @@ async function views() {
   await open('finished')
   await shot('list',null)
   await open()
-  await shot('08-v3')
+  await shot('08-v4')
   console.log(id, await summary(), JSON.stringify(await layout()))
   assert.deepEqual(await summary(),[2,2,5,5,10])
   await go()
@@ -107,9 +107,18 @@ async function expectOrigin(name,address,values,empty) {
   assert.equal(await ui('[data-current-origin]').getAttribute('data-current-origin'),name)
   assert.equal(await ui('.entry-heading h3').innerText(),name)
   assert.ok((await ui('.entry-heading .site-address').innerText()).includes(address))
-  assert.deepEqual((await ui('.alloc-stock dt').allTextContents()).map(t=>t.replace(/\s/g,'')),
-    ['总库存','锁定库存','可售库存','已购买可售','未购买可售'])
-  assert.deepEqual(await ui('.alloc-stock dd').allInnerTexts(),values.map(n=>n+' 张'))
+  const stock = ui('.alloc-stock')
+  assert.deepEqual(await stock.locator('thead th').allInnerTexts(),['购买状态 / 供货方','总库存','锁定库存','可售库存'])
+  const rows = await stock.locator('tbody tr').evaluateAll(trs=>trs.map(tr=>({
+    kind:tr.querySelector('[data-purchase-status]').textContent.trim(),
+    amounts:[...tr.querySelectorAll('td')].map(td=>Number(td.innerText))
+  })))
+  assert.deepEqual(rows.map(r=>r.kind),name===factory ? ['已购买','未购买'] : ['已购买'])
+  const totals=[0,1,2].map(i=>rows.reduce((n,r)=>n+r.amounts[i],0))
+  const byStatus=['已购买','未购买'].map(kind=>rows.reduce((n,r)=>n+(r.kind===kind?r.amounts[2]:0),0))
+  assert.deepEqual([...totals,...byStatus],values)
+  assert.deepEqual((await ui('.alloc-balances .stock span').allInnerTexts()).map(Number),
+    rows.length>1 ? totals : [values[0]])
   assert.ok((await origin(name).innerText()).includes('可调拨库存 '+values[2]+' 张'))
   assert.equal(await ui('.entry-panel [data-add-target]').count(),1)
   assert.equal(await ui('.entry-panel .t-empty').count(),empty?1:0)
@@ -313,6 +322,48 @@ async function checkEdges(){
   assert.deepEqual(await totals(),[35,5,30])
   console.log('同址拦截、重复地点过滤、单调出多调入、多调出单调入、输入与清空、移除与更换通过')
 }
+async function checkStockPresentation(){
+  const stockStyle=card=>card.evaluate(e=>{
+    const style=(node,keys)=>keys.map(k=>getComputedStyle(node)[k])
+    const cell=['fontFamily','fontSize','fontWeight','lineHeight','color','textAlign','paddingTop','paddingRight']
+    return {
+      box:style(e,['backgroundColor','borderRadius','paddingTop','paddingRight','paddingBottom','paddingLeft']),
+      columns:[...e.querySelectorAll('thead th, tbody tr:first-child > *')].map(n=>style(n,cell)),
+      rows:[...e.querySelectorAll('tbody tr')].map(row=>row.textContent.replace(/\s/g,''))
+    }
+  })
+  const stock=ui('.alloc-stock')
+  for(const viewport of [{width:1184,height:808},desktop]){
+    await open('finished/issue',viewport)
+    const issue=el('.list-issue-dialog:visible')
+    const card=issue.locator('.issue-stock')
+    await card.waitFor()
+    const one=await stockStyle(card)
+    await issue.locator('[data-location="'+factory+'"]').click()
+    const mixed=await stockStyle(card)
+    await open('finished/transfer',viewport)
+    assert.deepEqual(await stockStyle(stock),one)
+    assert.equal(await stock.locator('tbody tr').count(),1)
+    assert.doesNotMatch(await stock.innerText(),/未购买/)
+    await origin(factory).click()
+    assert.deepEqual(await stockStyle(stock),mixed)
+  }
+  assert.deepEqual(await stock.locator('tbody td').allInnerTexts(),['5','1','4','20','2','18'])
+  assert.equal(await stock.locator('.provider').innerText(),'福建石材厂')
+  // Transfer all sellable unpurchased inventory. The two reserved units still belong here.
+  await add(target)
+  await qtyAt(1,3).fill('18')
+  await go()
+  await modalButton(check,'确认调拨').click()
+  await check.waitFor({state:'hidden'})
+  await el('[data-actions="C100826"] [data-list-transfer]').click()
+  await origin(factory).click()
+  await expectOrigin(factory,'海禾石材园',[7,3,4,4,0],true)
+  assert.deepEqual(await stock.locator('tbody td').allInnerTexts(),['5','1','4','2','2','0'])
+  await add(target)
+  assert.ok(await qtyAt(1,3).isDisabled())
+  console.log('出库与调拨库存明细样式一致；无未购买库存时隐藏，仍有锁定量时保留并禁止调出')
+}
 async function checkLocked(){
   await open('finished/transfer')
   await add(target)
@@ -334,6 +385,8 @@ async function checkLocked(){
 async function checkTenant(){
   await open('parts/transfer-mixed')
   assert.deepEqual(await summary(),[2,2,3,5,8])
+  assert.deepEqual(await ui('.alloc-stock [data-purchase-status]').allInnerTexts(),['未购买'])
+  assert.deepEqual(await ui('.alloc-stock tbody td').allInnerTexts(),['50','8','42'])
   await shot('parts')
   await open('parts')
   await el('[data-actions="P200406"] [data-list-transfer]').click()
@@ -431,6 +484,7 @@ try {
   await checkEdges()
   await checkTenant()
   await checkAllocation()
+  await checkStockPresentation()
   await checkLocked()
   assert.deepEqual(errors, [])
   await writeFile(new URL('render.json',review),JSON.stringify({

@@ -32,18 +32,36 @@
 .alloc-note { display:grid; grid-template-columns:48px minmax(0,1fr); align-items:start; flex:none; margin-top:var(--space) }
 .alloc-note > span { padding-top:5px }
 .alloc .batch { margin-top:var(--td-comp-margin-l); padding-top:var(--td-comp-paddingTB-l); gap:10px; flex-wrap:wrap }
-.alloc-split { grid-template-columns:minmax(228px,25%) minmax(0,1fr); height:min(486px, 100dvh - 367px); gap:26px }
-.alloc-split .entry-panel { display:flex; flex-direction:column }
+.alloc-split { grid-template-columns:minmax(228px,25%) minmax(0,1fr); height:min(506px, 100dvh - 367px); gap:26px }
+.alloc-split .entry-panel { display:flex; flex-direction:column; container-type:inline-size }
 .alloc-split .entry-heading { flex:none }
+.alloc-balances { display:flex; flex:none; gap:var(--td-comp-margin-xl) }
+.alloc-balances .local-stock { max-width:none }
 .alloc-stock {
-  display:grid; grid-template-columns:1fr 1fr 1fr 1.32fr 1fr; flex:none;
-  margin:12px 0 var(--space); padding:10px var(--td-comp-paddingLR-l);
-  background:var(--td-bg-color-secondarycontainer); border-radius:var(--td-radius-default);
-  font-variant-numeric:tabular-nums
+  flex:none; margin:var(--td-comp-margin-l) 0 var(--space);
+  padding:var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-l);
+  background:var(--td-bg-color-secondarycontainer); border-radius:var(--td-radius-default)
 }
-.alloc-stock dt { display:flex; align-items:center; font:var(--small); color:var(--muted) }
-.alloc-stock dd { margin:4px 0 0 }
-.alloc-stock .alloc-breakdown { border-left:1px solid var(--rule); padding-left:var(--td-comp-paddingLR-xl) }
+.alloc-stock table { width:100%; table-layout:fixed; border-collapse:collapse }
+.alloc-stock .stock-figure { width:19% }
+.alloc-stock :is(th,td) { text-align:right; padding:0; font:inherit; overflow-wrap:anywhere }
+.alloc-stock th:first-child { text-align:left; padding-right:var(--td-comp-paddingLR-s) }
+.alloc-stock thead th { font:var(--small); color:var(--muted) }
+.alloc-stock tbody :is(th,td) { padding-top:var(--td-comp-paddingTB-s) }
+.alloc-stock td:last-child { font:var(--td-font-mark-medium) }
+@container (max-width:580px){
+  .alloc-split .entry-heading { flex-wrap:wrap; gap:8px }
+  .alloc-stock { margin-top:var(--td-comp-margin-m); padding:var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-m) }
+}
+@container (max-width:520px){
+  .alloc-stock .stock-figure { width:21% }
+}
+@container (max-width:380px){
+  .alloc-stock .stock-figure { width:22% }
+  .alloc-stock .purchase-info .detail-secondary { display:block }
+  .alloc-stock .purchase-info .provider-separator { display:none }
+  .alloc-balances { flex-wrap:wrap; gap:8px 12px }
+}
 .alloc-split .site-browser { padding-right:20px }
 .alloc-split .option-title { flex:auto }
 .alloc-split .site-option { overflow-wrap:anywhere }
@@ -77,21 +95,18 @@
 .alloc-pickers > * { flex:1; min-width:0 }
 .alloc-address { display:flex; align-items:flex-start; gap:6px; margin-top:6px; color:var(--td-text-color-secondary); font:var(--td-font-body-small) }
 .alloc-address svg { margin-top:2px; flex:none }
-@media(max-height:840px){
-  .alloc { --space:14px }
+@media(max-height:870px){
+  .alloc { --space:12px }
   .alloc .batch { margin-top:12px; padding-top:12px }
-  .alloc-split { height:clamp(418px, 100dvh - 354px, 446px) }
-  .alloc-stock { margin-top:8px; padding-block:8px }
+  .alloc-split { height:clamp(418px, 100dvh - 350px, 454px) }
+  .alloc-stock { margin:8px 0 10px }
   .alloc .alloc-title { margin-bottom:8px }
-  .alloc-incoming :is(thead,tbody,tfoot) :is(td,th) { padding-block:6px }
+  .alloc-incoming :is(thead,tbody,tfoot) :is(td,th) { padding-block:5px }
 }
 @media(max-height:780px){
-  .alloc { --space:12px }
+  .alloc-stock { padding-block:var(--td-comp-paddingTB-s) }
+  .alloc-stock tbody :is(th,td) { padding-top:6px }
   .alloc-split { height:clamp(340px, 100dvh - 348px, 418px) }
-  .alloc-stock { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px }
-  .alloc-stock > div { display:flex; gap:6px; align-items:center }
-  .alloc-stock dd { margin:0 }
-  .alloc-stock .alloc-breakdown { padding-left:var(--td-comp-paddingLR-m) }
   .alloc-incoming .site-address span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .alloc .batch { margin-top:10px; padding-top:10px }
 }
@@ -110,9 +125,6 @@
   .alloc .site-option { width:auto; flex:none }
   .alloc .site-option + .site-option { margin-top:0 }
   .alloc .alloc-split .entry-panel { overflow:visible }
-  .alloc-stock { display:grid; grid-template-columns:repeat(3,1fr); row-gap:12px }
-  .alloc-stock > div { display:block }
-  .alloc-stock .alloc-breakdown { border-left:0; padding-left:0 }
   .alloc .alloc-title { flex-wrap:wrap }
   .alloc-note { display:block }
   .alloc-note > span { display:block; padding:0; margin-bottom:6px }
