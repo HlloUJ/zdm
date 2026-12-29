@@ -1,0 +1,203 @@
+package com.zdm.platform.inventory;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.zdm.platform.support.SpringContainerTestSupport;
+import com.zdm.platform.security.CurrentIdentity;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@SpringBootTest
+@AutoConfigureMockMvc(addFilters = false)
+@Testcontainers(disabledWithoutDocker = true)
+@Transactional
+class SupplyInventoryApiTest extends SpringContainerTestSupport {
+  @Container private static final MySQLContainer<?> MYSQL = com.zdm.platform.support.MySqlTestDatabase.create()
+      .withDatabaseName("supply_inventory_test").withUsername("test").withPassword("test");
+  @DynamicPropertySource static void database(DynamicPropertyRegistry registry) {
+    registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
+    registry.add("spring.datasource.username", MYSQL::getUsername);
+    registry.add("spring.datasource.password", MYSQL::getPassword);
+  }
+  @Autowired private MockMvc mvc;
+  @Autowired private JdbcTemplate jdbc;
+  private void as(String client, String scope, String... permissions) {
+    var identity = new CurrentIdentity(1L, 1L, 1L, 1L, client, null, null, "采购甲", scope,
+        List.of("OPERATOR"), List.of(permissions));
+    SecurityContextHolder.getContext().setAuthentication(
+        new UsernamePasswordAuthenticationToken(identity, null, List.of()));
+  }
+
+  @AfterEach void clear() { SecurityContextHolder.clearContext(); }
+
+  private static final String API = "/api/admin/supply-inventory/";
+  private static final String RECEIPT = """
+      {"revision":0,"action":"入库","lines":[
+        {"siteRef":"warehouse:98001","purchased":true,"quantity":7,"note":"核对"},
+        {"siteRef":"warehouse:98001","purchased":false,"quantity":2,"providerKey":"supplier:98003"},
+        {"siteRef":"warehouse:98002","purchased":true,"quantity":1}]}
+      """;
+
+  private String prefix(String kind) {
+    return "supply-chain." + (kind.equals("finished") ? "finished-stock" : "accessory") + "-inventory.";
+  }
+
+  private void setup(String kind) {
+    var p = prefix(kind);
+    as("supply-chain", "self", p+"view", p+"detail", p+"inbound", p+"outbound",
+        p+"count", p+"transfer", p+"history", p+"orders");
+    jdbc.update("INSERT INTO " + kind + "_products(id,name,sku,source_status,status,created_by_account_id,total_stock)"
+        + " VALUES(98000,'库存样品','inventory-98000','warehouse','warehouse',1,0)");
+    jdbc.update("INSERT INTO " + kind + "_product_variants(id," + kind + "_product_id,variant_label,stock,spec_deleted)"
+        + " VALUES(98001,98000,'样品甲',0,FALSE),(98002,98000,'样品乙',0,FALSE)");
+    jdbc.update("""
+        INSERT INTO supply_warehouses (id,name,code,address,created_by_account_id)
+        VALUES (98001,'南仓','inv-s','南区',1),(98002,'北仓','inv-n','北区',1)
+        """);
+    jdbc.update("INSERT INTO suppliers(id,name,owner_scope,owner_id,created_by_account_id)"
+        + " VALUES(98003,'测试工厂','platform',0,1)");
+  }
+
+  private long revision(String kind) {
+    return jdbc.queryForObject("SELECT COALESCE(MAX(id),0) FROM supply_inventory_changes WHERE product_kind=? AND sku_id=98001",
+        Long.class, kind);
+  }
+
+  private void synced(String kind, int quantity, int total) {
+    assertThat(jdbc.queryForObject("SELECT stock FROM " + kind + "_product_variants WHERE id=98001", Integer.class))
+        .isEqualTo(quantity);
+    assertThat(jdbc.queryForObject("SELECT total_stock FROM " + kind + "_products WHERE id=98000", Integer.class))
+        .isEqualTo(total);
+  }
+
+  private org.springframework.test.web.servlet.ResultActions save(String kind, String body) throws Exception {
+    return mvc.perform(post(API + kind + "/98001").contentType("application/json").content(body));
+  }
+
+  @ParameterizedTest @ValueSource(strings={"finished","accessory"})
+  void movesAreAtomicAndUseLocationTotals(String kind) throws Exception {
+    setup(kind);
+    var url = API + kind + "/98001";
+    mvc.perform(get(API + kind).param("keyword","库存样品"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products.total").value(2))
+        .andExpect(jsonPath("$.data.balances").isEmpty());
+    mvc.perform(get(url).param("receipt","true")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.directory.sites").isNotEmpty());
+    synced(kind,0,0);
+    save(kind, RECEIPT).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(10));
+    synced(kind,10,10);
+    long source = jdbc.queryForObject("SELECT id FROM supply_inventory_balances WHERE sku_id=98001 AND product_kind=?"
+        + " AND site_ref='warehouse:98001' AND provider_ref=''", Long.class,kind);
+    jdbc.update("INSERT INTO supply_inventory_holds(balance_id,order_no,order_store,responsible,phone,quantity)"
+        + " VALUES(?,'XS99','测试门店','负责人','10000000001',2)",source);
+    mvc.perform(get(url)).andExpect(status().isOk()).andExpect(jsonPath("$.data.holds[0].store").value("测试门店"));
+    save(kind, """
+        {"revision":%d,"action":"调拨","lines":[{"balanceId":%d,"quantity":3,"siteRef":"warehouse:98002"}]}
+        """.formatted(revision(kind),source)).andExpect(status().isOk());
+    synced(kind,10,10);
+    mvc.perform(get(url+"/history").param("action","调拨")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.records[0].before").value(9))
+        .andExpect(jsonPath("$.data.records[0].after").value(6))
+        .andExpect(jsonPath("$.data.records[0].targetBefore").value(1))
+        .andExpect(jsonPath("$.data.records[0].targetAfter").value(4));
+    save(kind, """
+        {"revision":%d,"action":"出库","lines":[{"balanceId":%d,"quantity":2}]}
+        """.formatted(revision(kind),source)).andExpect(status().isOk());
+    synced(kind,8,8);
+    save(kind, """
+        {"revision":%d,"action":"盘点","lines":[{"balanceId":%d,"quantity":0}]}
+        """.formatted(revision(kind),source)).andExpect(status().isOk());
+    synced(kind,6,6);
+    mvc.perform(post(API + kind + "/98002").contentType("application/json").content(RECEIPT))
+        .andExpect(status().isOk());
+    synced(kind,6,16);
+    save(kind, RECEIPT).andExpect(status().isBadRequest());
+    synced(kind,6,16);
+  }
+
+  @ParameterizedTest @ValueSource(strings={"finished","accessory"})
+  void restrictsPermissionsAndRejectsIncompleteInputs(String kind) throws Exception {
+    setup(kind);
+    save(kind, RECEIPT.replace("supplier:98003", "supplier:98765")).andExpect(status().isBadRequest());
+    String p = prefix(kind);
+    as("supply-chain","self",p+"view");
+    save(kind, RECEIPT).andExpect(status().isForbidden());
+    mvc.perform(get(API + kind + "/98001")).andExpect(status().isForbidden());
+    mvc.perform(get(API + (kind.equals("finished")?"accessory":"finished"))).andExpect(status().isForbidden());
+    as("supply-chain","self",p+"view",p+"inbound");
+    jdbc.update("UPDATE " + kind + "_products SET created_by_account_id=NULL WHERE id=98000");
+    mvc.perform(get(API + kind).param("keyword","库存样品")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.products.total").value(0));
+    save(kind, RECEIPT).andExpect(status().isBadRequest());
+    as("store","all",p+"view");
+    mvc.perform(get(API + kind)).andExpect(status().isForbidden());
+    synced(kind,0,0);
+  }
+  @org.junit.jupiter.api.Test
+  @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+  void failedBatchRollsBackAndConcurrentReceiptsCannotDoubleCount() throws Exception {
+    jdbc.update("""
+        INSERT INTO finished_products(id,name,sku,source_status,status,created_by_account_id,total_stock)
+        VALUES(98400,'并发验收','inventory-98400','warehouse','warehouse',1,0)
+        """);
+    jdbc.update("""
+        INSERT INTO finished_product_variants(id,finished_product_id,variant_label,stock,spec_deleted)
+        VALUES(98401,98400,'测试规格',0,FALSE)
+        """);
+    jdbc.update("""
+        INSERT INTO supply_warehouses (id,name,code,address,created_by_account_id)
+        VALUES (98401,'并发验收仓','INV-98401','西区',1)
+        """);
+    String url = API + "finished/98401";
+    String p = prefix("finished");
+    as("supply-chain","self",p+"view",p+"inbound");
+    String body = """
+        {"revision":0,"action":"入库","lines":[{"siteRef":"warehouse:98401","purchased":true,"quantity":10}]}
+        """;
+    for (String bad : List.of(
+        body.replace("10}", "10},{\"siteRef\":\"warehouse:98401\",\"purchased\":false,\"quantity\":2}"),
+        body.replace("\"quantity\":10", "\"note\":\"只有备注\""),
+        body.replace("10}", "0}"), body.replace("10}", "1.2}"), body.replace("入库", "购买变更"))) {
+      mvc.perform(post(url).contentType("application/json").content(bad)).andExpect(status().isBadRequest());
+    }
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM supply_inventory_balances WHERE sku_id=98401", Long.class)).isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM supply_inventory_changes WHERE sku_id=98401", Long.class)).isZero();
+    var gate = new java.util.concurrent.CyclicBarrier(2);
+    java.util.concurrent.Callable<Integer> submit = () -> {
+      as("supply-chain","self",p+"view",p+"inbound");
+      try {
+        gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+        return mvc.perform(post(url).contentType("application/json").content(body)).andReturn().getResponse().getStatus();
+      } finally {
+        clear();
+      }
+    };
+    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      var first = pool.submit(submit);
+      var second = pool.submit(submit);
+      assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(200,400);
+    }
+    assertThat(jdbc.queryForObject("SELECT quantity FROM supply_inventory_balances WHERE sku_id=98401", Integer.class)).isEqualTo(10);
+    assertThat(jdbc.queryForObject("SELECT stock FROM finished_product_variants WHERE id=98401", Integer.class)).isEqualTo(10);
+    assertThat(jdbc.queryForObject("SELECT total_stock FROM finished_products WHERE id=98400", Integer.class)).isEqualTo(10);
+  }
+}

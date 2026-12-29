@@ -264,7 +264,7 @@
       "actions": {}
     },
     "src/components/AdminSideMenu.vue": {
-      "script": "5128a74ce7442c3a6eb7bd97d5191430dc89a4ff3250b2112a0e296f7dd64315",
+      "script": "2215f83b99f27c4aa7f9e01ffa5bda723b39d56e79af1b20b05e7d45afed8691",
       "actions": {
         "change → handleMenuChange": "view",
         "click → handleSideNavClick": "view",
@@ -812,7 +812,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "cfec5fd952f5a376a40cab73b13a4bcb90f69c57708fccd812288e08250a9ff9",
+      "script": "16c73e9a93de96ffd865f10d90ded78b7b9e99a7bf7a4655c3092e17906459d3",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → normalizeBatchAttribute(field)": "form",
@@ -2282,6 +2282,170 @@
         "click → screen = !screen": "view",
         "write → fill": "form"
       }
+    },
+    "src/pages/supply-inventory/DetailBody.vue": {
+      "script": "7f07d81d34dd8f4b50049d81e5015cfaa77fc26813c296f263d4fe8203fb686d",
+      "actions": {
+        "change → switchArea": "view"
+      }
+    },
+    "src/pages/supply-inventory/DetailCopy.vue": {
+      "script": "55a8ce4e3872dcb7496c174982683d2bc9e3b5d2609f58e784bf83114afb41f8",
+      "actions": {
+        "click → copy": "view"
+      }
+    },
+    "src/pages/supply-inventory/DetailList.vue": {
+      "script": "295622bc37d29c8fe0dbab158abfc28e7793fd1b87e69a2d1ec0780229ed1881",
+      "actions": {
+        "change → changePage": "query",
+        "click → reset": "query",
+        "page-change → changePage": "query",
+        "reset → reset": "query",
+        "search → apply()": "query"
+      }
+    },
+    "src/pages/supply-inventory/DistributionSummary.vue": {
+      "script": "c9c07b954e77c4ce894f2018477b4f7578b7740d0e936d2d04839680dd549e0f",
+      "actions": {
+        "click → $emit('select',item.name)": "view"
+      }
+    },
+    "src/pages/supply-inventory/DistributionTable.vue": {
+      "script": "18e28b413823de9d982f8dbc0b75d235cdd15b73a683add9bcdd4eaf09002b74",
+      "actions": {
+        "close → transfer=undefined": "view",
+        "operate → operateAt": "view",
+        "select → choose": "view",
+        "transfer → transfer=$event": "view"
+      }
+    },
+    "src/pages/supply-inventory/HeldOrders.vue": {
+      "script": "ec4d96e26b2cb3b60672c34f344a8c48289f1f696b1f0da11f2b50ad0dd7d0e5",
+      "actions": {}
+    },
+    "src/pages/supply-inventory/LocationAddress.vue": {
+      "script": "18d2674012e09a808dc450b762d4350d57760b6242833702f3517c05bde9389c",
+      "actions": {}
+    },
+    "src/pages/supply-inventory/LocationCard.vue": {
+      "script": "bc43ca4f51e9a22a245a286dac49575e830d5c8b98789b6ba16584ccae00c4eb",
+      "actions": {
+        "click → $emit('operate','入库',position)": "view",
+        "click → $emit('operate','出库',position)": "view",
+        "click → $emit('operate','盘点',position)": "view",
+        "click → $emit('transfer',position)": "view"
+      }
+    },
+    "src/pages/supply-inventory/LocationReceipt.vue": {
+      "script": "3c5fe1496a448712dd9bebef9864e69a04c087281db2e9e8edd553b983fe63a6",
+      "actions": {
+        "close → emit('close')": "view",
+        "save → emit('save',{...$event,warehouse:position.warehouse})": "single"
+      }
+    },
+    "src/pages/supply-inventory/MovementTable.vue": {
+      "script": "cfea0cac40be561df65d33dd0be52845c176fd3894f2175f74b305482aa6ceb5",
+      "actions": {
+        "change → panel.draft.period=$event?.length ? $event.join('|') : undefined": "query"
+      }
+    },
+    "src/pages/supply-inventory/OrganisationSelect.vue": {
+      "script": "ea2da16e5e1d53b2f481d8b96f9baaea9440910aa58bfa6e05214cdfdcfb46cd",
+      "actions": {
+        "change → changeTab": "form",
+        "change → emit('update:modelValue',String($event??''))": "form",
+        "keydown → moveTab": "view",
+        "mousedown → ": "view",
+        "popup-visible-change → setOpen": "view"
+      }
+    },
+    "src/pages/supply-inventory/Product.vue": {
+      "script": "a3822f5cb11e8a2bb88a28b2cf4026b731cd67b046d8bf236ec6e644e090d1d7",
+      "actions": {}
+    },
+    "src/pages/supply-inventory/PurchaseStatus.vue": {
+      "script": "319f379154db0bc524b136fc390bbd6fdc849dcfca6f7fa4e277ed0d897a0a1c",
+      "actions": {}
+    },
+    "src/pages/supply-inventory/ReceiptDialog.vue": {
+      "script": "7cad83ce612b18e4943681a71760c9dd2c562a38569e779bd5523559c0dc8a72",
+      "actions": {
+        "add → finishAdd": "form",
+        "click → adding = true": "view",
+        "click → remove(current)": "form",
+        "click → select(row)": "view",
+        "close → closeAdd": "view",
+        "close → emit('close')": "view",
+        "confirm → submit": "@transaction",
+        "keydown → move($event, row)": "view",
+        "update:model-value → fill(current,field.key,$event)": "form"
+      }
+    },
+    "src/pages/supply-inventory/ReceiptForm.vue": {
+      "script": "2d81e4d64b7180bc5b84b5df0b2f35e20c38e014d9a6a2f160638712dd8c48ed",
+      "actions": {
+        "close → emit('close')": "view",
+        "confirm → confirm": "single"
+      }
+    },
+    "src/pages/supply-inventory/SiteComposition.vue": {
+      "script": "da5b02de9a181aa05ef8ab8c4e373f80939bf80cb16a0ea6387fb219fb961842",
+      "actions": {}
+    },
+    "src/pages/supply-inventory/StaffPhone.vue": {
+      "script": "0e5c19fbcb6d111010ab638078e27dde3323bdaada85d62d5fe70dbec1c0556e",
+      "actions": {}
+    },
+    "src/pages/supply-inventory/StockDetail.vue": {
+      "script": "aa75e85e267b76ab9c44ae31ba423d5c6efc22f1de8a5e625d5960644bb577c3",
+      "actions": {
+        "click → emit('close')": "view"
+      }
+    },
+    "src/pages/supply-inventory/StockOperation.vue": {
+      "script": "aa25df2584f899ba89094901c5264779fefa684b8f0b54827e43d23d699846a1",
+      "actions": {
+        "close → emit('close')": "view",
+        "confirm → confirm": "single",
+        "input → guardQuantity($event,fields.quantity,quantityPattern)": "form"
+      }
+    },
+    "src/pages/supply-inventory/TransferPreview.vue": {
+      "script": "fbe94d8b35bdf3fc82a22e3b2d160a5c599937073cb9071073ef01acf030c835",
+      "actions": {
+        "cancel → confirming=false": "form",
+        "close → confirming=false": "form",
+        "close → emit('close')": "view",
+        "confirm → complete": "single",
+        "confirm → review": "form",
+        "input → guardQuantity($event,draft.quantity)": "form"
+      }
+    },
+    "src/pages/supply-inventory/inbound/NewSite.vue": {
+      "script": "620840e4e4430b361d40423aa5b3f9da2d489295043e986f97a4b9401d487edc",
+      "actions": {
+        "change → resetSite()": "form",
+        "close → emit('close')": "view",
+        "confirm → submit": "form",
+        "update:model-value → resetSite": "form"
+      }
+    },
+    "src/pages/supply-inventory/index.vue": {
+      "script": "a6f4824e94f1e4aec34e6802b3ddea0e530304ade2de3e064b22f81d4be2b293",
+      "actions": {
+        "change → changeSection": "view",
+        "click → clearQuery": "query",
+        "click → detail(row)": "view",
+        "click → load(row)": "view",
+        "close → closeDetail": "view",
+        "close → closeModal": "view",
+        "operate → operateAt": "view",
+        "page-change → changePage": "query",
+        "reset → clearQuery": "query",
+        "save → receive": "@transaction",
+        "search → search": "query"
+      }
     }
   },
   "dependencies": {
@@ -2300,12 +2464,12 @@
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "769c1d848e71d7fffe06cf3fc54edcfe9eabcfeba08ddcd39eb0d841e26a6f60",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "4e255c2d45b0ac3b9c3d7e492a411290b49d4af6b083a7d6e1e218135c3bdf98",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "d5a2d56d12d56e8ffa6a5ef8ea7c584d204088375ca46ba6fc0a51ac39a97359",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "01daa2e52e6fba706b4f30089c27dc5c6b52b0a77627a9aeace2df70d5a65f04",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "83f93af7e0d965465778bb38de74888b9dbfa1df78ac3d7bbf199a89fe9b31de",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "546e1f5e44a8b874a6c9669590f98a106984579a4af73c58230101b5e156f520",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "b6018776fb86430d1a74e9ef6266b02d8247b8a0fbd8bdc42080f0159a2257c5",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "509b92d4a3ed0b247b5a7332ae7c6f04042ab5d5721c2a4cec27b7a5577e2222",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "dadb8f8ef15d2796c7320e31e4918dd8126c7e3edba05edfc47a7057b17e470b",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "a640652ca16a9a38f754b970e9b2c23a2f69b96596b2c26272b0dbff40a97e67",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "60440b50aaec3165d8583f50ca16df2860eba4580dcba464436d57323f0af548",
     "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "a304e09a4ae11385be75f000f884fd24fde7f5a6cc28e13c6c93f4ad892e3ab8",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "c55befaf58366ffbd725b139e766fcc5c5355bf42a557a5cd3a456d41ada3581",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
@@ -2356,11 +2520,11 @@
     "src/components/foundation/listToolbarAction.ts": "f961db8f5f7ff5718266b4cd311086df6b820074ab56b0eab7750dccfa9de8a0",
     "src/components/pricing-logs/providePricingLogs.ts": "d05ffb9c5ab9a807cfe668434b6e5c9bd749825eb2fe1d4659ff5405ebef8142",
     "src/services/catalogPricingLogs.ts": "354bed0e2cea90fb88e8971e154050cf6f5c72485283225a88b5757f3d83bf35",
-    "src/router/index.ts": "4b0cc580a60c9d9424c3410d858aec8f0b98958e3c47c0765adfcd432d12d9f0",
+    "src/router/index.ts": "c930ea2ba200227696adc95efe513dd57378e8867dcec20fe8001c5d56db5fac",
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
-    "src/services/accessoryProducts.ts": "beabc9bc534081d469b0cdb38b46c04b81b0b4e725c85cb54de78a9532c8478d",
+    "src/services/accessoryProducts.ts": "dffaa77493cc8f9c1d666c6f02a551c436c0371c7ee43b71f5ff9666a4af8751",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
-    "src/services/finishedProducts.ts": "c725c201c50fa763b2dc2ed431d6911c2e8428395e2f7c20ae83638d34de74c7",
+    "src/services/finishedProducts.ts": "916af802f38a346cf2994874cfc3e194310d894dcae265304c5b426ebd116746",
     "src/services/http.ts": "d4b29b3401bd7de96f3b381c8b831086948789236508bb9c36d0cbcda89b64c0",
     "src/services/operationsBatchShelf.ts": "ae1b265db98eaef6a2e1ad36062f44a0ce1c3e1447692ae914b8f95ad2bdabf8",
     "src/services/productAllBatchShelf.ts": "6124bc169a7cf2020df8a08d5d9fc7bbbb32141d39b5484c39d0e9d4c0b64425",
@@ -2387,20 +2551,33 @@
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "6a67cb4da6292c089e86cce9dcfa1ea8c2d51521f6294aed949dea8753ed5128",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "e4819215ae1f71f2811f037b7f60d3914ba5bb735a1f72bd5a5741ee477dbaa1",
     "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "5bb0551e7e6f2f8804e54aad8a22cfbc13fb354f33c647d68f770c5d8017a0b7",
     "src/services/catalogSpecChanges.ts": "9ad3610f208772fe59f66978cb65db1ba0edcbdb925629dade8d43f2ce81f1c4",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductVariant.java": "91c9fd6bb42b5c9945dd232bc0816b2cdd4fed2f05cdaa29a1faf10a69b7842a",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecVariant.java": "743e0fae3b284861b88d3636db1f33191da35b259c8f94d3d4974c9be0a862af",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecVariant.java": "75fa072326f344042c534bf49cabf733d3d688934ab2c2033643d1e88fe16a03",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductVariant.java": "db0243df59654343b4c7053f1300c54a1f29d9e03097aefcf6f0e4aa305bee0a",
     "backend/src/main/java/com/zdm/platform/inventory/ProductAllBatchShelfController.java": "71b9856a34219a229f94814712bff16eb4c29ed8ebc5fadd0f382bacd69338e0",
     "backend/src/main/java/com/zdm/platform/inventory/ProductAllBatchShelfService.java": "c7d5d995dce9912fec3ad1fa74210d98139a38236dda770f70d28787c0ba98e7",
     "src/pages/finished-stock/shared/finishedStockActions.ts": "776a594105c7b35730e7fa3373797a92da20a607c4e15410de710db3abd97998",
-    "src/pages/finished-stock/shared/finishedStockFormValidation.ts": "f4b9d2d95ca39dfa51c4ede881fff7aa03480ce1ca47670e78f8a2cd93b79651",
+    "src/pages/finished-stock/shared/finishedStockFormValidation.ts": "2840d458fe53651d5f459325feecb624164ce5d109196f53ba6527be2f933f95",
     "src/pages/finished-stock/pricing/sheet-data.ts": "65ba6a966be78a742367034d7852b34cf65315fe04065108c35c8385ff655e84",
-    "src/pages/finished-stock/shared/finishedStockPayload.ts": "87e4b594eacd53ec4a814722588fdfbaa3edc2eb0b31853c984def364a02729f",
+    "src/pages/finished-stock/shared/finishedStockPayload.ts": "4d94aa8327c99caee72ebd87896e7d6b6e4e7c8a6004061ef87de0462814693a",
     "src/pages/finished-stock/shared/finishedStockSpecRows.ts": "d76ddf54b025943bcf83f29354f1e630fde2a3449d8fa56199b49c437bb9a42c",
-    "backend/src/main/java/com/zdm/platform/inventory/SupplyAvailability.java": "41ff389e21093b4c958cf1f534610006621a6599cc227fa646d4be54dcf046b8"
+    "backend/src/main/java/com/zdm/platform/inventory/SupplyAvailability.java": "2f353560247e70498e6bb3364dd82e06418e9e6af1d4e2f12972694dc324b2d0",
+    "src/services/supplyInventory.ts": "6860b0c4ddbd446feec2a57f63503a1e2b7fdef13be5161f7a352278f56d8815",
+    "src/services/supplyInventoryPages.ts": "85e31d18111144462a47b762d8216ba7f97c35be5434a3621b291d1dd5e1c1d7",
+    "src/pages/supply-inventory/detail.ts": "919f8df9c4279ee000600ac88c06b791b87843bfa919749ff8da4ef4f36a026a",
+    "src/pages/supply-inventory/detailState.ts": "4512dd874dff98ee36f9bc61d94ec8a7d711dc90dc5a2649f25b25fe971d6b0e",
+    "src/pages/supply-inventory/distribution.ts": "f3f43351ee77812815730830709353d96133a07517e515a13943cfdd0aa9aa5c",
+    "src/pages/supply-inventory/draft.ts": "10339b221dc7aa26a91e7a577e30cab580e4e8447083b7b6a8b1d077cb9b278a",
+    "src/pages/supply-inventory/locations.ts": "0a7bf0b6168b386d39a50fe37b6b7c48f8bc6812e801ed85ff9019aa0e8fae6b",
+    "src/pages/supply-inventory/positiveQuantity.ts": "6b226b0e9a1bfaa7d31c1a474f85244c547289e3060da78ad1eca7d858c9040a",
+    "src/pages/supply-inventory/receiptBatch.ts": "5df1bd45c4a588999af0a416fb94690afaf5224fa31d0bf8f54c22730fa84b41",
+    "src/pages/supply-inventory/receive.ts": "c8abe6703f7d3ef02c8b4395393127481ed1abf8c573e72b30fb5568300985a3",
+    "src/pages/supply-inventory/stock.ts": "7c69195ee7a8faf6433107be7bafffc397924370a6c587baa533520718c3c9f9",
+    "src/pages/supply-inventory/transfer.ts": "5c014b8a700064a02e4ae2f6dde30e05b75efcb4d59adf776a01b675e39e5bfa",
+    "src/pages/supply-inventory/transferLocation.ts": "1c30231c2a450a44baca633c700a89bbda011104250625b273ec2ebdf8340927"
   },
   "approvedChanges": {
     "src/pages/store-bundles/editor/CatalogSearch.vue": {
@@ -5679,7 +5856,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 396,
+      "patchCount": 410,
       "patches": [
         {
           "stage": "before-migrations",
@@ -7389,6 +7566,62 @@
         {
           "before": "      const created = await createFinishedProduct({\n        ...payload,\n        status: productForm.shelfNow === 'now' ? 'selling' : 'warehouse',\n      });\n      upsertStockItem(created);\n",
           "after": "      const created = await createFinishedProduct({\n        ...payload,\n        status: 'warehouse',\n      });\n      upsertStockItem(created);\n"
+        },
+        {
+          "before": "                      </template>\n                      <template #quantity=\"{ row }\">\n                        <span v-if=\"row.removedSpec\" class=\"spec-readonly-cell\">{{ row.quantity ?? '-' }}</span>\n                        <div v-else class=\"quantity-editor\">\n                          <DecimalInput\n                            v-model=\"row.quantity\"\n                            :decimal-places=\"0\"\n                            theme=\"normal\"\n                            :min=\"0\"\n                            :status=\"specSubmitted && !isValidSourceSpecQuantity(row, editingProduct) ? 'error' : undefined\"\n                            :tips=\"\n                              specSubmitted && !isValidSourceSpecQuantity(row, editingProduct)\n                                ? String(row.quantity ?? '').trim()\n                                  ? row.allowOversell ? '请输入非负整数' : '请输入大于0的整数'\n                                  : '请输入数量'\n                                : undefined\n                            \"\n                            placeholder=\"请输入数量\"\n                          />\n                        </div>\n                      </template>\n                      <template #operation=\"{ row }\">\n",
+          "after": "                      </template>\n                      <template #quantity=\"{ row }\">\n                        <span class=\"spec-readonly-cell\" data-testid=\"sku-stock\">{{ row.quantity ?? (row.removedSpec ? '-' : 0) }}</span>\n                      </template>\n                      <template #operation=\"{ row }\">\n"
+        },
+        {
+          "before": "                    <div v-else class=\"spec-table-actions\">\n                      <t-button\n                        :theme=\"buttonTheme('batch-fill')\"\n                        variant=\"outline\"\n",
+          "after": "                    <div v-else class=\"spec-table-actions\">\n                      <t-button\n                        v-if=\"batchEditableSalesFields.length\"\n                        :theme=\"buttonTheme('batch-fill')\"\n                        variant=\"outline\"\n"
+        },
+        {
+          "before": "          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item label=\"数量\">\n              <DecimalInput\n                v-model=\"batchFillForm.quantity\"\n                :decimal-places=\"0\"\n                :status=\"\n                  batchFillSubmitted && !batchQuantityValid\n                    ? 'error'\n                    : undefined\n                \"\n                :tips=\"\n                  batchFillSubmitted && !batchQuantityValid\n                    ? batchFillForm.quantity === 0 ? '所选规格均允许超卖时，数量才可填 0' : '请输入非负整数'\n                    : undefined\n                \"\n                placeholder=\"请输入数量\"\n                theme=\"normal\"\n                :min=\"0\"\n              />\n            </t-form-item>\n            <t-form-item\n              v-for=\"field in batchEditableSalesFields\"\n",
+          "after": "          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item\n              v-for=\"field in batchEditableSalesFields\"\n"
+        },
+        {
+          "before": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { filterFinishedStockItems } from '../shared/finishedStockListFilter';\nimport { finishedStockFormIssues, isValidSourceSpecQuantity, validBatchQuantity } from '../shared/finishedStockFormValidation';\nimport { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';\nimport { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\n",
+          "after": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { filterFinishedStockItems } from '../shared/finishedStockListFilter';\nimport { finishedStockFormIssues } from '../shared/finishedStockFormValidation';\nimport { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';\nimport { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\n"
+        },
+        {
+          "before": "  ProductForm,\n  SpecRow,\n  BatchFillForm,\n  SingleSpecItem,\n  SpecValue,\n",
+          "after": "  ProductForm,\n  SpecRow,\n  SingleSpecItem,\n  SpecValue,\n"
+        },
+        {
+          "before": "});\nconst productForm = reactive<ProductForm>(createEmptyProductForm());\nconst createEmptyBatchFillForm = (): BatchFillForm => ({\n  cost: '',\n  guideCoefficient: '',\n  guide: '',\n  quantity: null,\n});\nconst batchFillForm = reactive<BatchFillForm>(createEmptyBatchFillForm());\nconst batchFillSubmitted = ref(false);\nconst batchSalesAttributes = ref<Record<string, string>>({});\n",
+          "after": "});\nconst productForm = reactive<ProductForm>(createEmptyProductForm());\nconst batchFillSubmitted = ref(false);\nconst batchSalesAttributes = ref<Record<string, string>>({});\n"
+        },
+        {
+          "before": "const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },\n    { colKey: 'allowOversell', title: '允许超卖' },\n  ];\n",
+          "after": "const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'quantity', title: '数量', minWidth: 80 },\n    { colKey: 'allowOversell', title: '允许超卖' },\n  ];\n"
+        },
+        {
+          "before": "    editingProduct.value = editingTarget;\n    clearSpecDraft();\n    Object.assign(batchFillForm, createEmptyBatchFillForm());\n    pendingIds.forEach((mediaId) => void releaseTemporaryFinishedProductMedia(mediaId).catch(() => undefined));\n  }\n",
+          "after": "    editingProduct.value = editingTarget;\n    clearSpecDraft();\n    pendingIds.forEach((mediaId) => void releaseTemporaryFinishedProductMedia(mediaId).catch(() => undefined));\n  }\n"
+        },
+        {
+          "before": "  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst batchQuantityValid = computed(() => validBatchQuantity(batchFillForm.quantity, batchFillMatchedRows.value));\nconst openPriceDrawer = () => {\n  resetBatchFillState();\n",
+          "after": "  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst openPriceDrawer = () => {\n  resetBatchFillState();\n"
+        },
+        {
+          "before": "    batchFillFilters[field] = [];\n  });\n  Object.assign(batchFillForm, createEmptyBatchFillForm());\n};\nconst toggleBatchFilterValue = (field: BatchFilterField, value: string) => {\n",
+          "after": "    batchFillFilters[field] = [];\n  });\n};\nconst toggleBatchFilterValue = (field: BatchFilterField, value: string) => {\n"
+        },
+        {
+          "before": "  {\n    batchFillSubmitted.value = true;\n    if (!batchQuantityValid.value) {\n      return rejectFormSubmission(priceFormRoot.value);\n    }\n    if (\n      batchEditableSalesFields.value.some((field) =>\n",
+          "after": "  {\n    batchFillSubmitted.value = true;\n    if (\n      batchEditableSalesFields.value.some((field) =>\n"
+        },
+        {
+          "before": "            ...row,\n            ...attributes,\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n        : row;\n",
+          "after": "            ...row,\n            ...attributes,\n          }\n        : row;\n"
+        },
+        {
+          "before": "  ...removedPhotoChanges(),\n  ...buildFinishedProductPayload({\n    totalStock: totalStock.value,\n    form: productForm,\n    specRows: specRows.value,\n",
+          "after": "  ...removedPhotoChanges(),\n  ...buildFinishedProductPayload({\n    form: productForm,\n    specRows: specRows.value,\n"
+        },
+        {
+          "before": "    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n    originalSpecRows: originalSpecRows.value,\n    deletedSpecDrafts: [...deletedSpecDrafts.value.values()].map(({ row, dimensionKeys, peers, firstGroupIds }) => ({\n      row,\n",
+          "after": "    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n    deletedSpecDrafts: [...deletedSpecDrafts.value.values()].map(({ row, dimensionKeys, peers, firstGroupIds }) => ({\n      row,\n"
         }
       ]
     },
@@ -12896,7 +13129,7 @@
     },
     "src/components/AdminSideMenu.vue": {
       "baseSha256": "760c0ce1e70992c012f5d849dc17f69220e616d075c8352f1321a9fab74ec0dd",
-      "patchCount": 6,
+      "patchCount": 7,
       "patches": [
         {
           "before": "  '/finished-stock-attribute',\n  '/accessory-attribute',\n  '/slab-variety',\n  '/slab-origin',\n",
@@ -12921,6 +13154,10 @@
         {
           "before": "",
           "after": "    if (route.meta.purchaseCost) requiredExpandedMenus.push('purchasing', 'purchase-cost');\n"
+        },
+        {
+          "before": "      requiredExpandedMenus.push('supply-chain-products', 'slab-base-data-management');\n    }\n    if (route.meta.purchaseCost) requiredExpandedMenus.push('purchasing', 'purchase-cost');\n    if (route.path === '/markup-configuration' || route.path === '/supply-chain/store-level-coefficient' ||\n",
+          "after": "      requiredExpandedMenus.push('supply-chain-products', 'slab-base-data-management');\n    }\n    if (route.meta.supplyInventory) requiredExpandedMenus.push('supply-chain-inventory');\n    if (route.meta.purchaseCost) requiredExpandedMenus.push('purchasing', 'purchase-cost');\n    if (route.path === '/markup-configuration' || route.path === '/supply-chain/store-level-coefficient' ||\n"
         }
       ]
     },

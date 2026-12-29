@@ -1,6 +1,5 @@
 package com.zdm.platform.inventory;
 
-import com.zdm.platform.common.FieldValidationException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,22 +54,13 @@ final class SupplyAvailability {
     if (variants == null) { return; }
     var saved = new HashMap<Long, CatalogSpecVariant>();
     previous.forEach(v -> saved.put(v.getId(), v));
-    long total = 0;
     for (var variant : variants) {
       var before = saved.get(variant.getId());
       if (variant.getAllowOversell() == null) {
         variant.setAllowOversell(before != null && Boolean.TRUE.equals(before.getAllowOversell()));
       }
-      Integer stock = variant.getStock();
-      if (stock == null || stock < 0) {
-        throw new FieldValidationException("variants", "数量必须为非负整数");
-      }
-      // Persisted zero is valid when editing a sold-out SKU, including turning its switch off.
-      if (stock == 0 && !variant.getAllowOversell() && (before == null || !Integer.valueOf(0).equals(before.getStock()))) {
-        throw new FieldValidationException("variants", "不允许超卖的规格，数量必须大于 0");
-      }
-      total += stock;
-      if (total > Integer.MAX_VALUE) { throw new FieldValidationException("variants", "总库存超出允许范围"); }
+      // Catalog submissions never own physical quantities, including from older clients.
+      variant.setStock(before == null ? 0 : before.getStock());
     }
   }
 }

@@ -189,8 +189,10 @@ public class CatalogSpecChanges {
   }
 
   static int stockOf(List<? extends CatalogSpecVariant> variants) {
-    return variants.stream().map(CatalogSpecVariant::getStock).filter(Objects::nonNull)
-        .mapToInt(Integer::intValue).sum();
+    long total = variants.stream().map(CatalogSpecVariant::getStock).filter(Objects::nonNull)
+        .mapToLong(Integer::longValue).sum();
+    if (total > Integer.MAX_VALUE) throw new IllegalArgumentException("总库存超出允许范围");
+    return (int) total;
   }
 
   Map<Owner,List<Task>> tasks(Kind kind, Collection<Long> products, Collection<Long> storeIds) {
@@ -873,6 +875,11 @@ public class CatalogSpecChanges {
         restoreArchivedSku(kind, product, source, row, dimensions);
       }
       row.setId(source);
+      // Reactivating an archived identity restores only its physical book balance.
+      row.setStock(jdbc.queryForObject("""
+          SELECT COALESCE(SUM(quantity),0) FROM supply_inventory_balances
+          WHERE product_kind=? AND sku_id=?
+          """, Integer.class, kind.key, source));
     }
   }
 

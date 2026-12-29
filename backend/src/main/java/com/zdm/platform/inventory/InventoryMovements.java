@@ -1,0 +1,163 @@
+package com.zdm.platform.inventory;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.zdm.platform.common.OperationBlockedException;
+import com.zdm.platform.inventory.InventoryDirectory.Options;
+import com.zdm.platform.inventory.InventoryDirectory.Site;
+import com.zdm.platform.inventory.SupplyInventoryService.Balance;
+import com.zdm.platform.inventory.SupplyInventoryService.Kind;
+import com.zdm.platform.security.PermissionGuard;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class InventoryMovements {
+  record Line(Long balanceId, String siteRef, String custodian, String address, Boolean purchased,
+              String providerKey, JsonNode quantity, String note) {}
+  record Command(Long revision, String action, List<Line> lines) {}
+  record Result(long total, long available) {}
+  private final SupplyInventoryService inventory;
+  private final InventoryDirectory directory;
+  private final PermissionGuard guard;
+  private final JdbcTemplate jdbc;
+
+  public InventoryMovements(SupplyInventoryService inventory, InventoryDirectory directory,
+      PermissionGuard guard, JdbcTemplate jdbc) {
+    this.inventory = inventory;
+    this.directory = directory;
+    this.guard = guard;
+    this.jdbc = jdbc;
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public Result save(String resource, long sku, Command command) {
+    String permission = switch (Objects.toString(command.action, "")) {
+      case "入库" -> "inbound";
+      case "出库" -> "outbound";
+      case "调拨" -> "transfer";
+      case "盘点" -> "count";
+      default -> throw new IllegalArgumentException("请选择库存操作");
+    };
+    Kind kind = inventory.authorize(resource, permission);
+    boolean receipt = command.action.equals("入库");
+    if (!receipt) guard.requirePermission(kind.prefix + "detail");
+    if (command.lines == null || command.lines.isEmpty() || (!receipt && command.lines.size() != 1)) {
+      throw new IllegalArgumentException("请核对库存明细");
+    }
+    var product = inventory.requireProduct(kind, sku, true);
+    if (!Objects.equals(command.revision, product.revision())) {
+      throw new OperationBlockedException("库存已变化，请刷新后重试");
+    }
+    var options = receipt || command.action.equals("调拨") ? directory.load(guard.identity()) : null;
+    var entries = inventory.balances(kind, List.of(sku));
+    var seen = new HashSet<String>();
+    for (var line : command.lines) {
+      if (line == null || line.quantity == null || !line.quantity.isIntegralNumber()
+          || !line.quantity.canConvertToInt() || line.quantity.intValue() < (command.action.equals("盘点") ? 0 : 1)) {
+        throw new IllegalArgumentException(command.action.equals("盘点") ? "请输入非负整数" : "请输入正整数");
+      }
+      int quantity = line.quantity.intValue();
+      String note = Objects.toString(line.note, "").strip();
+      if (note.length() > 200) throw new IllegalArgumentException("备注最多 200 个字符");
+      if (receipt) {
+        var site = destination(line, entries, options);
+        if (line.purchased == null || (line.purchased && !Objects.toString(line.providerKey, "").isEmpty())) {
+          throw new IllegalArgumentException("请核对购买状态");
+        }
+        var party = line.purchased ? new InventoryDirectory.Party("", "", "") : options.provider(line.providerKey);
+        if (!seen.add(site.ref() + "/" + line.purchased)) throw new IllegalArgumentException("请勿重复填写同一地点的入库数量");
+        var target = ensure(kind, sku, site, party.key(), party.name());
+        record(kind, sku, command.action, adjust(kind, sku, target, quantity), null, note);
+      } else {
+        var source = entries.stream().filter(b -> Objects.equals(b.id(), line.balanceId)).findFirst()
+            .orElseThrow(() -> new OperationBlockedException("库存明细已变化，请刷新后重试"));
+        boolean count = command.action.equals("盘点");
+        if (!count && quantity > source.quantity() - source.locked()) {
+          throw new OperationBlockedException("数量不能超过可售库存");
+        }
+        var from = adjust(kind, sku, source, count ? quantity - source.quantity() : -quantity);
+        Leg to = null;
+        if (command.action.equals("调拨")) {
+          var site = destination(line, entries, options);
+          if (source.site().ref().equals(site.ref())) throw new IllegalArgumentException("调入地点不能与调出地点相同");
+          var target = ensure(kind, sku, site, source.providerKey(), source.provider());
+          to = adjust(kind, sku, target, quantity);
+        }
+        record(kind, sku, command.action, from, to, note);
+      }
+    }
+    var balances = inventory.balances(kind, List.of(sku));
+    long total = balances.stream().mapToLong(Balance::quantity).sum();
+    long held = balances.stream().mapToLong(Balance::locked).sum();
+    if (!command.action.equals("调拨")) syncCatalog(kind, product.productId(), sku, total);
+    return new Result(total, total - held);
+  }
+
+  private Site destination(Line line, List<Balance> entries, Options options) {
+    if (line.siteRef != null && line.siteRef.startsWith("manual:")) {
+      return entries.stream().map(Balance::site).filter(s -> s.ref().equals(line.siteRef)).findFirst()
+          .orElseThrow(() -> new IllegalArgumentException("请选择存储地点"));
+    }
+    Site site = options.destination(line.siteRef, line.custodian, line.address);
+    return entries.stream().map(Balance::site).filter(s -> s.ref().equals(site.ref())).findFirst().orElse(site);
+  }
+
+  private Balance ensure(Kind kind, long sku, Site site, String key, String provider) {
+    jdbc.update("""
+        INSERT INTO supply_inventory_balances(product_kind,sku_id,site_ref,site_name,place,custodian,
+          site_address,contact_name,contact_phone,provider_ref,provider_name,quantity)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,0) ON DUPLICATE KEY UPDATE id=id
+        """, kind.key, sku, site.ref(), site.name(), site.place(), site.custodian(), site.address(),
+        Objects.toString(site.contact(), ""), Objects.toString(site.phone(), ""), key, provider);
+    return jdbc.queryForObject("""
+        SELECT id,quantity FROM supply_inventory_balances
+        WHERE product_kind=? AND sku_id=? AND site_ref=? AND provider_ref=?
+        """, (r, i) -> new Balance(r.getLong(1), sku, site, key, provider, r.getInt(2), 0),
+        kind.key, sku, site.ref(), key);
+  }
+
+  private record Leg(Balance entry, long before, long after) {}
+
+  private Leg adjust(Kind kind, long sku, Balance entry, int delta) {
+    long before = jdbc.queryForObject("""
+        SELECT COALESCE(SUM(quantity),0) FROM supply_inventory_balances
+        WHERE product_kind=? AND sku_id=? AND site_ref=?
+        """, Long.class, kind.key, sku, entry.site().ref());
+    checkLimit(before + delta);
+    jdbc.update("UPDATE supply_inventory_balances SET quantity=quantity+? WHERE id=?", delta, entry.id());
+    return new Leg(entry, before, before + delta);
+  }
+
+  private void record(Kind kind, long sku, String action, Leg from, Leg to, String note) {
+    var actor = guard.identity();
+    jdbc.update("""
+        INSERT INTO supply_inventory_changes(product_kind,sku_id,balance_id,action,provider_name,site_name,
+          site_before,site_after,target_id,target_name,target_before,target_after,note,
+          operator_account_id,operator_name,operated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))
+        """, kind.key, sku, from.entry.id(), action, from.entry.provider(), from.entry.site().name(),
+        from.before, from.after, to == null ? null : to.entry.id(), to == null ? null : to.entry.site().name(),
+        to == null ? null : to.before, to == null ? null : to.after, note, actor.accountId(), actor.displayName());
+  }
+
+  private void checkLimit(long value) {
+    if (value < 0 || value > Integer.MAX_VALUE) throw new IllegalArgumentException("总库存超出允许范围");
+  }
+
+  // Only inventory operations write the quantity visible to existing catalog consumers.
+  private void syncCatalog(Kind kind, long product, long sku, long total) {
+    checkLimit(total);
+    jdbc.update("UPDATE " + kind.variants() + " SET stock=? WHERE id=? AND " + kind.parent() + "=?", total, sku, product);
+    long sum = jdbc.queryForObject("SELECT COALESCE(SUM(stock),0) FROM " + kind.variants()
+        + " WHERE " + kind.parent() + "=? AND spec_deleted=FALSE", Long.class, product);
+    checkLimit(sum);
+    Integer before = jdbc.queryForObject("SELECT total_stock FROM " + kind.products() + " WHERE id=?", Integer.class, product);
+    ProductStockState.valueOf(kind.name()).changing(jdbc, product, before, (int) sum);
+    jdbc.update("UPDATE " + kind.products() + " SET total_stock=? WHERE id=?", sum, product);
+  }
+}

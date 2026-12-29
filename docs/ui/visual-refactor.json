@@ -222,6 +222,12 @@
           "after": "    if (route.meta.purchaseCost) requiredExpandedMenus.push('purchasing', 'purchase-cost');\n",
           "task": "077",
           "reason": "077 采用 01 逐行明细，采购管理下新增三个成本价入口和独立的查看、保存权限。"
+        },
+        {
+          "before": "      requiredExpandedMenus.push('supply-chain-products', 'slab-base-data-management');\n    }\n    if (route.meta.purchaseCost) requiredExpandedMenus.push('purchasing', 'purchase-cost');\n    if (route.path === '/markup-configuration' || route.path === '/supply-chain/store-level-coefficient' ||\n",
+          "after": "      requiredExpandedMenus.push('supply-chain-products', 'slab-base-data-management');\n    }\n    if (route.meta.supplyInventory) requiredExpandedMenus.push('supply-chain-inventory');\n    if (route.meta.purchaseCost) requiredExpandedMenus.push('purchasing', 'purchase-cost');\n    if (route.path === '/markup-configuration' || route.path === '/supply-chain/store-level-coefficient' ||\n",
+          "task": "074",
+          "reason": "074 供应链库存管理增加成品现货和配件两个菜单入口。"
         }
       ]
     },
@@ -15657,6 +15663,90 @@
           "after": "      const created = await createFinishedProduct({\n        ...payload,\n        status: 'warehouse',\n      });\n      upsertStockItem(created);\n",
           "task": "066",
           "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "                      </template>\n                      <template #quantity=\"{ row }\">\n                        <span v-if=\"row.removedSpec\" class=\"spec-readonly-cell\">{{ row.quantity ?? '-' }}</span>\n                        <div v-else class=\"quantity-editor\">\n                          <DecimalInput\n                            v-model=\"row.quantity\"\n                            :decimal-places=\"0\"\n                            theme=\"normal\"\n                            :min=\"0\"\n                            :status=\"specSubmitted && !isValidSourceSpecQuantity(row, editingProduct) ? 'error' : undefined\"\n                            :tips=\"\n                              specSubmitted && !isValidSourceSpecQuantity(row, editingProduct)\n                                ? String(row.quantity ?? '').trim()\n                                  ? row.allowOversell ? '请输入非负整数' : '请输入大于0的整数'\n                                  : '请输入数量'\n                                : undefined\n                            \"\n                            placeholder=\"请输入数量\"\n                          />\n                        </div>\n                      </template>\n                      <template #operation=\"{ row }\">\n",
+          "after": "                      </template>\n                      <template #quantity=\"{ row }\">\n                        <span class=\"spec-readonly-cell\" data-testid=\"sku-stock\">{{ row.quantity ?? (row.removedSpec ? '-' : 0) }}</span>\n                      </template>\n                      <template #operation=\"{ row }\">\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
+        },
+        {
+          "before": "                    <div v-else class=\"spec-table-actions\">\n                      <t-button\n                        :theme=\"buttonTheme('batch-fill')\"\n                        variant=\"outline\"\n",
+          "after": "                    <div v-else class=\"spec-table-actions\">\n                      <t-button\n                        v-if=\"batchEditableSalesFields.length\"\n                        :theme=\"buttonTheme('batch-fill')\"\n                        variant=\"outline\"\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
+        },
+        {
+          "before": "          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item label=\"数量\">\n              <DecimalInput\n                v-model=\"batchFillForm.quantity\"\n                :decimal-places=\"0\"\n                :status=\"\n                  batchFillSubmitted && !batchQuantityValid\n                    ? 'error'\n                    : undefined\n                \"\n                :tips=\"\n                  batchFillSubmitted && !batchQuantityValid\n                    ? batchFillForm.quantity === 0 ? '所选规格均允许超卖时，数量才可填 0' : '请输入非负整数'\n                    : undefined\n                \"\n                placeholder=\"请输入数量\"\n                theme=\"normal\"\n                :min=\"0\"\n              />\n            </t-form-item>\n            <t-form-item\n              v-for=\"field in batchEditableSalesFields\"\n",
+          "after": "          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item\n              v-for=\"field in batchEditableSalesFields\"\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
+        },
+        {
+          "before": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { filterFinishedStockItems } from '../shared/finishedStockListFilter';\nimport { finishedStockFormIssues, isValidSourceSpecQuantity, validBatchQuantity } from '../shared/finishedStockFormValidation';\nimport { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';\nimport { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\n",
+          "after": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { filterFinishedStockItems } from '../shared/finishedStockListFilter';\nimport { finishedStockFormIssues } from '../shared/finishedStockFormValidation';\nimport { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';\nimport { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
+        },
+        {
+          "before": "  ProductForm,\n  SpecRow,\n  BatchFillForm,\n  SingleSpecItem,\n  SpecValue,\n",
+          "after": "  ProductForm,\n  SpecRow,\n  SingleSpecItem,\n  SpecValue,\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
+        },
+        {
+          "before": "});\nconst productForm = reactive<ProductForm>(createEmptyProductForm());\nconst createEmptyBatchFillForm = (): BatchFillForm => ({\n  cost: '',\n  guideCoefficient: '',\n  guide: '',\n  quantity: null,\n});\nconst batchFillForm = reactive<BatchFillForm>(createEmptyBatchFillForm());\nconst batchFillSubmitted = ref(false);\nconst batchSalesAttributes = ref<Record<string, string>>({});\n",
+          "after": "});\nconst productForm = reactive<ProductForm>(createEmptyProductForm());\nconst batchFillSubmitted = ref(false);\nconst batchSalesAttributes = ref<Record<string, string>>({});\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
+        },
+        {
+          "before": "const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },\n    { colKey: 'allowOversell', title: '允许超卖' },\n  ];\n",
+          "after": "const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'quantity', title: '数量', minWidth: 80 },\n    { colKey: 'allowOversell', title: '允许超卖' },\n  ];\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
+        },
+        {
+          "before": "    editingProduct.value = editingTarget;\n    clearSpecDraft();\n    Object.assign(batchFillForm, createEmptyBatchFillForm());\n    pendingIds.forEach((mediaId) => void releaseTemporaryFinishedProductMedia(mediaId).catch(() => undefined));\n  }\n",
+          "after": "    editingProduct.value = editingTarget;\n    clearSpecDraft();\n    pendingIds.forEach((mediaId) => void releaseTemporaryFinishedProductMedia(mediaId).catch(() => undefined));\n  }\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
+        },
+        {
+          "before": "  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst batchQuantityValid = computed(() => validBatchQuantity(batchFillForm.quantity, batchFillMatchedRows.value));\nconst openPriceDrawer = () => {\n  resetBatchFillState();\n",
+          "after": "  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst openPriceDrawer = () => {\n  resetBatchFillState();\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
+        },
+        {
+          "before": "    batchFillFilters[field] = [];\n  });\n  Object.assign(batchFillForm, createEmptyBatchFillForm());\n};\nconst toggleBatchFilterValue = (field: BatchFilterField, value: string) => {\n",
+          "after": "    batchFillFilters[field] = [];\n  });\n};\nconst toggleBatchFilterValue = (field: BatchFilterField, value: string) => {\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
+        },
+        {
+          "before": "  {\n    batchFillSubmitted.value = true;\n    if (!batchQuantityValid.value) {\n      return rejectFormSubmission(priceFormRoot.value);\n    }\n    if (\n      batchEditableSalesFields.value.some((field) =>\n",
+          "after": "  {\n    batchFillSubmitted.value = true;\n    if (\n      batchEditableSalesFields.value.some((field) =>\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
+        },
+        {
+          "before": "            ...row,\n            ...attributes,\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n        : row;\n",
+          "after": "            ...row,\n            ...attributes,\n          }\n        : row;\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
+        },
+        {
+          "before": "  ...removedPhotoChanges(),\n  ...buildFinishedProductPayload({\n    totalStock: totalStock.value,\n    form: productForm,\n    specRows: specRows.value,\n",
+          "after": "  ...removedPhotoChanges(),\n  ...buildFinishedProductPayload({\n    form: productForm,\n    specRows: specRows.value,\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
+        },
+        {
+          "before": "    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n    originalSpecRows: originalSpecRows.value,\n    deletedSpecDrafts: [...deletedSpecDrafts.value.values()].map(({ row, dimensionKeys, peers, firstGroupIds }) => ({\n      row,\n",
+          "after": "    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n    deletedSpecDrafts: [...deletedSpecDrafts.value.values()].map(({ row, dimensionKeys, peers, firstGroupIds }) => ({\n      row,\n",
+          "task": "074",
+          "reason": "074 成品现货与配件统一由库存管理记账，发布和编辑只读数量，移除手填和批量改数量。"
         }
       ]
     },

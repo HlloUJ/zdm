@@ -10,7 +10,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public final class SupplyChainTestSession {
   private SupplyChainTestSession() {}
   public static String create(JdbcTemplate jdbc, AuthAccountMapper accounts, SessionTokenService sessions) {
-    List<String> permissions=new ArrayList<>();
+    return create(jdbc, accounts, sessions, List.of());
+  }
+
+  public static String create(JdbcTemplate jdbc, AuthAccountMapper accounts, SessionTokenService sessions,
+      List<String> extraPermissions) {
+    List<String> permissions=new ArrayList<>(extraPermissions);
     for(String module:List.of("slab-management","finished-stock-management","accessory-management")) {
       String prefix="supply-chain."+module;
       permissions.add(prefix+".operation-log.view");
