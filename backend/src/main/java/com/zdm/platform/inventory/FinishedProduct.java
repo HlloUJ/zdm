@@ -128,6 +128,9 @@ public class FinishedProduct extends SpecManagedProduct implements com.zdm.platf
   private String detail;
   private String publisherType;
   private Integer totalStock;
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+  private Boolean inventoryOpened;
   private BigDecimal guidePrice;
   @com.baomidou.mybatisplus.annotation.TableField(exist = false)
   private String operation;
@@ -225,7 +228,7 @@ public class FinishedProduct extends SpecManagedProduct implements com.zdm.platf
   }
 
   public Integer getTotalStock() {
-    return totalStock;
+    return Boolean.FALSE.equals(inventoryOpened) ? Integer.valueOf(0) : totalStock;
   }
 
   public void setTotalStock(Integer totalStock) {

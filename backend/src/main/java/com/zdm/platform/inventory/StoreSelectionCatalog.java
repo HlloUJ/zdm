@@ -108,7 +108,7 @@ public class StoreSelectionCatalog {
   private String sourceSelect(String type, boolean includeCategory) {
     validType(type);
     return "SELECT '" + type + "' AS product_type,p.id,p.name,"
-        + (includeCategory ? "p.category_id," : "") + "p.created_at,p.total_stock,p.main_image_media_id,"
+        + (includeCategory ? "p.category_id," : "") + "p.created_at,IF(p.inventory_opened,p.total_stock,0) AS total_stock,p.main_image_media_id,"
         + "p.source_status,p.supply_sold_out," + StoreSupply.available(type, "p") + " AS available_sku,"
         + "EXISTS(SELECT 1 FROM store_" + type + "_products l WHERE l.store_id=:store AND l."
         + type + "_product_id=p.id) AS added_to_store, s.id AS selection_id,s.added_at FROM " + type + "_products p"

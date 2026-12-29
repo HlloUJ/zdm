@@ -482,6 +482,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     boolean supply = lifecycle.isSupplyChain();
     var actor = identityProvider.require();
     var ids = lambdaQuery().select(AccessoryProduct::getId)
+        .apply("inventory_opened=TRUE")
         .gt(AccessoryProduct::getTotalStock, 0)
         .eq(supply, AccessoryProduct::getSourceStatus, "recycle")
         .eq(!supply, AccessoryProduct::getStatus, "recycle")

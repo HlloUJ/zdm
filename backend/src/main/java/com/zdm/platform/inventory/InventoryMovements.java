@@ -209,12 +209,12 @@ public class InventoryMovements {
   // Only inventory operations write the quantity visible to existing catalog consumers.
   private void syncCatalog(Kind kind, long product, long sku, long total) {
     checkLimit(total);
-    jdbc.update("UPDATE " + kind.variants() + " SET stock=? WHERE id=? AND " + kind.parent() + "=?", total, sku, product);
+    jdbc.update("UPDATE " + kind.variants() + " SET stock=?, inventory_opened=TRUE WHERE id=? AND " + kind.parent() + "=?", total, sku, product);
     long sum = jdbc.queryForObject("SELECT COALESCE(SUM(stock),0) FROM " + kind.variants()
-        + " WHERE " + kind.parent() + "=? AND spec_deleted=FALSE", Long.class, product);
+        + " WHERE " + kind.parent() + "=? AND spec_deleted=FALSE AND inventory_opened", Long.class, product);
     checkLimit(sum);
-    Integer before = jdbc.queryForObject("SELECT total_stock FROM " + kind.products() + " WHERE id=?", Integer.class, product);
+    Integer before = jdbc.queryForObject("SELECT IF(inventory_opened,total_stock,0) FROM " + kind.products() + " WHERE id=?", Integer.class, product);
     ProductStockState.valueOf(kind.name()).changing(jdbc, product, before, (int) sum);
-    jdbc.update("UPDATE " + kind.products() + " SET total_stock=? WHERE id=?", sum, product);
+    jdbc.update("UPDATE " + kind.products() + " SET total_stock=?, inventory_opened=TRUE WHERE id=?", sum, product);
   }
 }

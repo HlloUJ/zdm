@@ -75,7 +75,14 @@ SELECT 'accessory',p.id,COALESCE(v.id,0),v.stock,p.total_stock
 FROM accessory_products p LEFT JOIN accessory_product_variants v ON v.accessory_product_id=p.id AND v.spec_deleted=FALSE
 WHERE COALESCE(p.total_stock,0)<>0 OR COALESCE(v.stock,0)<>0;
 
-UPDATE finished_product_variants SET stock=0 WHERE spec_deleted=FALSE AND stock<>0;
-UPDATE accessory_product_variants SET stock=0 WHERE spec_deleted=FALSE AND stock<>0;
-UPDATE finished_products SET total_stock=0 WHERE total_stock<>0;
-UPDATE accessory_products SET total_stock=0 WHERE total_stock<>0;
+-- Keep all existing catalog values intact. Older rows start with no physical
+-- balance. Their first stock movement replaces the old amount and opens that row.
+-- New rows already use inventory-managed quantities (zero on publication).
+ALTER TABLE finished_product_variants ADD COLUMN inventory_opened BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE finished_product_variants ALTER COLUMN inventory_opened SET DEFAULT TRUE;
+ALTER TABLE accessory_product_variants ADD COLUMN inventory_opened BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE accessory_product_variants ALTER COLUMN inventory_opened SET DEFAULT TRUE;
+ALTER TABLE finished_products ADD COLUMN inventory_opened BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE finished_products ALTER COLUMN inventory_opened SET DEFAULT TRUE;
+ALTER TABLE accessory_products ADD COLUMN inventory_opened BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE accessory_products ALTER COLUMN inventory_opened SET DEFAULT TRUE;

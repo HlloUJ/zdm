@@ -40,6 +40,11 @@ class SupplyInventoryApiTest extends SpringContainerTestSupport {
   }
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private FinishedProductMapper finishedProducts;
+  @Autowired private AccessoryProductMapper accessories;
+  @Autowired private FinishedProductVariantMapper finishedVariants;
+  @Autowired private AccessoryProductVariantMapper accessoryVariants;
+  @Autowired private org.apache.ibatis.session.SqlSession session;
   private void as(String client, String scope, String... permissions) {
     var identity = new CurrentIdentity(1L, 1L, 1L, 1L, client, null, null, "采购甲", scope,
         List.of("OPERATOR"), List.of(permissions));
@@ -75,6 +80,36 @@ class SupplyInventoryApiTest extends SpringContainerTestSupport {
         """);
     jdbc.update("INSERT INTO suppliers(id,name,owner_scope,owner_id,created_by_account_id)"
         + " VALUES(98003,'测试工厂','platform',0,1)");
+  }
+
+  @ParameterizedTest @ValueSource(strings={"finished","accessory"})
+  void firstReceiptNeverAddsLegacySiblingStock(String kind) throws Exception {
+    setup(kind);
+    jdbc.update("UPDATE " + kind + "_products SET total_stock=40,inventory_opened=FALSE WHERE id=98000");
+    jdbc.update("UPDATE " + kind + "_product_variants SET stock=20,inventory_opened=FALSE WHERE id IN (98001,98002)");
+    synced(kind, 20, 40);
+    assertCatalogStock(kind, 0, 0);
+    assertThat(StoreSupply.soldOut(jdbc.queryForMap(StoreSupply.projection(kind) + " WHERE p.id=98000"))).isTrue();
+
+    save(kind, RECEIPT).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(10));
+    session.clearCache();
+    synced(kind, 10, 10);
+    assertCatalogStock(kind, 10, 10);
+    assertThat(StoreSupply.soldOut(jdbc.queryForMap(StoreSupply.projection(kind) + " WHERE p.id=98000"))).isFalse();
+    assertThat(jdbc.queryForObject("SELECT stock FROM " + kind + "_product_variants WHERE id=98002", Integer.class))
+        .isEqualTo(20);
+  }
+
+  private void assertCatalogStock(String kind, int quantity, int total) {
+    if ("finished".equals(kind)) {
+      assertThat(finishedProducts.selectById(98000L).getTotalStock()).isEqualTo(total);
+      assertThat(finishedVariants.selectById(98001L).getStock()).isEqualTo(quantity);
+      assertThat(finishedVariants.selectById(98002L).getStock()).isZero();
+    } else {
+      assertThat(accessories.selectById(98000L).getTotalStock()).isEqualTo(total);
+      assertThat(accessoryVariants.selectById(98001L).getStock()).isEqualTo(quantity);
+      assertThat(accessoryVariants.selectById(98002L).getStock()).isZero();
+    }
   }
 
   private long revision(String kind) {

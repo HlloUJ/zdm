@@ -191,7 +191,7 @@ public class AccessoryLifecycleService {
     if(variants.isEmpty() || variants.stream().anyMatch(v -> !(v.get("cost_price") instanceof BigDecimal cost) || cost.signum()<0)) { throw new OperationBlockedException("请完善成本价后再上架"); }
   }
   private boolean soldOut(Kind kind, Map<String,Object> row) {
-    return row.get(kind == Kind.SLAB ? "stock" : "total_stock") instanceof Number stock && stock.intValue() == 0;
+    return (kind == Kind.SLAB ? row.get("stock") : SupplyAvailability.total(row)) instanceof Number stock && stock.intValue() == 0;
   }
 
   private List<Map<String,Object>> priceSnapshot(Kind kind,Long id) {

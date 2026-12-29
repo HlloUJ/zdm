@@ -331,7 +331,7 @@ public class CatalogSpecChanges {
     // Only live, priced supply variants may enter a new selection.
     named.query("""
         SELECT v.%1$s AS product_id,v.id AS sku_id,v.sku_order,NULL AS sku_removed_at,
-          JSON_OBJECT('variantLabel',v.variant_label,'stock',v.stock,'allowOversell',v.allow_oversell,'displayMode',v.display_mode,
+          JSON_OBJECT('variantLabel',v.variant_label,'stock',IF(v.inventory_opened,v.stock,0),'allowOversell',v.allow_oversell,'displayMode',v.display_mode,
             'salesAttributes',v.sales_attributes,'specGroupIds',v.spec_group_ids,'material',v.material,
             'lengthValue',v.length_value,'color',v.color,'sizeValue',v.size_value) AS variant,
           price.price AS partner_price,NULL AS archive,NULL AS spec_group_ids
