@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, provide, ref } from 'vue'
 import { AdminConfirmDialog, AdminFormDialog, adminFeedback } from '@/components/foundation'
-import { operationConfirmation } from '@/components/foundation/actions/confirmation'
+import type buttons from '@/components/foundation/actions/button-functions.json'
 import Product from '../simple/Product.vue'
 import { count, type Sku } from '../simple/stock'
 import { draftKey, plan, useDraft } from './draft'
@@ -14,7 +14,8 @@ const emit=defineEmits<{close:[]}>()
 const b=useDraft(props.product,props.example)
 provide(draftKey,b)
 const unit=props.product.unit
-const action=operationConfirmation('调拨')
+// The first button opens the review. Only the second dialog confirms the transfer.
+const action={kind:'navigation',action:'review-transfer' as keyof typeof buttons.confirmationNavigation} as const
 const element=ref<HTMLElement>()
 async function next() {
   if (!b.review()) {

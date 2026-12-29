@@ -68,7 +68,7 @@ const layout = () => dialog.evaluate(d => {
   return { content:dims('.alloc-body'), body:dims('.t-dialog__body'), box:[d.offsetWidth,d.offsetHeight] }
 })
 const second='厦门湖里店'
-const go=()=>btn('确认调拨').click()
+const go=()=>btn('调拨').click()
 const editor=el('.alloc-editor:visible')
 async function views() {
   await open('finished')
@@ -221,7 +221,7 @@ async function checkAllocation() {
   await note.fill(homeNote)
   await qtyAt(1,0).fill('6')
   await ui('.error').first().waitFor()
-  assert.ok(await btn('确认调拨').isDisabled())
+  assert.ok(await btn('调拨').isDisabled())
   await shot('overflow')
   for (const height of [desktop.height,808]) {
     await page.setViewportSize({...desktop,height})
@@ -233,7 +233,7 @@ async function checkAllocation() {
   await page.setViewportSize(desktop)
   await origin(factory).click()
   assert.match(await origin(home).innerText(),/数量超限/)
-  assert.ok(await btn('确认调拨').isDisabled())
+  assert.ok(await btn('调拨').isDisabled())
   assert.equal(await qtyAt(3,3).inputValue(),'3')
   assert.equal(await note.inputValue(),factoryNote)
   await origin(home).click()
@@ -542,6 +542,27 @@ async function checkOriginReview() {
   assert.equal(await check.locator('[data-review]').innerText(),expected,'直达稿应与手动录入的确认内容一致')
   assert.ok(await scrollArea.evaluate(e=>e.scrollHeight===e.clientHeight))
   await verifyGroupHover()
+
+  await page.setViewportSize({width:1425,height:860})
+  await page.goto(new URL('entry.html',review).href)
+  await dialog.waitFor()
+  assert.equal(await btn('确认调拨').count(),0)
+  assert.ok(await btn('调拨').isEnabled())
+  assert.deepEqual(await summary(),[2,3,4,1,5])
+  await shot('08-v17')
+  const paid=ui('[data-drop] input').first()
+  await paid.fill('5')
+  assert.ok(await btn('调拨').isDisabled())
+  await paid.fill('1')
+  await go()
+  await checkReviewFrame()
+  assert.equal(await check.locator('[data-review]').innerText(),expected)
+  assert.ok(await modalButton(check,'确认调拨').isEnabled())
+  await modalButton(check,'取消').click()
+  await dialog.waitFor()
+  assert.deepEqual(await summary(),[2,3,4,1,5])
+  assert.equal(await paid.inputValue(),'1')
+  console.log('录入主按钮显示「调拨」，超量时禁用，下一步显示「确认调拨」，取消后数量保留')
   console.log('调出 3 + 2 张，整批 5 张。厦门周转仓同时调入和调出各 2 张，库存保持 6 张')
 }
 
@@ -601,7 +622,7 @@ async function checkNewestStack() {
   const originalNote=await note.inputValue()
   await add(store)
   await expectNewest([store,second,target])
-  await shot('08-v12')
+  await shot('newest')
   await page.keyboard.press('1')
   assert.deepEqual(await subtotals(),['小计 1','小计 3','小计 4'])
   assert.deepEqual(await summary(),[2,3,6,5,11])
@@ -934,7 +955,7 @@ async function compareLayouts(move) {
   for (const [mode] of modes) {
     await switchLayout(move,mode)
     assert.equal(await move.locator('[data-invalid]').count(),1)
-    assert.ok(await move.getByRole('button',{name:'确认调拨'}).isDisabled())
+    assert.ok(await move.getByRole('button',{name:'调拨',exact:true}).isDisabled())
     assert.equal(await qty.inputValue(),'5')
     assert.deepEqual(await visibleTargets(move),[second,target])
     assert.equal(await move.locator('[data-drop="2"] .alloc-subtotal b').innerText(),'—')

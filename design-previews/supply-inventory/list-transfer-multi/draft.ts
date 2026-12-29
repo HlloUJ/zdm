@@ -21,7 +21,7 @@ export const sameAddress = (a: string, b: string) => !!a && a.replace(/\s/g,'') 
 
 export function useDraft(product:Sku, example:boolean) {
   const sample=example ? params.get('sample') : ''
-  if (sample!=='confirm-origin' || product.id!=='C100826') return buildDraft(product,example,sample)
+  if ((sample!=='confirm-origin' && sample!=='entry-origin') || product.id!=='C100826') return buildDraft(product,example,sample)
 
   // This preview starts after the 11-unit example. The transit warehouse
   // sends two of its six stored units and also receives two in the same batch.
@@ -40,7 +40,7 @@ export function useDraft(product:Sku, example:boolean) {
   next.openTarget()
   next.destination(factory.to)
   for (const line of next.current.lines) next.shown[0].amounts[line.key]='1'
-  next.review()
+  if (sample==='confirm-origin') next.review()
   return next
 }
 
