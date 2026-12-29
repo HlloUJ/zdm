@@ -8,6 +8,9 @@ const b=useAllocation()
 const groups=b.out.map(source=>({
   name:source.name,
   amount:b.atSource(source),
+  availableBefore:source.available,
+  // Locked stock stays at the source even if this batch also sends goods back to it.
+  availableAfter:b.after(source.name)-source.locked,
   rows:b.incoming.flatMap(dest=>dest.rows
     .filter(row=>row.d.from===source.name)
     .map(row=>({...row,dest}))),
@@ -52,7 +55,7 @@ function destinationSpan(rows:Group['rows'], index:number) {
                   <span class="alloc-blue">-{{source.amount}} {{b.unit}}</span>
                 </div>
                 <div class="alloc-sub alloc-review-balance">
-                  库存 {{b.before(source.name)}} <ArrowRightIcon aria-label="变为"/> {{b.after(source.name)}} {{b.unit}}
+                  可调拨 {{source.availableBefore}} <ArrowRightIcon aria-label="变为"/> {{source.availableAfter}}
                 </div>
               </div>
             </th>
@@ -61,11 +64,11 @@ function destinationSpan(rows:Group['rows'], index:number) {
               <div class="alloc-sub alloc-review-address" :title="row.dest.address">{{row.dest.address}}</div>
             </td>
             <td><SiteComposition :position="row.l"/></td>
-            <td class="num">{{row.n}} {{b.unit}}</td>
+            <td class="num">{{row.n}}</td>
             <td v-if="row.d!==source.rows[i-1]?.d" :rowspan="destinationSpan(source.rows,i)" class="num">
               <div class="alloc-review-change">
                 <span>{{b.before(row.dest.name)}}</span><ArrowRightIcon aria-label="变为"/>
-                <b data-after>{{b.after(row.dest.name)}}</b><span>{{b.unit}}</span>
+                <b data-after>{{b.after(row.dest.name)}}</b>
               </div>
             </td>
           </tr>

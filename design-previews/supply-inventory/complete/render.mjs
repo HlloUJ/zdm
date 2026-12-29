@@ -291,6 +291,36 @@ async function singleDestination() {
   console.log('未添加、单个位置、切换与移除后每块库存始终显示累计调拨，数量框无后缀')
 }
 
+// The two sources in the annotated example both receive stock in the same batch.
+async function checkAvailableTransfer() {
+  const flagship = '泉州旗舰店'
+  await open('#finished/transfer',1745,860)
+  for (const [site,amount] of [[warehouse,'1'],[flagship,'2'],[store,'3']]) {
+    await add(site)
+    await newest.first().fill(amount)
+  }
+  await transfer.locator('[data-origin="'+flagship+'"]').click()
+  await add(home)
+  await newest.first().fill('2')
+  await submit(transfer,'调拨')
+  await review.waitFor()
+  assert.deepEqual(await numbers(review.locator('.sums b,.sums strong')),[2,4,8])
+  assert.match(await review.locator('.sums').innerText(),/合计调拨\s*8\s*张/)
+  assert.deepEqual(await review.locator('.alloc-blue').allInnerTexts(),['-6 张','-2 张'])
+  const source = review.locator('.alloc-review-balance')
+  assert.deepEqual(await source.evaluateAll(nodes=>nodes.map(n=>n.textContent.trim().replace(/\s+/g,' '))),['可调拨 6 2','可调拨 2 2'])
+  assert.equal(await source.locator('[aria-label="变为"]').count(),2)
+  assert.deepEqual(await review.locator('td.num:not([rowspan])').allInnerTexts(),['1','2','3','2'])
+  assert.deepEqual(await review.locator('.alloc-review-change :is(span,b)').allInnerTexts(),['0','1','2','2','0','3','8','4'])
+  assert.ok(await review.locator('td.num').evaluateAll(cells=>cells.every(c=>!c.innerText.includes('张'))))
+  await shot('confirm-available')
+  await close(review,'确认调拨')
+  await click(actions(table),'调拨')
+  assert.equal(await transfer.locator('[data-origin="'+home+'"] .option-meta').innerText(),'可调拨 2')
+  assert.equal(await transfer.locator('[data-origin="'+flagship+'"] .option-meta').innerText(),'可调拨 2')
+  console.log('双向调拨 8 张，中心仓可调拨 6 → 2，泉州旗舰店 2 → 2，与模拟调拨后再次打开一致')
+}
+
 async function checkOrigins(singleLine) {
   const width=page.viewportSize().width
   const gap=width<=991?16:48
@@ -409,6 +439,7 @@ async function allocationLimits() {
 try {
   await singleDestination()
   await allocationLimits()
+  await checkAvailableTransfer()
   await integrated()
   await views()
   assert.deepEqual(errors, [])
