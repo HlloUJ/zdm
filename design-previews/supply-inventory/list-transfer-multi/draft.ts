@@ -41,8 +41,8 @@ export function useDraft(product:Sku, example:boolean) {
   const addingFrom = ref<string>()
   const drops = reactive<Drop[]>([])
   let sequence = 0
-  // Each source has its own destinations. Switching the left pane never changes other drafts.
-  const shown = computed(()=>drops.filter(d=>d.from===current.value.name))
+  // Reverse only the current source's view. Confirmation and custom address labels use insertion order.
+  const shown = computed(()=>drops.filter(d=>d.from===current.value.name).reverse())
   // Give custom addresses the same stable labels they will receive on confirmation.
   const destinations = computed(()=>{
     const preview={...product,sites:{...product.sites}}

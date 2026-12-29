@@ -40,10 +40,10 @@ async function ready() {
     await frame()
   })
 }
-async function open(path='finished/transfer-mixed', viewport=desktop) {
+async function open(path='finished/transfer-mixed', viewport=desktop, layout='pair') {
   await page.setViewportSize(viewport)
   await page.goto('about:blank')
-  await page.goto(url + '#' + path)
+  await page.goto(url + '?layout=' + layout + '#' + path)
   await el('.stock-page').waitFor()
   if (path.includes('/transfer')) await ui('[data-plan="' + id + '"]').waitFor()
   await ready()
@@ -72,8 +72,7 @@ async function views() {
   await open('finished')
   await shot('list',null)
   await open()
-  await shot('08-v11')
-  assert.deepEqual(await subtotals(),['小计 4','小计 3'])
+  assert.deepEqual(await subtotals(),['小计 3','小计 4'])
   assert.match(await ui('[data-summary] span:last-child').innerText(),/合计调拨\s*10\s*张/)
   console.log('宽屏三栏',await checkColumns(dialog))
   console.log(id, await summary(), JSON.stringify(await layout()))
@@ -359,6 +358,43 @@ async function checkEdges(){
   assert.deepEqual(await totals(),[35,5,30])
   console.log('同址拦截、重复地点过滤、单调出多调入、多调出单调入、输入与清空、直接移除与其他来源隔离通过')
 }
+const visibleTargets=(modal=dialog)=>modal.locator('[data-target]').evaluateAll(nodes=>nodes.map(n=>n.dataset.target))
+async function expectNewest(names) {
+  await ready()
+  assert.deepEqual(await visibleTargets(), names)
+  const position=await ui('.alloc-scroll').evaluate(list=>{
+    const newest=list.querySelector('[data-drop]')
+    const rect=newest.getBoundingClientRect(), area=list.getBoundingClientRect()
+    return {scroll:list.scrollTop, overflow:list.scrollHeight-list.clientHeight,
+      top:rect.top-area.top, bottom:rect.bottom-area.bottom,
+      focused:document.activeElement===newest.querySelector('input:not(:disabled)')}
+  })
+  assert.ok(position.overflow>0 && position.scroll===0 && position.top>=-1 && position.bottom<=1,
+    '新增位置应完整显示在可滚动列表顶部 '+JSON.stringify(position))
+  assert.ok(position.focused,'聚焦最新添加位置的第一个可录入数量框')
+}
+async function checkNewestStack() {
+  await open('finished/transfer-mixed',{width:1745,height:808},'stack')
+  await ui('.alloc-incoming[data-layout="stack"]').waitFor()
+  assert.deepEqual(await visibleTargets(),[second,target])
+  const originalNote=await note.inputValue()
+  await add(store)
+  await expectNewest([store,second,target])
+  await shot('08-v12')
+  await page.keyboard.press('1')
+  assert.deepEqual(await subtotals(),['小计 1','小计 3','小计 4'])
+  assert.deepEqual(await summary(),[2,3,6,5,11])
+  await origin(home).click()
+  assert.deepEqual(await visibleTargets(),[second,target])
+  await origin(factory).click()
+  assert.deepEqual(await visibleTargets(),[store,second,target])
+  await removeTarget(target)
+  await add(target)
+  await expectNewest([target,store,second])
+  assert.deepEqual(await subtotals(),['小计 0','小计 1','小计 3'])
+  assert.equal(await note.inputValue(),originalNote)
+  console.log('08-B 新增和重新添加均置顶，输入自动聚焦，切换调出位置后原顺序、数量和备注保留')
+}
 async function checkAnnotatedViews() {
   const left=modal=>modal.locator('.option-meta > span:first-child').allInnerTexts()
   const inventoryUnits=async modal=>{
@@ -404,7 +440,7 @@ async function checkAnnotatedViews() {
   await shot('single')
   await qtyAt(1,0).fill('2')
   await add(second)
-  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),['/6（可调拨数）','/4（可调拨数）'])
+  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),['/4（可调拨数）','/6（可调拨数）'])
   const addresses=ui('.alloc-incoming .site-address')
   assert.equal(await addresses.count(),2)
   for (const address of await addresses.all()) {
@@ -412,9 +448,9 @@ async function checkAnnotatedViews() {
     assert.equal(await address.innerText(),await address.getAttribute('title'))
   }
   await qtyAt(2,0).fill('4')
-  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),['/2（可调拨数）','/4（可调拨数）'])
+  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),['/4（可调拨数）','/2（可调拨数）'])
   await qtyAt(2,0).fill('')
-  assert.equal(await ui('.alloc-max').first().innerText(),'/6（可调拨数）')
+  assert.deepEqual(await ui('.alloc-max').allInnerTexts(),['/4（可调拨数）','/6（可调拨数）'])
   console.log('三个弹框左侧文案及单位、详情调拨后缀、分配后上限更新通过')
   await note.fill(homeNote)
   const before=await checkColumns(dialog)
@@ -424,19 +460,12 @@ async function checkAnnotatedViews() {
   assert.deepEqual(after,before)
   assert.equal(await note.inputValue(),homeNote)
   assert.equal(await ui('.alloc-scroll [data-drop]').count(),3)
-  const scrolled=await ui('.alloc-scroll').evaluate(e=>{
-    const last=e.lastElementChild.getBoundingClientRect(), area=e.getBoundingClientRect()
-    return {scroll:e.scrollTop, height:e.scrollHeight, viewport:e.clientHeight,
-      top:last.top-area.top,bottom:last.bottom-area.bottom, focus:document.activeElement?.id}
-  })
-  console.log('第三处调入',scrolled)
-  assert.equal(scrolled.focus,'alloc-3-0')
-  assert.ok(scrolled.scroll>0 && scrolled.top>=-1 && scrolled.bottom<=1,'添加第三个调入地点应在右栏内滚动到新地点，保留标题和备注')
+  await expectNewest([store,second,target])
   await qtyAt(3,0).fill('3')
   assert.deepEqual(await summary(),[1,2,5,0,5])
   assert.doesNotMatch(await dialog.innerText(),/本处调出/)
   assert.equal(await origin(home).locator('.option-amount').innerText(),'-5')
-  assert.deepEqual(await subtotals(),['小计 2','小计 0','小计 3'])
+  assert.deepEqual(await subtotals(),['小计 3','小计 0','小计 2'])
   await origin(factory).click()
   assert.deepEqual((await checkColumns(dialog)).widths,initial.widths)
   assert.equal(await note.inputValue(),'')
@@ -446,8 +475,7 @@ async function checkAnnotatedViews() {
   assert.equal(await note.inputValue(),homeNote)
   await qtyAt(2,0).fill('1')
   assert.deepEqual(await summary(),[1,3,6,0,6])
-  const list=ui('.alloc-scroll')
-  await list.evaluate(e=>{e.scrollTop=e.scrollHeight})
+  assert.deepEqual(await visibleTargets(),[store,second,target])
   await checkColumns(dialog)
   assert.equal(await ui('.alloc-title .site-count').innerText(),'3 处')
   await shot('three')
@@ -546,7 +574,7 @@ async function checkTenant(){
   assert.equal(single.widths[2],Math.round(514+Math.min(22,desktop.width*.0145)))
   assert.ok(width<1100,'单数量框规格收窄弹窗')
   console.log('单数量框规格',width,single.widths)
-  assert.deepEqual(await subtotals(),['小计 2','小计 3'])
+  assert.deepEqual(await subtotals(),['小计 3','小计 2'])
   assert.match(await ui('[data-summary] span:last-child').innerText(),/合计调拨\s*8\s*套/)
   await shot('parts')
   await open('parts')
@@ -571,7 +599,7 @@ async function checkTenant(){
   for (const i of [1,2]) assert.ok((await check.innerText()).includes('光华路 '+i+' 号'))
   await modalButton(check,'取消').click()
   const addresses=await ui('.alloc-place-info .site-address').allTextContents()
-  for(const i of [1,2]) assert.ok(addresses[i-1].includes('光华路 '+i+' 号'))
+  assert.ok(addresses[0].includes('光华路 2 号') && addresses[1].includes('光华路 1 号'))
   await removeTarget('悦居家居 · 其他 2')
   assert.ok((await ui('.alloc-place-info .site-address').innerText()).includes('光华路 1 号'))
   assert.deepEqual(await summary(),[1,1,1,0,1])
@@ -686,7 +714,8 @@ async function compareLayouts(move) {
     assert.equal(await move.locator('[data-invalid]').count(),1)
     assert.ok(await move.getByRole('button',{name:'确认调拨'}).isDisabled())
     assert.equal(await qty.inputValue(),'5')
-    assert.equal(await move.locator('.alloc-subtotal b').first().innerText(),'—')
+    assert.deepEqual(await visibleTargets(move),[second,target])
+    assert.equal(await move.locator('[data-drop="2"] .alloc-subtotal b').innerText(),'—')
   }
   await switchLayout(move,'pair')
   await qty.fill('2')
@@ -811,6 +840,7 @@ async function checkEntry() {
 try {
   await views()
   await checkAnnotatedViews()
+  await checkNewestStack()
   await checkEntry()
   await checkEdges()
   await checkTenant()
