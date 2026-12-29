@@ -25,7 +25,7 @@
 .alloc-body { display:flex; flex-direction:column }
 .alloc-split {
   --gutter:clamp(14px, 1.45vw, 22px);
-  grid-template-columns:15.5% max(252px,25%) minmax(0,1fr);
+  grid-template-columns:clamp(168px,15.5vw,188px) clamp(252px,24vw,292px) minmax(0,1fr);
   gap:0;
   height:492px
 }
@@ -61,11 +61,27 @@
 .alloc-split .site-option { overflow-wrap:anywhere }
 .alloc-split .site-option:disabled { cursor:not-allowed; color:var(--td-text-color-disabled); background:transparent }
 .alloc-split .site-address svg { margin-top:2px }
+.alloc-destinations {
+  --field-width:256px;
+  --field-gap:32px;
+  --card-inset:16px;
+  --content-width:480px;
+  /* The pane is an inline-size container. Supply its natural width to the dialog. */
+  contain-intrinsic-inline-size:calc(var(--content-width) + 2 * (var(--card-inset) + 1px))
+}
+.alloc-destinations.alloc-paired { --content-width:calc(2 * var(--field-width) + var(--field-gap)) }
 .alloc .alloc-title { min-height:24px; margin-bottom:12px }
-.alloc-incoming [data-drop] { padding:18px 0 20px; border-top:1px solid var(--rule) }
-.alloc-incoming [data-drop]:has([data-invalid]) { padding-bottom:10px }
-.alloc-incoming [data-drop]:last-child:has([data-invalid]) { padding-bottom:2px }
-.alloc-place-info { display:flex; align-items:center; gap:16px }
+.alloc-incoming [data-drop] {
+  border:1px solid var(--td-component-border); border-radius:var(--td-radius-medium);
+  background:var(--td-bg-color-container)
+}
+.alloc-incoming [data-drop] + [data-drop] { margin-top:16px }
+.alloc-incoming [data-drop]:focus-within { border-color:var(--td-brand-color-focus) }
+.alloc-place-info {
+  display:flex; align-items:center; gap:12px; padding:10px var(--card-inset);
+  background:var(--td-bg-color-secondarycontainer);
+  border-radius:var(--td-radius-medium) var(--td-radius-medium) 0 0
+}
 .alloc-place-info .alloc-strong { flex:none; max-width:46% }
 .alloc-place-info .site-address { min-width:0; margin:0 }
 .alloc-place-info .site-address span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
@@ -74,18 +90,20 @@
 .alloc-subtotal { margin-left:auto; white-space:nowrap; font-variant-numeric:tabular-nums }
 .alloc-subtotal .alloc-sub { margin-right:4px }
 .alloc-quantities {
-  display:grid; grid-template-columns:repeat(2,minmax(0,256px));
-  gap:16px 32px; margin-top:14px
+  display:grid; grid-template-columns:repeat(2,minmax(0,var(--field-width)));
+  gap:16px var(--field-gap); margin:14px var(--card-inset) 16px
 }
 .alloc-quantities label { display:block; margin-bottom:8px; overflow-wrap:anywhere }
+.alloc-incoming [data-drop]:has([data-invalid], > .error) .alloc-quantities { margin-block:10px 8px }
+.alloc-incoming [data-drop] > .error { margin:0 var(--card-inset) 10px }
 @container (max-width:560px){
   .alloc-place-info { gap:10px }
-  .alloc-quantities { column-gap:20px }
+  .alloc-incoming { --card-inset:12px; --field-gap:20px }
 }
-@container (max-width:476px){
+@container (max-width:480px){
   .alloc-place-info { flex-wrap:wrap; row-gap:4px }
   .alloc-place-info .site-address { width:100%; order:1 }
-  .alloc-quantities { grid-template-columns:minmax(0,256px) }
+  .alloc-quantities { grid-template-columns:minmax(0,var(--field-width)) }
 }
 .alloc-review { max-height:calc(100dvh - 208px) }
 .alloc-section { margin-top:var(--td-comp-margin-l) }
@@ -118,12 +136,13 @@
   .alloc .sums { margin-left:0 }
 }
 @media(max-height:879px){
-  .alloc-incoming [data-drop] { padding:16px 0 }
+  .alloc-place-info { padding-block:8px }
   .alloc-quantities { margin-top:12px }
 }
 @media(max-height:760px){
-  .alloc-incoming [data-drop] { padding:12px 0 }
-  .alloc-quantities { margin-top:10px }
+  .alloc-incoming [data-drop] + [data-drop] { margin-top:12px }
+  .alloc-place-info { padding-block:6px }
+  .alloc-quantities { margin-block:10px 12px }
 }
 @media(max-width:1150px){
   .alloc-split { --gutter:12px; grid-template-columns:max(154px,16%) 252px minmax(0,1fr) }
@@ -132,6 +151,7 @@
   .alloc .sums { gap:4px 14px }
 }
 @media(max-width:970px){
+  .allocation-dialog { --alloc-width:96vw }
   .alloc-split { height:auto; display:block }
   .alloc .site-browser { border:0; padding-right:0; margin-bottom:16px }
   .alloc .site-options { display:flex; gap:8px; overflow-x:auto }

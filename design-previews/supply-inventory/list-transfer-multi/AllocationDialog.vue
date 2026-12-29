@@ -44,7 +44,7 @@ function finish(){
 <template>
   <TargetEditor v-if="b.addingFrom"/>
   <AdminFormDialog v-else-if="!b.checking" visible header="调拨库存" ref="form" :data="b"
-    width="min(1400px, 96vw)" :dialog-style="{ display:'var(--alloc-display, flex)', flexDirection:'column', maxHeight:'calc(100dvh - 72px)' }"
+    width="var(--alloc-width, fit-content)" :dialog-style="{ display:'var(--alloc-display, flex)', flexDirection:'column', maxWidth:'96vw', maxHeight:'calc(100dvh - 72px)' }"
     dialog-class-name="split-dialog allocation-dialog" form-layout="custom" confirm-function="submit" :confirmation="action"
     :confirm-btn="{disabled:b.overflow}" close-on-overlay-click
     @close="emit('close')" @confirm="next">

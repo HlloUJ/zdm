@@ -71,7 +71,7 @@ async function views() {
   await open('finished')
   await shot('list',null)
   await open()
-  await shot('08-v8')
+  await shot('08-v9')
   console.log('宽屏三栏',await checkColumns(dialog))
   console.log(id, await summary(), JSON.stringify(await layout()))
   assert.deepEqual(await summary(),[2,2,5,5,10])
@@ -379,7 +379,7 @@ async function checkAnnotatedViews() {
   await qtyAt(1,0).focus()
   assert.equal(await qtyAt(1,0).getAttribute('placeholder'),'请输入调拨数量')
   assert.deepEqual(await limitStyle(ui('.alloc-max')),suffix)
-  await checkColumns(dialog)
+  assert.deepEqual(await checkColumns(dialog),initial)
   await shot('single')
   await qtyAt(1,0).fill('2')
   await add(second)
@@ -417,11 +417,19 @@ async function checkAnnotatedViews() {
   assert.equal(await origin(home).locator('.option-amount').innerText(),'-5')
   assert.deepEqual(await ui('.alloc-subtotal').allInnerTexts(),['小计 2 张','小计 0 张','小计 3 张'])
   await origin(factory).click()
+  assert.deepEqual((await checkColumns(dialog)).widths,initial.widths)
   assert.equal(await note.inputValue(),'')
   assert.equal(await ui('.alloc-blank').count(),1)
   await origin(home).click()
   assert.equal(await qtyAt(3,0).inputValue(),'3')
   assert.equal(await note.inputValue(),homeNote)
+  await qtyAt(2,0).fill('1')
+  assert.deepEqual(await summary(),[1,3,6,0,6])
+  const list=ui('.alloc-scroll')
+  await list.evaluate(e=>{e.scrollTop=e.scrollHeight})
+  await checkColumns(dialog)
+  assert.equal(await ui('.alloc-title .site-count').innerText(),'3 处')
+  await shot('three')
 }
 async function checkStockPresentation(){
   const stockStyle=card=>card.evaluate(e=>{
@@ -512,6 +520,11 @@ async function checkTenant(){
   assert.deepEqual(await ui('.alloc-stock dd').allInnerTexts(),['50','8','42'])
   assert.deepEqual(await ui('.entry-heading .local-stock > span').allInnerTexts(),['当前库存'])
   assert.deepEqual(await ui('.entry-heading .stock').allTextContents(),['50套'])
+  const single=await checkColumns(dialog)
+  const width=(await dialog.boundingBox()).width
+  assert.equal(single.widths[2],Math.round(514+Math.min(22,desktop.width*.0145)))
+  assert.ok(width<1100,'单数量框规格收窄弹窗')
+  console.log('单数量框规格',width,single.widths)
   await shot('parts')
   await open('parts')
   await el('[data-actions="P200406"] [data-list-transfer]').click()
@@ -560,21 +573,28 @@ async function checkColumns(modal) {
   assert.equal(new Set(layout.titles).size,1,JSON.stringify(layout))
   assert.ok(layout.separate && layout.inside,JSON.stringify(layout))
   const [list,detail,targets]=layout.widths
-  assert.ok(detail/(list+detail+targets)<0.30 && targets>detail*2-12,JSON.stringify(layout.widths))
+  const paired=await modal.locator('.alloc-destinations.alloc-paired').count()>0
+  assert.ok(detail/(list+detail+targets)<0.30 && targets>detail*(paired?2:1.8)-12,JSON.stringify(layout.widths))
+  assert.ok(targets<=(paired?600:536) && list+detail+targets<=1080,'三栏应按实际输入区域收宽 '+JSON.stringify(layout.widths))
   assert.doesNotMatch(await modal.innerText(),/本处调出|购买状态\s*\/\s*供货方/)
-  const dimensions=await modal.locator('[data-drop]').evaluateAll(drops=>drops.map(drop=>{
+  const dimensions=await modal.locator('[data-drop]').evaluateAll(drops=>drops.map((drop,index)=>{
     const row=drop.getBoundingClientRect()
+    const border=getComputedStyle(drop)
     const heading=drop.querySelector('.alloc-place-info').getBoundingClientRect()
     const fields=drop.querySelector('.alloc-quantities').getBoundingClientRect()
     const inputs=[...drop.querySelectorAll('.alloc-amount .t-input')]
     return {
-      start:heading.top-row.top, gap:fields.top-heading.bottom, end:row.bottom-fields.bottom,
+      header:heading.height, gap:fields.top-heading.bottom, end:row.bottom-fields.bottom,
+      outlined:['Top','Bottom','Left','Right'].every(edge=>border['border'+edge+'Style']==='solid' && parseFloat(border['border'+edge+'Width'])>=1),
+      separation:index ? row.top-drops[index-1].getBoundingClientRect().bottom : null,
+      inset:fields.left-row.left,
       widths:inputs.map(ctrl=>ctrl.getBoundingClientRect().width),
       actions:[...drop.querySelectorAll('button')].map(btn=>btn.getAttribute('aria-label'))
     }
   }))
   for (const item of dimensions) {
-    assert.ok(item.start>=12 && item.gap>=10 && item.end>=12,JSON.stringify(item))
+    assert.ok(item.outlined && (item.separation===null || item.separation>=12),JSON.stringify(item))
+    assert.ok(item.header>=36 && item.inset>=12 && item.gap>=10 && item.end>=12,JSON.stringify(item))
     assert.ok(item.widths.length && item.widths.every(w=>w>=216 && w<=256),JSON.stringify(item))
     assert.equal(item.actions.length,1)
     assert.match(item.actions[0],/^移除/)
@@ -624,6 +644,15 @@ async function checkEntry() {
     const box=await move.boundingBox()
     await checkColumns(move)
     assert.ok(box.x>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1)
+    assert.ok(box.width<=Math.min(width*0.96+1,1160),'按内容和可用宽度限制弹窗 '+box.width)
+    if(width===1745) {
+      const destinations=move.locator('.alloc-incoming')
+      const panel=await destinations.boundingBox()
+      console.log('1745 宽屏弹窗、调入区',box.width,panel.width)
+      assert.equal(panel.width,578)
+      assert.ok(await destinations.evaluate(e=>e.scrollHeight<=e.clientHeight+1))
+      await shot('wide',null)
+    }
     assert.ok(await move.locator('.alloc-scroll').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'调入明细宽度 '+width)
   }
   await page.setViewportSize({width:1184,height:860})

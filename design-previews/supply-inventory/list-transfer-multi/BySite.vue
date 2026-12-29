@@ -11,6 +11,8 @@ import Grid from './Grid.vue'
 
 const b=useAllocation()
 const site=computed(()=>b.current)
+// Reserve both inputs for a mixed SKU so that switching sources does not move the dialog.
+const paired=computed(()=>b.sites.some(s=>s.lines.length>1))
 const stockGroups=computed(()=>stockTypes.map(type=>({
   type, rows:site.value.lines.filter(row=>row.stockType===type)
 })).filter(group=>group.rows.length))
@@ -55,7 +57,7 @@ const stockGroups=computed(()=>stockTypes.map(type=>({
         </div>
       </section>
     </section>
-    <section class="entry-panel alloc-destinations" :key="'to-'+site.name" :aria-label="site.name+'的调入地点和备注'">
+    <section class="entry-panel alloc-destinations" :class="{ 'alloc-paired':paired }" :key="'to-'+site.name" :aria-label="site.name+'的调入地点和备注'">
       <div class="alloc-between alloc-title">
         <h3>调入地点<span class="site-count">{{b.shown.length}} 处</span></h3>
         <AddTarget/>
