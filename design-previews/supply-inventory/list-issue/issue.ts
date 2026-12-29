@@ -7,7 +7,7 @@ import { own, save, unheld, type Sku } from '../simple/stock'
 export const listIssueKey: InjectionKey<Component> = Symbol('list-issue')
 export const canIssue = (product: Sku) => product.bins.some(bin => unheld(bin) > 0)
 
-export type Source = Position & { limit: number; quantity: string }
+export type Source = Position & { quantity: string }
 export type IssueSite = {
   name: string; address: string; total: number; limit: number; lines: Source[]; note: string
 }
@@ -20,11 +20,11 @@ export function issueSites(product: Sku, example: boolean): IssueSite[] {
       // Only the bookmarked review scenario has pre-filled inputs.
       const preset = row.warehouse === '装点猫中心仓' ? 2 : row.stockType === own ? 3 : 5
       const sample = example && limit && (row.warehouse === '装点猫中心仓' || row.warehouse === '福建石材厂仓库')
-      return { ...row, limit, quantity: sample ? String(Math.min(limit, preset)) : '' }
+      return { ...row, quantity: sample ? String(Math.min(limit, preset)) : '' }
     })
     return {
       name: site.warehouse, address: site.first.address, total: site.total, lines,
-      limit: lines.reduce((sum, row) => sum + row.limit, 0),
+      limit: lines.reduce((sum, row) => sum + Math.max(0, row.available), 0),
       note: example && site.warehouse === '福建石材厂仓库' ? '两种库存分开打包，随同一车发出' : '',
     }
   })
@@ -33,7 +33,7 @@ export function issueSites(product: Sku, example: boolean): IssueSite[] {
 export function lineError(row: Source) {
   if (!row.quantity) return ''
   if (!positiveQuantity.test(row.quantity)) return '请输入大于 0 的整数'
-  if (Number(row.quantity) > row.limit) return '超过可出库数量'
+  if (Number(row.quantity) > row.available) return '超过可出库数量'
   return ''
 }
 export const amount = (row: Source) => lineError(row) ? 0 : Number(row.quantity)

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { Textarea as TTextarea } from 'tdesign-vue-next'
-import { ErrorTriangleFilledIcon, LocationIcon } from 'tdesign-icons-vue-next'
+import { ArrowRightIcon, ErrorTriangleFilledIcon, LocationIcon } from 'tdesign-icons-vue-next'
 import { AdminFormDialog } from '@/components/foundation'
 import { operationConfirmation } from '@/components/foundation/actions/confirmation'
-import { buttonTheme } from '@/components/foundation/actions/buttonFunctions'
 import { rejectFormSubmission } from '@/utils/submitValidation'
 import { controlPlaceholder } from '@/utils/controlPlaceholder'
 import { purchaseLabel } from '../simple/distribution'
@@ -24,31 +23,38 @@ const selected = ref(props.example && mixed >= 0 ? mixed : Math.max(0, first))
 const current = computed(() => sites.value[selected.value])
 const list = ref<HTMLElement>()
 const panel = ref<HTMLElement>()
+const inputVersion = ref<Record<string, number>>({})
 const attempted = ref(false)
 const used = computed(() => sites.value.filter(site => subtotal(site) > 0))
-const limit = computed(() => sites.value.reduce((sum, site) => sum + site.limit, 0))
+const base = computed(() => count(props.product))
 const total = computed(() => used.value.reduce((sum, site) => sum + subtotal(site), 0))
 const paid = computed(() => used.value.flatMap(site => site.lines)
   .reduce((sum, row) => sum + (row.stockType === own ? amount(row) : 0), 0))
 const excess = computed(() => sites.value.some(hasExcess))
+const showAfter = computed(() => total.value > 0 && !excess.value)
 const missing = computed(() => sites.value.findIndex(needsQuantity))
 const empty = computed(() => attempted.value && !total.value && missing.value < 0 && !excess.value)
-const firstUsable = computed(() => current.value.lines.find(row => row.limit > 0))
+const firstUsable = computed(() => current.value.lines.find(row => row.available > 0))
 function message(row: Source) {
-  if (lineError(row)) return lineError(row)
+  const error = lineError(row)
+  if (error) return error
   if (row !== firstUsable.value) return ''
   if (needsQuantity(current.value)) return '请至少填写一项出库数量'
   return empty.value ? '请至少填写一处出库数量' : ''
 }
-function sourceLabel(row: Source) {
-  return [row.warehouse, purchaseLabel(row.stockType), row.provider].filter(Boolean).join(' · ')
+function quantityLabel(row: Source) {
+  return current.value.lines.length === 1 ? '出库数量' : purchaseLabel(row.stockType) + '出库'
 }
 // TDesign forwards fallthrough attributes to a wrapper. Name the native input like detail issue.
-function nameInput(component: unknown, row: Source) {
+async function nameInput(component: unknown, row: Source) {
+  if (!component) return
+  // Switching sites mounts a new TInput before its native inputRef is assigned.
+  await nextTick()
   const input = (component as { inputRef?: HTMLInputElement } | null)?.inputRef
   if (!input) return
+  input.id = 'issue-' + row.key
   input.inputMode = 'numeric'
-  input.setAttribute('aria-label', sourceLabel(row) + '出库数量')
+  input.setAttribute('aria-label', [quantityLabel(row), row.warehouse, row.provider].filter(Boolean).join(' · '))
   input.setAttribute('aria-describedby', 'max-' + row.key + (message(row) ? ' error-' + row.key : ''))
   input.setAttribute('aria-invalid', String(!!message(row)))
 }
@@ -70,9 +76,24 @@ async function select(index: number, keyboard = false) {
   if (panel.value) panel.value.scrollTop = 0
   reveal(keyboard)
 }
-function fillLine(row: Source) {
-  if (!row.limit) return
-  row.quantity = String(row.limit)
+// During composition TDesign keeps a local draft. Read it on bubble, after the
+// control has recorded the digit. Updating Vue state in capture can erase it.
+async function syncQuantity(event: Event, row: Source) {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement) || input.disabled) return
+  if (row.quantity !== input.value) row.quantity = input.value
+  if (!lineError(row)) return
+  await nextTick()
+  if (document.activeElement === input)
+    document.getElementById('error-' + row.key)?.scrollIntoView({ block: 'nearest' })
+}
+async function clearQuantity(row: Source) {
+  // The clear icon resets v-model but an unfinished IME draft can survive in
+  // TInput. Discard just this editor on an explicit clear, never on keystrokes.
+  row.quantity = ''
+  inputVersion.value[row.key] = (inputVersion.value[row.key] ?? 0) + 1
+  await nextTick()
+  panel.value?.querySelector<HTMLInputElement>(`[data-source="${row.key}"] input`)?.focus({ preventScroll: true })
 }
 let saved = false
 async function submit() {
@@ -100,9 +121,13 @@ async function submit() {
     <section class="direct split-receipt list-issue">
       <header>
         <Product :p="product" details/>
-        <div class="issue-totals">
-          <div class="overall"><span>当前总库存</span><div><b>{{ count(product) }}</b>{{ product.unit }}</div></div>
-          <div class="overall"><span>可出库</span><div><b data-issue-limit>{{ limit }}</b>{{ product.unit }}</div></div>
+        <div class="overall">
+          <span>{{ showAfter ? '出库前后总库存' : '当前总库存' }}</span>
+          <div>
+            <b>{{ base }}</b>
+            <template v-if="showAfter"><ArrowRightIcon/><b data-after>{{ base - total }}</b></template>
+            {{ product.unit }}
+          </div>
         </div>
       </header>
 
@@ -119,7 +144,7 @@ async function submit() {
               @keydown.right.prevent="select(index + 1, true)">
               <span class="option-main">
                 <span class="option-title"><span :title="site.name">{{ site.name }}</span></span>
-                <span v-if="subtotal(site)" class="option-amount" data-outgoing>−{{ subtotal(site) }}</span>
+                <span v-if="subtotal(site)" class="option-amount" data-outgoing>-{{ subtotal(site) }}</span>
               </span>
               <span class="option-meta">
                 <span>可出库 {{ site.limit }} {{ product.unit }}</span>
@@ -145,40 +170,47 @@ async function submit() {
               </div>
             </div>
 
-            <table class="issue-lines" :aria-label="current.name + '出库明细'">
-              <colgroup><col/><col class="count-col"/><col class="locked-col"/><col class="entry-col"/></colgroup>
-              <thead>
-                <tr><th scope="col">购买状态 / 供货方</th><th scope="col">总库存</th><th scope="col">锁定库存</th><th scope="col">出库数量</th></tr>
-              </thead>
-              <tbody>
-                <tr v-for="row of current.lines" :key="row.key" :data-source="row.key">
-                  <td><SiteComposition :position="row" :data-part-of="row.warehouse"/></td>
-                  <td><span class="compact-caption">总库存</span>{{ row.total }}</td>
-                  <td><span class="compact-caption">锁定库存</span>{{ row.locked }}</td>
-                  <td data-form-field :data-form-error="!!message(row)">
-                    <div class="issue-control">
-                      <div class="field-control" @input.capture="guardQuantity($event, row.quantity)">
-                        <t-input v-model="row.quantity" :ref="field => nameInput(field, row)"
-                          :disabled="!row.limit" clearable :name="'issue-' + row.key"
-                          :placeholder="row.limit ? controlPlaceholder('出库数量') : '不可出库'"
-                          :status="message(row) ? 'error' : undefined">
-                          <template #suffix><span :id="'max-' + row.key" class="detail-secondary issue-max">/{{ row.limit }}（可出库数）</span></template>
-                        </t-input>
-                      </div>
-                      <t-link :theme="buttonTheme('edit')" hover="color" href="#" :disabled="!row.limit"
-                        :aria-label="'填入' + sourceLabel(row) + '全部可出库数量'" :aria-disabled="!row.limit"
-                        @click.prevent="fillLine(row)">全部</t-link>
-                    </div>
-                    <div v-if="message(row)" :id="'error-' + row.key" role="alert" class="error">{{ message(row) }}</div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-            <label class="entry-field issue-note">
-              <span>备注</span>
-              <TTextarea v-model="current.note" :maxlength="200" :autosize="{ minRows: 2, maxRows: 4 }"
-                name="site-note" :disabled="!current.limit" :aria-label="current.name + '备注'" placeholder="请输入备注"/>
-            </label>
+            <div class="issue-stock">
+              <table :aria-label="current.name + '库存明细'">
+                <colgroup><col/><col span="3" class="stock-figure"/></colgroup>
+                <thead>
+                  <tr><th scope="col">购买状态 / 供货方</th><th scope="col">总库存</th><th scope="col">锁定库存</th><th scope="col">可售库存</th></tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row of current.lines" :key="row.key" :data-stock-row="row.key">
+                    <th scope="row"><SiteComposition :position="row"/></th>
+                    <td>{{ row.total }}</td>
+                    <td>{{ row.locked }}</td>
+                    <td :class="{ 'detail-zero': row.available <= 0 }">{{ row.available }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="entry-fields" role="group" :aria-label="current.name + '出库数量和备注'">
+              <div v-for="row of current.lines" :key="row.key" :data-source="row.key"
+                class="entry-field issue-field" :class="{ 'issue-wide': current.lines.length === 1 }"
+                data-form-field :data-form-error="!!message(row)">
+                <label :for="'issue-' + row.key">{{ quantityLabel(row) }}</label>
+                <div class="field-control" @input.capture="guardQuantity($event, row.quantity)"
+                  @compositionend.capture="guardQuantity($event, row.quantity)" @input="syncQuantity($event, row)">
+                  <t-input :key="inputVersion[row.key] ?? 0" v-model="row.quantity" :ref="field => nameInput(field, row)"
+                    :disabled="row.available <= 0" clearable @clear="clearQuantity(row)" :name="'issue-' + row.key"
+                    :placeholder="row.available > 0 ? controlPlaceholder('出库数量') : '不可出库'"
+                    :status="message(row) ? 'error' : undefined">
+                    <template #suffix>
+                      <span :id="'max-' + row.key" class="detail-secondary issue-max">/{{ Math.max(0, row.available) }}（可出库数）</span>
+                    </template>
+                  </t-input>
+                </div>
+                <div v-if="message(row)" :id="'error-' + row.key" role="alert" class="error">{{ message(row) }}</div>
+              </div>
+              <label class="entry-field full-line issue-note">
+                <span>备注</span>
+                <TTextarea v-model="current.note" :maxlength="200" :autosize="{ minRows: 2, maxRows: 4 }"
+                  name="site-note" :disabled="!current.limit" :aria-label="current.name + '备注'" placeholder="请输入备注"/>
+              </label>
+            </div>
           </div>
         </section>
       </div>
@@ -196,62 +228,36 @@ async function submit() {
 </template>
 
 <style scoped>
-.issue-totals, .issue-control { display: flex; align-items: center; }
-.issue-totals { gap: var(--td-comp-margin-xxl); flex: none; }
 .entry-panel { container-type: inline-size; }
-.issue-lines {
-  table-layout: fixed;
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: var(--td-comp-margin-xxl);
+.issue-stock {
+  margin-top: var(--td-comp-margin-l);
+  padding: var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-l);
+  background: var(--td-bg-color-secondarycontainer);
+  border-radius: var(--td-radius-default);
 }
-.issue-lines .count-col { width: 12%; }
-.issue-lines .locked-col { width: 16%; }
-.issue-lines .entry-col { width: 254px; }
-.issue-lines th, .issue-lines td {
-  text-align: left;
-  padding-inline: 0 var(--td-comp-paddingLR-m);
-  border-bottom: 1px solid var(--rule);
-  vertical-align: middle;
-  overflow-wrap: anywhere;
-}
-.issue-lines :is(th, td):last-child { padding-right: 0; }
-.issue-lines th {
-  color: var(--muted);
-  font: var(--td-font-body-medium);
-  padding-block: 0 var(--td-comp-paddingTB-m);
-}
-.issue-lines td { padding-block: var(--td-comp-paddingTB-m); }
-@container (min-width: 531px) {
-  .issue-lines tr:has(.error) td:not(:last-child) { vertical-align: top; }
-}
-.issue-control { gap: var(--td-comp-margin-m); }
-.issue-control .t-link, .issue-max { white-space: nowrap; }
-.issue-control .t-link { flex: none; }
-.issue-note { display: block; margin-top: var(--td-comp-margin-xxl); }
-.compact-caption { display: none; }
+.issue-stock table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.stock-figure { width: 19%; }
+.issue-stock :is(th, td) { text-align: right; padding: 0; font: inherit; overflow-wrap: anywhere; }
+.issue-stock th:first-child { text-align: left; padding-right: var(--td-comp-paddingLR-s); }
+.issue-stock thead th { font: var(--small); color: var(--muted); }
+.issue-stock tbody :is(th, td) { padding-top: var(--td-comp-paddingTB-s); }
+.issue-stock td:last-child { font: var(--td-font-mark-medium); }
+.list-issue .entry-fields { margin-top: var(--td-comp-margin-xl); row-gap: 28px; }
+.issue-field { overflow-wrap: anywhere; align-self: end; }
+.issue-wide { grid-column: 1 / -1; }
+.issue-max { white-space: nowrap; }
 @container (max-width: 580px) {
-  .issue-lines, .issue-note { margin-top: var(--td-comp-margin-l); }
-  .issue-lines td { padding-block: var(--td-comp-paddingTB-s); }
+  .issue-stock { margin-top: var(--td-comp-margin-m); padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-m); }
+  .list-issue .entry-fields { column-gap: var(--td-comp-margin-l); margin-top: var(--td-comp-margin-l); }
 }
-@container (max-width: 530px) {
-  .issue-lines, .issue-lines tbody { display: block; }
-  .issue-lines { border-top: 1px solid var(--rule); }
-  .issue-lines colgroup, .issue-lines thead { display: none; }
-  .issue-lines tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: var(--td-comp-margin-s) var(--td-comp-margin-l);
-    align-items: center;
-    padding-block: var(--td-comp-paddingTB-m);
-    border-bottom: 1px solid var(--rule);
-  }
-  .issue-lines td { padding: 0; border: 0; }
-  .issue-lines td:last-child { grid-column: 1 / -1; }
-  .compact-caption { display: block; font: var(--small); color: var(--muted); }
+@container (max-width: 520px) {
+  .list-issue .entry-fields { grid-template-columns: minmax(0, 1fr); }
+  .stock-figure { width: 21%; }
 }
-@media (max-width: 640px) {
-  .issue-totals { gap: var(--td-comp-margin-l); flex-wrap: wrap; }
-  .list-issue header { flex-wrap: wrap; }
+@container (max-width: 380px) {
+  .stock-figure { width: 22%; }
+  .issue-stock thead th:first-child { white-space: normal; }
+  .issue-stock .purchase-info :deep(.detail-secondary) { display: block; }
+  .issue-stock .purchase-info :deep(.provider-separator) { display: none; }
 }
 </style>
