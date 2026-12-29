@@ -64,8 +64,8 @@ const groups=b.incoming.map(dest=>{
               <div class="alloc-review-source stock-flow">
                 <span>原库存<b>{{before}}</b></span>
                 <span>调入<b>+{{dest.amount}}</b></span>
-                <span>调出<b>{{sent?'−'+sent:'—'}}</b></span>
                 <span class="received">实际入库<b>{{dest.amount}}</b></span>
+                <span>调出<b>{{sent?'−'+sent:0}}</b></span>
                 <span>最终库存<b data-after>{{after}}</b></span>
               </div>
             </td>
@@ -88,7 +88,7 @@ const groups=b.incoming.map(dest=>{
 .purchase-part + .purchase-part { margin-top:6px }
 .incoming-review .balance { text-align:center; border-left:1px solid var(--td-component-stroke) }
 .stock-flow {
-  display:grid; grid-template-columns:1fr .85fr .85fr 1.25fr 1.25fr; gap:4px; padding-inline:6px;
+  display:grid; grid-template-columns:1fr .85fr 1.25fr .85fr 1.25fr; gap:4px; padding-inline:6px;
   color:var(--muted); font:var(--td-font-body-small); white-space:nowrap
 }
 .stock-flow b { display:block; margin-top:4px; color:var(--ink); font:var(--td-font-body-medium); white-space:normal; overflow-wrap:anywhere }
