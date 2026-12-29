@@ -35,7 +35,8 @@ public class SupplyInventoryService {
                  String provider, int quantity, int locked) {}
   record Hold(long balanceId, String number, String store, String responsible, String phone, int quantity) {}
   record Change(long id, String action, String warehouse, int before, int after, String provider,
-                Integer purchaseQuantity, Boolean purchasedBefore, String target, int targetBefore, int targetAfter, String note, String operator, long time) {}
+                Integer purchaseQuantity, Boolean purchasedBefore, Integer receiptPurchasedQuantity,
+                String target, int targetBefore, int targetAfter, String note, String operator, long time) {}
   record Page<T>(List<T> records, long total, int page) {}
   record Snapshot(Page<Product> products, Map<Long, String> photos, List<Balance> balances,
                   List<Hold> holds, InventoryDirectory.Options directory) {}
@@ -190,6 +191,7 @@ public class SupplyInventoryService {
         (r, i) -> new Change(r.getLong("id"), r.getString("action"), r.getString("site_name"),
             r.getInt("site_before"), r.getInt("site_after"), r.getString("provider_name"),
             r.getObject("purchase_quantity", Integer.class), r.getObject("purchased_before", Boolean.class),
+            r.getObject("receipt_purchased_quantity", Integer.class),
             r.getString("target_name"), r.getInt("target_before"), r.getInt("target_after"),
             r.getString("note"), r.getString("operator_name"),
             r.getObject("operated_at", LocalDateTime.class).toInstant(ZoneOffset.UTC).toEpochMilli()));

@@ -33,7 +33,7 @@ export interface InventoryLine {
 }
 export interface Movement {
   id: number; action: Action; warehouse: string; before: number; after: number; provider: string;
-  purchaseQuantity: number | null; purchasedBefore: boolean | null;
+  purchaseQuantity: number | null; purchasedBefore: boolean | null; receiptPurchasedQuantity: number | null;
   target: string | null; targetBefore: number; targetAfter: number; note: string; operator: string; time: number;
 }
 const endpoint = (kind: InventoryKind) => '/admin/supply-inventory/' + kind;

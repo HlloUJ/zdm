@@ -25,7 +25,7 @@ async function checkPositiveQuantity(amount: Locator) {
 }
 
 async function openInventory(page: Page, kind: 'finished' | 'accessory',
-  { unpaid = false, first = false, paged = false } = {}) {
+  { unpaid = false, first = false, paged = false, mixedReceipt = false } = {}) {
   await page.addInitScript(() => {
     localStorage.setItem('zdm-admin-token', 'dev-token');
     localStorage.setItem('zdm-admin-user', JSON.stringify({
@@ -60,6 +60,10 @@ async function openInventory(page: Page, kind: 'finished' | 'accessory',
       return route.fulfill({ json: { code: 0, data: { ...snapshot, products } } });
     }
     if (request.url().includes('/history?')) {
+      if (mixedReceipt) return route.fulfill({ json: { code: 0, data: { total: 1, page: 1, records: [{
+        id: 9, action: '入库', warehouse: '中心仓', before: 0, after: 20, provider: '测试工厂',
+        receiptPurchasedQuantity: 10, target: null, note: '已预留', operator: '林晓', time: 1700000000000,
+      }] } } });
       return route.fulfill({ json: { code: 0, data: { total: 1, page: 1, records: [{
         id: 8, action: '购买变更', warehouse: '中心仓', before: 8, after: 8, provider: '测试工厂',
         purchaseQuantity: 8, purchasedBefore: !unpaid, target: null, note: '整批预留', operator: '林晓', time: 1700000000000,
@@ -117,6 +121,20 @@ for (const kind of ['finished', 'accessory'] as const) {
     await main.locator('.t-input__suffix-clear').click();
     await expect(input).toHaveValue('');
     await expect(main.locator('[data-total="101"]')).toBeVisible();
+  });
+
+  test(kind + ' 同一地点混合入库只显示一条记录，保留两种购买数量和一份备注', async ({ page }) => {
+    await openInventory(page, kind, { mixedReceipt: true });
+    await page.locator('[data-detail="101"]').click();
+    await page.locator('[data-section="history"]').click();
+    await expect(page.locator('[data-change]')).toHaveCount(1);
+    await expect(page.locator('[data-warehouse]')).toHaveText('中心仓');
+    await expect(page.getByText('供货方 · 测试工厂', { exact: true })).toBeVisible();
+    await expect(page.locator('[data-purchase-flow] [data-purchase-status]')).toHaveText(['已购买', '未购买']);
+    await expect(page.locator('[data-receipt-quantity]')).toHaveText(['10', '10']);
+    await expect(page.locator('[data-delta]')).toHaveText('+20');
+    await expect(page.locator('[data-stock-flow] span')).toHaveText(['0', '20']);
+    await expect(page.locator('[data-change-note]')).toHaveText(['备注：已预留']);
   });
 
   test(kind + ' 无库存时隐藏空分类，首次从分栏新增地点并在保存后显示有货地点', async ({ page }) => {

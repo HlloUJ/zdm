@@ -43,6 +43,25 @@ class SupplyInventoryOpeningMigrationTest {
       }
       assertThat(db.queryForObject("SELECT COUNT(*) FROM supply_inventory_balances", Integer.class)).isZero();
       assertThat(db.queryForObject("SELECT COUNT(*) FROM supply_inventory_changes", Integer.class)).isZero();
+
+      // Equal timestamps and notes do not prove two historical receipts belong together.
+      db.update("""
+          INSERT INTO supply_inventory_balances(id,product_kind,sku_id,site_ref,site_name,place,custodian,
+            site_address,contact_name,contact_phone,provider_ref,provider_name,quantity) VALUES
+          (1,'finished',98001,'warehouse:1','南仓','装点猫仓库','','南区','','','','',10),
+          (2,'finished',98001,'warehouse:1','南仓','装点猫仓库','','南区','','','supplier:1','工厂',10)
+          """);
+      db.update("""
+          INSERT INTO supply_inventory_changes(product_kind,sku_id,balance_id,action,provider_name,site_name,
+            site_before,site_after,note,operator_account_id,operator_name,operated_at) VALUES
+          ('finished',98001,1,'入库','','南仓',0,10,'入库',1,'员工','2026-01-01 10:00:00'),
+          ('finished',98001,2,'入库','工厂','南仓',10,20,'入库',1,'员工','2026-01-01 10:00:00')
+          """);
+      config.target("204").load().migrate();
+      assertThat(db.queryForList("""
+          SELECT site_after FROM supply_inventory_changes
+          WHERE receipt_purchased_quantity IS NULL AND receipt_purchased_balance_id IS NULL ORDER BY id
+          """, Integer.class)).containsExactly(10,20);
     }
   }
 }

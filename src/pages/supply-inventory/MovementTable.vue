@@ -56,14 +56,16 @@ const dates=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'nume
 const rows=computed(()=>changes.value.map(change=>{
   const {action:type,operator:by,provider,id}=change
   const [day,time]=dates.format(change.time).split(' ')
+  const paid = type==='入库' ? change.receiptPurchasedQuantity : null
+  const receipt = paid == null ? null : [paid, change.after-change.before-paid]
   const states = type==='购买变更'
     ? (change.purchasedBefore ? [own,external] : [external,own])
-    : [provider ? external : own]
+    : receipt ? [own,external] : [provider ? external : own]
   const sites=[{warehouse:change.warehouse,siteBefore:change.before,siteAfter:change.after}]
   if (change.target) sites.push({warehouse:change.target,siteBefore:change.targetBefore,siteAfter:change.targetAfter})
   return sites.map((site,i)=>({
     ...site,index:id,key:id+'-'+i,day,time,type,by,tag:typeTags[type],provider,
-    states,note:i===sites.length-1?change.note:'',
+    states,receipt,note:i===sites.length-1?change.note:'',
     direction:type==='调拨'?(i===0?'调出':'调入'):'',
     quantity:type==='购买变更'?change.purchaseQuantity:signed(site.siteAfter-site.siteBefore),
   }))
@@ -110,6 +112,7 @@ const columns=computed<PrimaryTableCol[]>(()=>[
         <div v-for="(type,index) in row.states" :key="type" class="movement-line">
           <span v-if="row.type==='购买变更'" class="detail-secondary" data-purchase-stage>{{index===0?'变更前':'变更后'}}</span>
           <PurchaseStatus :type="type"/>
+          <span v-if="row.receipt" data-receipt-quantity>{{row.receipt[index]}}</span>
         </div>
       </div>
     </template>

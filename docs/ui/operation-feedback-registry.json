@@ -874,7 +874,7 @@
       }
     },
     "src/pages/supply-inventory/MovementTable.vue": {
-      "script": "23dc623f4ae61da618783f1896e30886544a1d6a8b85350bb39f4ad39821918b",
+      "script": "42277039a1a3f84b23704ba07ad6c1e8edf84ff4468d4f3411e8cd71765706cc",
       "actions": {
         "change → panel.draft.period=$event?.length ? $event.join('|') : undefined": "query"
       }
@@ -2586,7 +2586,7 @@
     "src/pages/finished-stock/shared/finishedStockPayload.ts": "4d94aa8327c99caee72ebd87896e7d6b6e4e7c8a6004061ef87de0462814693a",
     "src/pages/finished-stock/shared/finishedStockSpecRows.ts": "d76ddf54b025943bcf83f29354f1e630fde2a3449d8fa56199b49c437bb9a42c",
     "backend/src/main/java/com/zdm/platform/inventory/SupplyAvailability.java": "79261e02c99dddf6d962432274c0099dce3aa8b040882c3badd6cb6fdd773fb1",
-    "src/services/supplyInventory.ts": "652e52e0bdd7b30509235e73aea49c52f15705493aedb4c2ccbe58914c070968",
+    "src/services/supplyInventory.ts": "fa2b7a6e28e0f831c7cae81925d6454f0d48d78afc1243acabd0796496900edb",
     "src/services/supplyInventoryPages.ts": "85e31d18111144462a47b762d8216ba7f97c35be5434a3621b291d1dd5e1c1d7",
     "src/pages/supply-inventory/detail.ts": "0663e94b4245eae9b4cf0e06ba08d6cbed7f77dc46c39d33653aa8aa4e112af3",
     "src/pages/supply-inventory/detailState.ts": "4512dd874dff98ee36f9bc61d94ec8a7d711dc90dc5a2649f25b25fe971d6b0e",

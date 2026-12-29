@@ -7,7 +7,9 @@ import com.zdm.platform.inventory.InventoryDirectory.Site;
 import com.zdm.platform.inventory.SupplyInventoryService.Balance;
 import com.zdm.platform.inventory.SupplyInventoryService.Kind;
 import com.zdm.platform.security.PermissionGuard;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -57,6 +59,7 @@ public class InventoryMovements {
     var options = receipt || command.action.equals("调拨") ? directory.load(guard.identity()) : null;
     var entries = inventory.balances(kind, List.of(sku));
     var seen = new HashSet<String>();
+    var receipts = new LinkedHashMap<String, List<ReceiptPart>>();
     for (var line : command.lines) {
       if (line == null || line.quantity == null || !line.quantity.isIntegralNumber()
           || !line.quantity.canConvertToInt() || line.quantity.intValue() < (command.action.equals("盘点") ? 0 : 1)) {
@@ -73,7 +76,8 @@ public class InventoryMovements {
         var party = line.purchased ? new InventoryDirectory.Party("", "", "") : options.provider(line.providerKey);
         if (!seen.add(site.ref() + "/" + line.purchased)) throw new IllegalArgumentException("请勿重复填写同一地点的入库数量");
         var target = ensure(kind, sku, site, party.key(), party.name());
-        record(kind, sku, command.action, adjust(kind, sku, target, quantity), null, note);
+        var part = new ReceiptPart(adjust(kind, sku, target, quantity), note);
+        receipts.computeIfAbsent(site.ref(), key -> new ArrayList<>(2)).add(part);
       } else {
         var source = entries.stream().filter(b -> Objects.equals(b.id(), line.balanceId)).findFirst()
             .orElseThrow(() -> new OperationBlockedException("库存明细已变化，请刷新后重试"));
@@ -96,6 +100,7 @@ public class InventoryMovements {
         record(kind, sku, command.action, from, to, note);
       }
     }
+    for (var parts : receipts.values()) recordReceipt(kind, sku, parts);
     var balances = inventory.balances(kind, List.of(sku));
     long total = balances.stream().mapToLong(Balance::quantity).sum();
     long held = balances.stream().mapToLong(Balance::locked).sum();
@@ -103,6 +108,32 @@ public class InventoryMovements {
       syncCatalog(kind, product.productId(), sku, total);
     }
     return new Result(total, total - held);
+  }
+
+  private record ReceiptPart(Leg leg, String note) {}
+
+  // At most one part per purchase state. Use the actual adjustment order for the site totals.
+  private void recordReceipt(Kind kind, long sku, List<ReceiptPart> parts) {
+    var first = parts.getFirst();
+    if (parts.size() == 1) {
+      record(kind, sku, "入库", first.leg, null, first.note);
+      return;
+    }
+    var last = parts.getLast();
+    boolean paidFirst = first.leg.entry.providerKey().isEmpty();
+    var paid = paidFirst ? first.leg : last.leg;
+    var unpaid = paidFirst ? last.leg : first.leg;
+    String note = first.note.isEmpty() ? last.note : first.note;
+    if (!last.note.isEmpty() && !last.note.equals(note)) note += "\n" + last.note;
+    var actor = guard.identity();
+    jdbc.update("""
+        INSERT INTO supply_inventory_changes(product_kind,sku_id,balance_id,action,provider_name,site_name,
+          site_before,site_after,receipt_purchased_balance_id,receipt_purchased_quantity,
+          note,operator_account_id,operator_name,operated_at)
+        VALUES(?,?,?,'入库',?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))
+        """, kind.key, sku, unpaid.entry.id(), unpaid.entry.provider(), unpaid.entry.site().name(),
+        first.leg.before, last.leg.after, paid.entry.id(), paid.after - paid.before,
+        note, actor.accountId(), actor.displayName());
   }
 
   private void changePurchase(Kind kind, long sku, Balance source, Line line, int quantity, String note) {

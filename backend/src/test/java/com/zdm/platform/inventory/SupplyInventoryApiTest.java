@@ -129,6 +129,57 @@ class SupplyInventoryApiTest extends SpringContainerTestSupport {
   }
 
   @ParameterizedTest @ValueSource(strings={"finished","accessory"})
+  void receiptsAreRecordedOncePerSiteAndSubmission(String kind) throws Exception {
+    setup(kind);
+    String url = API + kind + "/98001/history";
+    save(kind, """
+        {"revision":0,"action":"入库","lines":[
+          {"siteRef":"warehouse:98001","purchased":true,"quantity":10,"note":"同一批"},
+          {"siteRef":"warehouse:98001","purchased":false,"quantity":10,"providerKey":"supplier:98003","note":"同一批"}]}
+        """).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(20));
+    long first = revision(kind);
+    allocation(position(kind, ""), 10, 0);
+    allocation(position(kind, "supplier:98003"), 10, 0);
+    mvc.perform(get(url)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(1))
+        .andExpect(jsonPath("$.data.records.length()").value(1))
+        .andExpect(jsonPath("$.data.records[0].warehouse").value("南仓"))
+        .andExpect(jsonPath("$.data.records[0].before").value(0))
+        .andExpect(jsonPath("$.data.records[0].after").value(20))
+        .andExpect(jsonPath("$.data.records[0].receiptPurchasedQuantity").value(10))
+        .andExpect(jsonPath("$.data.records[0].provider").value("测试工厂"))
+        .andExpect(jsonPath("$.data.records[0].note").value("同一批"));
+
+    // Same note and site in another submit. The two parts are reversed and separated by a second site.
+    save(kind, """
+        {"revision":%d,"action":"入库","lines":[
+          {"siteRef":"warehouse:98001","purchased":false,"quantity":3,"providerKey":"supplier:98003","note":"同一批"},
+          {"siteRef":"warehouse:98002","purchased":true,"quantity":4,"note":"北门"},
+          {"siteRef":"warehouse:98001","purchased":true,"quantity":2,"note":"同一批"}]}
+        """.formatted(first)).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(29));
+    synced(kind, 29, 29);
+    allocation(position(kind, ""), 12, 0);
+    allocation(position(kind, "supplier:98003"), 13, 0);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM supply_inventory_changes WHERE product_kind=? AND sku_id=98001",
+        Integer.class, kind)).isEqualTo(3);
+    mvc.perform(get(url).param("action","入库").param("pageSize","2")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(3))
+        .andExpect(jsonPath("$.data.records.length()").value(2))
+        .andExpect(jsonPath("$.data.records[0].warehouse").value("北仓"))
+        .andExpect(jsonPath("$.data.records[0].before").value(0))
+        .andExpect(jsonPath("$.data.records[0].after").value(4))
+        .andExpect(jsonPath("$.data.records[0].receiptPurchasedQuantity").doesNotExist())
+        .andExpect(jsonPath("$.data.records[1].warehouse").value("南仓"))
+        .andExpect(jsonPath("$.data.records[1].before").value(20))
+        .andExpect(jsonPath("$.data.records[1].after").value(25))
+        .andExpect(jsonPath("$.data.records[1].receiptPurchasedQuantity").value(2))
+        .andExpect(jsonPath("$.data.records[1].provider").value("测试工厂"));
+    mvc.perform(get(url).param("page","2").param("pageSize","2")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.records.length()").value(1))
+        .andExpect(jsonPath("$.data.records[0].id").value(first));
+  }
+
+  @ParameterizedTest @ValueSource(strings={"finished","accessory"})
   void movesAreAtomicAndUseLocationTotals(String kind) throws Exception {
     setup(kind);
     var url = API + kind + "/98001";
@@ -295,6 +346,7 @@ class SupplyInventoryApiTest extends SpringContainerTestSupport {
     for (String bad : List.of(
         body.replace("10}", "10},{\"siteRef\":\"warehouse:98401\",\"purchased\":false,\"quantity\":2}"),
         body.replace("\"quantity\":10", "\"note\":\"只有备注\""),
+        body.replace("10}", "10},{\"siteRef\":\"warehouse:98401\",\"purchased\":true,\"quantity\":2}"),
         body.replace("10}", "0}"), body.replace("10}", "-1}"), body.replace("10}", "1.2}"),
         body.replace("10}", "1e1}"), body.replace("10}", "\"3\"}"), body.replace("10}", "null}"),
         body.replace("入库", "未知操作"))) {
