@@ -88,6 +88,11 @@ async function checkIncoming() {
   assert.equal(await groups.locator('button').count(),0)
   assert.ok((await measure('incoming'))<=1)
   assert.equal((await dialog.boundingBox()).width,1104)
+  const storage=table.locator('tr[data-source="'+factory+'"] td .alloc-storage')
+  assert.equal(await storage.count(),2)
+  assert.ok(await table.locator('.storage-site, .provider').evaluateAll(nodes=>nodes.length===4 &&
+    nodes.every(node=>node.getBoundingClientRect().height<=parseFloat(getComputedStyle(node).lineHeight)+1)),
+    '存放地和供货方名称在标准宽度下应各自完整占一行')
   const balances=await groups.locator('[data-after]').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().right))
   assert.ok(Math.max(...balances)-Math.min(...balances)<1,'各行最终库存应对齐')
   const first=group(warehouse)

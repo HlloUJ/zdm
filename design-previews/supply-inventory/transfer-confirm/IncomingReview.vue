@@ -2,6 +2,7 @@
 import Product from '../simple/Product.vue'
 import SiteComposition from '../simple/SiteComposition.vue'
 import { useAllocation } from '../list-transfer-multi/draft'
+import StorageName from '../list-transfer-multi/StorageName.vue'
 
 const b=useAllocation()
 // A new review is mounted after each edit. Each destination has one batch balance,
@@ -10,7 +11,7 @@ const groups=b.incoming.map(dest=>{
   const sources=b.out.flatMap(source=>{
     const parts=dest.rows.filter(row=>row.d.from===source.name)
     if(!parts.length) return []
-    return [{name:source.name,parts,quantity:parts.reduce((sum,r)=>sum+r.n,0)}]
+    return [{name:source.name,storage:source.storage,parts,quantity:parts.reduce((sum,r)=>sum+r.n,0)}]
   })
   const outbound=b.out.find(source=>source.name===dest.name)
   const before=b.before(dest.name)
@@ -45,13 +46,14 @@ const groups=b.incoming.map(dest=>{
             <th v-if="i===0" scope="rowgroup" :rowspan="sources.length">
               <div class="alloc-review-source">
                 <div class="alloc-review-origin">
-                  <span>{{dest.name}}</span>
-                  <span class="alloc-blue">+{{dest.amount}}</span>
+                  <StorageName :storage="dest.storage">
+                    <span class="alloc-blue">+{{dest.amount}}</span>
+                  </StorageName>
                 </div>
                 <div class="alloc-sub alloc-review-address" :title="dest.address">{{dest.address}}</div>
               </div>
             </th>
-            <td>{{source.name}}</td>
+            <td><StorageName :storage="source.storage"/></td>
             <td>
               <SiteComposition v-for="part in source.parts" :key="part.l.key" class="purchase-part" :position="part.l">
                 <template #quantity>
@@ -82,6 +84,15 @@ const groups=b.incoming.map(dest=>{
 .incoming-review col:nth-child(3) { width:18% }
 .incoming-review col:nth-child(4) { width:9% }
 .incoming-review col:nth-child(5) { width:28% }
+.incoming-review:has(td .alloc-storage) col:nth-child(1) { width:auto }
+.incoming-review:has(td .alloc-storage) col:nth-child(2) { width:180px }
+@media(max-width:940px) {
+  .incoming-review:has(td .alloc-storage) col:nth-child(2) { width:22% }
+}
+@media(min-width:1150px) {
+  .incoming-review:has(td .alloc-storage) col:nth-child(4) { width:82px }
+  .incoming-review:has(td .alloc-storage) col:nth-child(5) { width:26% }
+}
 .incoming-review tbody td { padding-block:12px }
 .incoming-review .route-amount { font:var(--td-font-mark-medium) }
 .part-amount { margin-left:6px; vertical-align:middle; font:var(--td-font-mark-medium) }

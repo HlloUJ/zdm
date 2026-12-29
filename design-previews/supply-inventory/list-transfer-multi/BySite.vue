@@ -8,6 +8,7 @@ import SiteComposition from '../simple/SiteComposition.vue'
 import { useAllocation } from './draft'
 import AddTarget from './AddTarget.vue'
 import Grid from './Grid.vue'
+import StorageName from './StorageName.vue'
 
 const b=useAllocation()
 const site=computed(()=>b.current)
@@ -40,7 +41,7 @@ const stockGroups=computed(()=>stockTypes.map(type=>({
       <div class="entry-heading">
         <div class="entry-identity">
           <div class="entry-name">
-            <h3 class="alloc-origin-title"><span v-for="(part,i) in b.originNames" :key="i">{{part}}</span></h3>
+            <h3 class="alloc-origin-title"><StorageName :storage="site.storage"/></h3>
           </div>
           <div class="site-address"><LocationIcon/><span>{{site.address || '暂未登记地址'}}</span></div>
         </div>

@@ -27,7 +27,7 @@
 
 ## 调出位置与数量校验
 
-供应商名称与货物存放地名称即使有相同的开头也分别显示。[调出位置详情](review/transfer-supplier-origin.png)中，上下两行分别显示「福建石材厂」和「福建石材厂仓库」。[调入位置卡片](review/transfer-supplier-target.png)的标题显示「福建石材厂 · 福建石材厂仓库」。详细地址仍在名称下方。
+[调出位置详情](review/transfer-supplier-origin.png)、[调入位置卡片](review/transfer-supplier-target.png)和[确认表的调入、调出地点](review/confirm-supplier.png)均分两行标明「供应商」和「货物存放地」。供应商名称保留原字号，货物存放地用次级字体展示全名。同一供应商的不同存放地独立汇总。
 
 [调出位置](review/transfer-origin.png)始终显示全名，悬停时不再弹出仓库地址。地址仍在中栏展示。弹框随位置名称和数量框所需宽度调整，桌面端左右各留至少 48 像素，窗口宽度不超过 991 像素时各留至少 16 像素。达到宽度上限后，长名称可换行，「数量超限」保持单行。
 

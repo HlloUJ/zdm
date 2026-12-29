@@ -10,7 +10,7 @@ const params=new URLSearchParams(location.search)
 export const plan = '08'
 export type Line = Position & { limit: number }
 export type Source = Balance & {
-  name: string; address: string; paidAvailable: number
+  name: string; address: string; storage: StorageName; paidAvailable: number
   limit: number; lines: Line[]; note: string
 }
 export type Drop = {
@@ -24,14 +24,21 @@ export const sameAddress = (a: string, b: string) => !!a && a.replace(/\s/g,'') 
 
 // Display the custodian and the full storage site without changing the warehouse
 // key used for balances, duplicate checks and numbered custom addresses.
-function storageNames(location:StorageSite, warehouse:string) {
-  if (location.place!=='供应商' || location.site==='其他') return [warehouse]
+export type StorageName = { site:string; supplier?:string; tenant?:string }
+function storageNames(location:StorageSite, warehouse:string):StorageName {
+  if (location.place!=='供应商') return {site:warehouse}
   const site=location.site || warehouse
   // Opening stock has no organisation key. Match its registered site and address.
   const custodian=location.organisation
     ? lookup(location.organisation)
     : organisations.find(org=>org.sites[site] && org.sites[site]===location.address)
-  return custodian ? [custodian.name,site] : [warehouse]
+  if (!custodian) return {site:warehouse}
+  if (custodian.kind==='租户') return site==='其他' ? {site:warehouse} : {site,tenant:custodian.name}
+  const prefix=custodian.name+' · '
+  return {
+    supplier:custodian.name,
+    site:site==='其他' && warehouse.startsWith(prefix) ? warehouse.slice(prefix.length) : site,
+  }
 }
 
 export function useDraft(product:Sku, example:boolean) {
@@ -65,7 +72,7 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
       ...row, limit:Math.max(0,Math.min(row.available,transferLimit(product,row))),
     }))
     return {
-      name:site.warehouse, address:site.first.address,
+      name:site.warehouse, address:site.first.address, storage:storageNames(site.first,site.warehouse),
       total:site.total, locked:site.locked, available:site.available,
       paidAvailable:sum(lines,l=>l.stockType===own ? l.available : 0),
       limit:sum(lines,l=>l.limit), lines, note:'',
@@ -94,8 +101,11 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
     return result
   })
   const name = (d:Drop) => destinations.value.get(d.id)??''
-  const originNames = computed(()=>storageNames(current.value.lines[0],current.value.name))
-  const targetLabel = (d:Drop) => storageNames(d.to,name(d)).join(' · ')
+  const targetStorage = (d:Drop) => storageNames(d.to,name(d))
+  const targetLabel = (d:Drop) => {
+    const { supplier,site }=targetStorage(d)
+    return supplier ? '供应商 '+supplier+'，货物存放地 '+site : name(d)
+  }
   const source = (d:Drop) => sites.find(s=>s.name===d.from)!
   const same = (s:Source|Line,to:Destination) =>
     ('warehouse' in s ? s.warehouse : s.name) === siteName(product,to) ||
@@ -133,7 +143,7 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
   const legs = computed(()=>drops.flatMap(d=>source(d).lines.filter(l=>qty(d,l)>0).map(l=>({d,l,n:qty(d,l)}))))
   const incoming = computed(()=>[...new Set(legs.value.map(({d})=>name(d)))].map(label=>{
     const rows = legs.value.filter(({d})=>name(d)===label)
-    return { name:label, address:rows[0].d.to.address, rows, amount:sum(rows,r=>r.n) }
+    return { name:label, address:rows[0].d.to.address, storage:targetStorage(rows[0].d), rows, amount:sum(rows,r=>r.n) }
   }))
   const before = (label:string) => count(product,b=>b.warehouse===label)
   const after = (label:string) => {
@@ -252,7 +262,7 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
     }
   }
   return reactive({ product,sites,unit,origin,current,attempted,checking,addingFrom,empty,
-    drops,shown,name,originNames,targetLabel,blocked,setAmount,assigned,causesOverflow,atSource,atTarget,sourceOverflow,
+    drops,shown,name,targetStorage,targetLabel,blocked,setAmount,assigned,causesOverflow,atSource,atTarget,sourceOverflow,
     overflow,total,paid,out,incoming,before,after,conflict,destination,openTarget,remove,invalid,review,save })
 }
 

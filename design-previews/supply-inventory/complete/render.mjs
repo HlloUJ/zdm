@@ -73,6 +73,27 @@ async function shot(name) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.screenshot({path:fileURLToPath(new URL(name+'.png', output)), animations:'disabled', caret:'hide'})
 }
+async function checkStorage(root,supplier,site) {
+  const fields=root.locator('.alloc-storage')
+  assert.deepEqual(await fields.locator(':scope > .alloc-sub, .storage-supplier > span:first-child').allInnerTexts(),
+    ['供应商',supplier,'货物存放地',site])
+  const visual=await fields.evaluate(group=>{
+    const [label,owner,place,name]=group.children
+    const rect=node=>node.getBoundingClientRect()
+    const secondary=getComputedStyle(name)
+    return {
+      separate:rect(place).top>=rect(label).bottom && rect(name).top>=rect(owner).bottom-1,
+      fullLine:rect(name).height<=parseFloat(secondary.lineHeight)+1 && rect(owner).height<=parseFloat(getComputedStyle(owner).lineHeight)+1,
+      aligned:Math.abs(rect(owner).left-rect(name).left)<1,
+      secondary:secondary.color===getComputedStyle(label).color &&
+        secondary.fontSize===getComputedStyle(label).fontSize &&
+        parseFloat(secondary.fontSize)<parseFloat(getComputedStyle(owner).fontSize),
+      fits:[group,...group.children].every(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1),
+    }
+  })
+  assert.deepEqual(visual,{separate:true,fullLine:true,aligned:true,secondary:true,fits:true})
+}
+
 async function add(site,supplier) {
   const editor = el('.alloc-editor:visible')
   await transfer.locator('[data-add-target]').click()
@@ -88,8 +109,9 @@ async function add(site,supplier) {
   await close(editor, '确认添加')
   await incoming.waitFor()
   const card=incoming.locator('[data-drop]').first()
-  const label=supplier ? supplier+' · '+site : site
-  assert.equal(await card.locator('.alloc-strong').innerText(),label)
+  const label=supplier ? '供应商 '+supplier+'，货物存放地 '+site : site
+  if (supplier) await checkStorage(card.locator('.alloc-strong'),supplier,site)
+  else assert.equal(await card.locator('.alloc-strong').innerText(),label)
   assert.equal(await card.getAttribute('aria-label'),label)
   if (!supplier) assert.equal(await card.locator('[data-target]').getAttribute('data-target'),site)
 }
@@ -104,12 +126,12 @@ async function supplierLocations() {
   await add(factory,supplier)
   assert.equal(await incoming.locator('.site-address').innerText(),address)
   assert.equal(await incoming.locator('[data-target]').getAttribute('data-target'),factory)
-  assert.equal(await incoming.getByRole('button',{name:'移除'+supplier+' · '+factory}).count(),1)
+  assert.equal(await incoming.getByRole('button',{name:'移除供应商 '+supplier+'，货物存放地 '+factory}).count(),1)
   await newest.first().blur()
   await shot('transfer-supplier-target')
   await newest.first().fill('1')
   await transfer.locator('[data-origin="'+factory+'"]').click()
-  assert.deepEqual(await title.locator('span').allInnerTexts(),[supplier,factory])
+  await checkStorage(title,supplier,factory)
   assert.equal(await transfer.locator('.alloc-origin .site-address span').innerText(),address)
   await add(other,supplier)
   await newest.first().blur()
@@ -117,6 +139,8 @@ async function supplierLocations() {
   for (const width of [1745,1024]) {
     await page.setViewportSize({width,height:860})
     await ready()
+    await checkStorage(title,supplier,factory)
+    await checkStorage(incoming,supplier,other)
     assert.ok(await transfer.locator('.alloc-origin-title, .alloc-identity .alloc-strong').evaluateAll(nodes=>
       nodes.length===2 && nodes.every(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1)))
   }
@@ -125,10 +149,21 @@ async function supplierLocations() {
   await review.waitFor()
   assert.deepEqual(await flow(factory),['25','+1','26','−1','25'])
   assert.deepEqual(await flow(supplier+' · '+other),['0','+1','1','0','1'])
+  for (const width of [1024,1745]) {
+    await page.setViewportSize({width,height:860})
+    await ready()
+    await checkStorage(receiver(factory).locator('th'),supplier,factory)
+    await checkStorage(receiver(supplier+' · '+other).locator('th'),supplier,other)
+    await checkStorage(review.locator('tr[data-source="'+factory+'"] td:first-of-type'),supplier,factory)
+    assert.equal(await receiver(factory).locator('.alloc-review-address').innerText(),address)
+    assert.equal(await receiver(factory).locator('.alloc-blue').innerText(),'+1')
+    assert.ok(await review.locator('.alloc-review-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  }
+  await shot('confirm-supplier')
   await close(review,'确认调拨')
   await click(actions(table),'调拨')
   await transfer.locator('[data-origin="'+factory+'"]').click()
-  assert.deepEqual(await title.locator('span').allInnerTexts(),[supplier,factory])
+  await checkStorage(title,supplier,factory)
   assert.equal(await transfer.locator('[data-origin]').count(),4)
   console.log('供应商和货物存放地完整显示，同名开头和同一供应商的不同仓库按原地点计数')
 }
