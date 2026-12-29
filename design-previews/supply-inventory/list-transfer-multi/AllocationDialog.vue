@@ -65,7 +65,7 @@ function finish(){
     </section>
   </AdminFormDialog>
   <AdminConfirmDialog v-else visible close-on-overlay-click function="submit" action="调拨" object-type="库存"
-    width="min(778px,94vw)" @close="b.checking=false" @cancel="b.checking=false" @confirm="finish">
+    width="min(944px,94vw)" @close="b.checking=false" @cancel="b.checking=false" @confirm="finish">
     <Review/>
   </AdminConfirmDialog>
 </template>

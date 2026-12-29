@@ -99,7 +99,7 @@ async function removeTarget(name) {
   assert.equal(await ui('[data-target="'+name+'"]').count(),0)
   assert.equal(await note.inputValue(),current)
 }
-async function pick(name,place=name===target?'装点猫仓库':'装点猫门店') {
+async function pick(name,place=[target,home].includes(name)?'装点猫仓库':'装点猫门店') {
   await editPlace(place)
   await editor.locator('[data-site] input').click()
   await selectOption(name)
@@ -241,12 +241,7 @@ async function checkAllocation() {
   assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['6','4'])
   assert.equal(await check.locator('[data-leg]').count(),5)
   assert.equal(await check.locator('[data-check="'+second+'"] [data-leg]').count(),2)
-  assert.match(await check.innerText(),/同车分批/)
-  assert.equal(await check.locator('[data-site-note]').count(),2)
-  for (const [site,value] of [[home,homeNote],[factory,factoryNote]]) {
-    assert.deepEqual(await check.locator('[data-site-note="'+site+'"] span').allInnerTexts(),[site,value])
-  }
-  assert.doesNotMatch(await check.innerText(),/不参与调出的门店/)
+  await checkReviewFrame()
   await modalButton(check,'取消').click()
   await dialog.waitFor()
   assert.deepEqual(await summary(),[2,2,5,5,10])
@@ -343,7 +338,7 @@ async function checkEdges(){
   await note.fill('仅中心仓备注')
   await go()
   assert.equal(await check.locator('[data-leg]').count(),2)
-  assert.equal(await check.locator('[data-site-note]').count(),1)
+  await checkReviewFrame()
   assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['3'])
   await modalButton(check,'取消').click()
   await removeTarget(target)
@@ -373,6 +368,94 @@ async function expectNewest(names) {
     '新增位置应完整显示在可滚动列表顶部 '+JSON.stringify(position))
   assert.ok(position.focused,'聚焦最新添加位置的第一个可录入数量框')
 }
+async function checkReviewFrame() {
+  await check.waitFor()
+  await ready()
+  const bounds=await check.evaluate(dialog=>{
+    const rect=dialog.getBoundingClientRect()
+    const nodes=[dialog,dialog.querySelector('.t-dialog__body'),dialog.querySelector('[data-review]')]
+    const footer=dialog.querySelector('.t-dialog__footer').getBoundingClientRect()
+    return {
+      height:Math.round(rect.height),
+      inside:rect.left>=0 && rect.top>=0 && rect.right<=innerWidth+1 && rect.bottom<=innerHeight+1,
+      overflow:nodes.map(el=>[el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]),
+      controls:dialog.querySelector('[data-review]').getBoundingClientRect().bottom<=footer.top+1
+    }
+  })
+  assert.ok(bounds.inside && bounds.controls && bounds.overflow.every(([w,h])=>w<=1&&h<=1),JSON.stringify(bounds))
+  assert.equal(await check.locator('table thead').count(),1)
+  assert.equal(await check.locator('[data-site-note]').count(),0)
+  assert.doesNotMatch(await check.innerText(),/备注|同车分批|已购买和未购买分别清点|分开清点|按调入地点分车装运|不参与调出的门店/)
+  return bounds.height
+}
+async function checkCompactReview() {
+  await open('finished/transfer-mixed',{width:1745,height:808},'stack')
+  const originalNote=await note.inputValue()
+  await ui('[data-add-target]').click()
+  await editPlace('供应商')
+  await editor.locator('[data-organisation] input').click()
+  await selectOption('福建石材厂')
+  await editor.locator('[data-site] input').click()
+  await selectOption('水头成品库')
+  await modalButton(editor,'确认添加').click()
+  await qtyAt(5,2).fill('1')
+  assert.deepEqual(await summary(),[2,3,6,5,11])
+  await go()
+  const names=[target,second,'福建石材厂 · 水头成品库']
+  const destinations=()=>check.locator('[data-check]').evaluateAll(nodes=>nodes.map(el=>el.dataset.check))
+  const totals=()=>check.locator('.sums b,.sums strong').allInnerTexts()
+  const height=await checkReviewFrame()
+  await shot('08-v13',check)
+  assert.deepEqual(await destinations(),names)
+  assert.deepEqual(await totals(),['2','3','11'])
+  assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['6','4','1'])
+  assert.deepEqual(await check.locator('.alloc-blue').allInnerTexts(),['+6 张','+4 张','+1 张'])
+  assert.equal(await check.locator('[data-leg]').count(),6)
+  assert.equal(await check.locator('[data-purchase-status]').count(),6)
+  assert.equal(await check.locator('.provider').count(),2)
+  assert.equal(await check.locator('.alloc-review-pages').count(),0)
+  assert.ok(height<=620,'三处调入应在一屏内紧凑展示')
+  console.log('08-B 三处调入、六条明细、合计 11 张，确认弹窗高度',height)
+  await page.setViewportSize({width:1024,height:728})
+  await checkReviewFrame()
+  assert.deepEqual(await destinations(),names)
+  await page.setViewportSize({width:1024,height:580})
+  const pager=check.locator('.alloc-review-pages')
+  await pager.waitFor()
+  await checkReviewFrame()
+  await shot('review-paged',check)
+  const first=await destinations()
+  await pager.getByText('2',{exact:true}).click()
+  await checkReviewFrame()
+  assert.deepEqual([...first,...await destinations()],names)
+  assert.deepEqual(await totals(),['2','3','11'])
+  await page.setViewportSize(desktop)
+  await pager.waitFor({state:'hidden'})
+  await checkReviewFrame()
+  assert.deepEqual(await destinations(),names)
+  await modalButton(check,'取消').click()
+  assert.equal(await note.inputValue(),originalNote)
+  assert.equal(await qtyAt(5,2).inputValue(),'1')
+  console.log('短视口分页无滚动，翻页保持整批合计，返回保留备注和数量')
+  for (const place of [home,store]) {
+    await add(place)
+    await ui('[data-drop]').first().locator('input').last().fill('1')
+  }
+  await go()
+  await checkReviewFrame()
+  await pager.waitFor()
+  const head=await destinations()
+  const legCount=await check.locator('[data-leg]').count()
+  await pager.getByText('2',{exact:true}).click()
+  await checkReviewFrame()
+  assert.deepEqual([...head,...await destinations()],[...names,home,store])
+  assert.equal(legCount+await check.locator('[data-leg]').count(),8)
+  assert.deepEqual(await totals(),['2','5','13'])
+  await modalButton(check,'取消').click()
+  assert.equal(await note.inputValue(),originalNote)
+  console.log('五处调入全部明细跨页可核对')
+}
+
 async function checkNewestStack() {
   await open('finished/transfer-mixed',{width:1745,height:808},'stack')
   await ui('.alloc-incoming[data-layout="stack"]').waitFor()
@@ -830,6 +913,18 @@ async function checkEntry() {
   await move.locator('[data-summary] strong').filter({hasText:'10'}).waitFor()
   assert.equal(await field.inputValue(),'2')
   await move.locator('.alloc-incoming[data-layout="table"]').waitFor()
+  await page.setViewportSize({width:1745,height:860})
+  await page.goto(new URL('compare.html#08-B/confirm',review).href)
+  const sample=panel.locator('[data-review]')
+  await sample.waitFor()
+  assert.equal(await el('select').inputValue(),'confirm')
+  assert.equal(await el('nav [aria-current]').getAttribute('data-layout'),'stack')
+  assert.deepEqual(await sample.locator('.sums b,.sums strong').allInnerTexts(),['2','3','11'])
+  assert.equal(await sample.locator('[data-check]').count(),3)
+  assert.equal(await sample.locator('[data-leg]').count(),6)
+  await panel.getByRole('button',{name:'取消',exact:true}).click()
+  await move.locator('.alloc-incoming[data-layout="stack"]').waitFor()
+  assert.equal(await move.locator('.alloc-note textarea').inputValue(),'已购买和未购买的货品分开清点')
   for(const previous of ['06','07','09','10']) {
     await page.goto(url+'?plan='+previous+'#finished/transfer-mixed')
     await ui('[data-plan="08"]').waitFor()
@@ -839,6 +934,7 @@ async function checkEntry() {
 
 try {
   await views()
+  await checkCompactReview()
   await checkAnnotatedViews()
   await checkNewestStack()
   await checkEntry()

@@ -54,6 +54,7 @@
       <option value="finished/transfer-mixed">多对多示例</option>
       <option value="split">一处调往多处</option>
       <option value="merge">多处调往一处</option>
+      <option value="confirm">调拨确认</option>
       <option value="finished/transfer">空白调拨</option>
       <option value="finished">从列表进入</option>
       <option value="parts/transfer-mixed">配件调拨</option>
@@ -75,13 +76,13 @@
   const tabs = [...document.querySelectorAll('nav a')]
   let view = 0
   function selectLayout() {
-    const selected = tabs.find(a => a.hash === location.hash) || tabs[0]
+    const selected = tabs.find(a => a.hash === location.hash.split('/')[0]) || tabs[0]
     for (const tab of tabs) {
       if (tab === selected) tab.setAttribute('aria-current','page')
       else tab.removeAttribute('aria-current')
     }
     const layout = selected.dataset.layout
-    const sample = ['split','merge'].includes(scene.value)
+    const sample = ['split','merge','confirm'].includes(scene.value)
     const url = 'index.html?plan=08' + (sample ? '&sample=' + scene.value : '') +
       (layout === 'pair' ? '' : '&layout=' + layout)
     const path = sample ? 'finished/transfer-mixed' : scene.value
@@ -94,11 +95,17 @@
     const {url,path} = selectLayout()
     frame.src = url + '&view=' + (++view) + '#' + path
   }
-  window.addEventListener('hashchange',selectLayout)
+  function openSample() {
+    const checking = location.hash.endsWith('/confirm')
+    if (checking) scene.value = 'confirm'
+    if (checking || !view) show()
+    else selectLayout()
+  }
+  window.addEventListener('hashchange',openSample)
   frame.addEventListener('load',selectLayout)
   document.querySelector('button').addEventListener('click',show)
   scene.addEventListener('change',show)
-  show()
+  openSample()
 </script>
 </body>
 </html>

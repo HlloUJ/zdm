@@ -2,21 +2,14 @@
 .alloc h3 { display:flex; align-items:center; gap:8px }
 .alloc :is(.alloc-title, .batch) { flex:none }
 .alloc-between { display:flex; align-items:center; justify-content:space-between; gap:var(--td-comp-margin-m) }
-.alloc-body, .alloc-scroll, .alloc-review, .alloc-editor .t-dialog__body {
+.alloc-body, .alloc-scroll, .alloc-editor .t-dialog__body {
   min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin
 }
 .alloc-scroll { min-width:0; min-height:110px; flex:1 1 0 }
 .alloc-blank { display:grid; place-items:center; flex:1 0 110px }
-.alloc-strong, .alloc-table strong { font:var(--td-font-mark-medium); color:var(--ink); overflow-wrap:anywhere }
+.alloc-strong { font:var(--td-font-mark-medium); color:var(--ink); overflow-wrap:anywhere }
 .alloc-sub, .alloc-max, .alloc .detail-secondary, .alloc-review .detail-secondary { color:var(--muted); font:var(--small) }
 .alloc-error { color:var(--td-error-color); font:var(--small) }
-.alloc-blue { color:var(--brand); margin-left:6px }
-.alloc-table { border-collapse:collapse; table-layout:fixed; width:100%; text-align:left; font:inherit; color:var(--ink) }
-.alloc-table :is(th,td) { padding:13px 12px; border-bottom:1px solid var(--rule); text-align:left; font:inherit; overflow-wrap:anywhere }
-.alloc-table thead { color:var(--muted); background:var(--td-bg-color-secondarycontainer) }
-.alloc-table thead th { padding-block:10px; font:var(--td-font-body-medium) }
-.alloc-table tbody th { font:var(--td-font-mark-medium) }
-.alloc-table .num { text-align:right; font-variant-numeric:tabular-nums }
 .alloc-amount { min-width:0 }
 .alloc-amount .error { display:block; white-space:normal }
 .alloc .alloc-max { white-space:nowrap; font-variant-numeric:tabular-nums }
@@ -171,20 +164,45 @@
   .alloc-incoming[data-layout="stack"] [data-balance]:only-child { display:block; max-width:var(--field-width) }
   .alloc-incoming[data-layout="stack"] [data-balance]:only-child label { max-width:none; margin-bottom:6px }
 }
-.alloc-review { max-height:calc(100dvh - 208px) }
-.alloc-section { margin-top:var(--td-comp-margin-l) }
-.alloc-receipt { padding:10px 14px; background:var(--td-bg-color-secondarycontainer); border-radius:var(--td-radius-default) }
-.alloc-receipt .alloc-strong { margin-block:2px }
-.alloc-review .alloc-table thead { background:transparent }
-.alloc-review .alloc-table :is(td,th) { padding:7px 12px }
-.alloc-review .alloc-table thead th:first-child { width:36% }
-.alloc-review .alloc-table thead th:last-child { width:22% }
-.alloc-confirm-notes { margin-top:var(--td-comp-margin-l) }
-.alloc-confirm-note {
-  display:grid; grid-template-columns: minmax(100px,24%) 1fr; gap:12px;
-  margin-top:6px; overflow-wrap:anywhere; white-space:pre-wrap; align-items:baseline
+.alloc-review-summary {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:12px 20px; margin-bottom:20px
 }
-.alloc-review .batch { margin-top:12px; padding-top:10px; border-top:1px solid var(--rule) }
+.alloc-review-summary .sums { white-space:nowrap }
+.alloc-table {
+  width:100%; border-collapse:collapse; table-layout:fixed; color:var(--ink);
+  font:inherit; font-variant-numeric:tabular-nums; text-align:left
+}
+.alloc-table col:nth-child(1) { width:30% }
+.alloc-table col:nth-child(2) { width:18% }
+.alloc-table col:nth-child(3) { width:24% }
+.alloc-table col:nth-child(4) { width:12% }
+.alloc-table col:nth-child(5) { width:16% }
+.alloc-table :is(th,td) {
+  padding:10px 12px; text-align:left; vertical-align:middle;
+  font:inherit; overflow-wrap:anywhere
+}
+.alloc-table thead { color:var(--muted); background:var(--td-bg-color-secondarycontainer) }
+.alloc-table thead th { font:var(--td-font-body-medium) }
+.alloc-table tbody { border-bottom:1px solid var(--td-component-stroke) }
+.alloc-table tbody tr + tr td { border-top:1px solid var(--td-bg-color-secondarycontainer) }
+.alloc-table tbody th { padding-block:12px; font:var(--td-font-mark-medium) }
+.alloc-table .num { text-align:right }
+.alloc-review-target { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 10px }
+.alloc-blue { color:var(--brand); white-space:nowrap }
+.alloc-review-address {
+  margin-top:4px; text-wrap:balance; display:-webkit-box;
+  -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden
+}
+.alloc-review-change { display:flex; align-items:center; justify-content:flex-end; gap:6px; white-space:nowrap }
+.alloc-review-change svg { flex:none; color:var(--muted) }
+.alloc-review-change b { font:var(--td-font-mark-medium) }
+.alloc-review-pages { display:flex; justify-content:flex-end; margin-top:14px }
+.alloc-review-pages .t-pagination { width:auto }
+@media(max-width:900px), (max-height:680px) {
+  .alloc-table :is(th,td), .alloc-table tbody th { padding:7px 8px }
+  .alloc-review-summary { margin-bottom:12px }
+}
 .alloc-from { display:flex; margin-bottom:20px; color:var(--td-text-color-secondary); gap:24px }
 .alloc-from span { color:var(--td-text-color-primary) }
 .alloc-destination { width:100%; min-width:0 }
@@ -227,5 +245,4 @@
   .alloc .alloc-split .entry-panel { overflow:visible; padding-inline:0; border:0 }
   .alloc .alloc-title { flex-wrap:wrap; margin-top:20px }
   .alloc .alloc-scroll { flex:auto }
-  .alloc-review .alloc-between { flex-wrap:wrap }
 }

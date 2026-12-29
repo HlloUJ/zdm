@@ -4,7 +4,7 @@ import { distribution } from '../simple/distribution'
 import { count, own, type Sku } from '../simple/stock'
 import { transferLimit, transferStock } from '../simple/transfer'
 import { siteName, type Destination } from '../simple/receive'
-import { ownSites } from '../receipt/locations'
+import { lookup, ownSites, providerKey } from '../receipt/locations'
 
 const params=new URLSearchParams(location.search)
 export const plan = '08'
@@ -70,7 +70,6 @@ export function useDraft(product:Sku, example:boolean) {
   const total = computed(()=>sum(lines,assigned))
   const paid = computed(()=>sum(lines.filter(l=>l.stockType===own),assigned))
   const out = computed(()=>sites.filter(s=>atSource(s)>0))
-  const noted = computed(()=>out.value.filter(s=>s.note.trim()))
   const legs = computed(()=>drops.flatMap(d=>source(d).lines.filter(l=>qty(d,l)>0).map(l=>({d,l,n:qty(d,l)}))))
   const incoming = computed(()=>[...new Set(legs.value.map(({d})=>name(d)))].map(label=>{
     const rows = legs.value.filter(({d})=>name(d)===label)
@@ -164,7 +163,18 @@ export function useDraft(product:Sku, example:boolean) {
     checking.value=false
     return true
   }
-  return reactive({ product,sites,unit,noted,origin,current,attempted,checking,addingFrom,empty,
+  // The confirmation bookmark reproduces the three-destination review example.
+  if (exampleMode==='confirm') {
+    const org=lookup(providerKey('供应商','福建石材厂'))
+    const site='水头成品库'
+    const line=lines.find(l=>l.warehouse==='福建石材厂仓库' && l.stockType===own && left(l)>0)
+    if (org?.sites[site] && line) {
+      const d=add(line.warehouse,{place:'供应商',organisation:org.key,site,address:org.sites[site]})
+      d.amounts[line.key]='1'
+      review()
+    }
+  }
+  return reactive({ product,sites,unit,origin,current,attempted,checking,addingFrom,empty,
     drops,shown,name,blocked,left,allowance,atSource,atTarget,sourceOverflow,
     overflow,total,paid,out,incoming,before,after,conflict,destination,openTarget,remove,invalid,review,save })
 }
