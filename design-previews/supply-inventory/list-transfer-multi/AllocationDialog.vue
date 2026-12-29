@@ -9,7 +9,7 @@ import TargetEditor from './TargetEditor.vue'
 import BySite from './BySite.vue'
 import Review from './Review.vue'
 
-const props=defineProps<{product:Sku;example:boolean;draft?:ReturnType<typeof useDraft>}>()
+const props=defineProps<{product:Sku;example:boolean;draft?:ReturnType<typeof useDraft>;reviewWidth?:string}>()
 const emit=defineEmits<{close:[]}>()
 const b=props.draft ?? useDraft(props.product,props.example)
 provide(draftKey,b)
@@ -66,7 +66,7 @@ function finish(){
     </section>
   </AdminFormDialog>
   <AdminConfirmDialog v-else visible close-on-overlay-click function="submit" action="调拨" object-type="库存"
-    width="min(944px,94vw)" @close="b.checking=false" @cancel="b.checking=false" @confirm="finish">
+    :width="props.reviewWidth ?? 'min(944px,94vw)'" @close="b.checking=false" @cancel="b.checking=false" @confirm="finish">
     <slot name="review"><Review/></slot>
   </AdminConfirmDialog>
 </template>
