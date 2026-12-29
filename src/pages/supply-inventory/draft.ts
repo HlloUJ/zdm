@@ -1,6 +1,7 @@
 import { computed, reactive } from 'vue'
 import { count, type Sku } from './stock'
 import { useReceiptBatch, type ReceiptRow, type Portion } from './receiptBatch'
+import { positiveQuantity } from './positiveQuantity'
 import type { Inbound } from './receive'
 
 export const fields = [
@@ -9,6 +10,7 @@ export const fields = [
 ] as const
 
 export function quantity(part: Portion) {
+  if (!positiveQuantity.test(String(part.quantity))) return 0
   const n = Number(part.quantity)
   return n > 0 && Number.isSafeInteger(n) ? n : 0
 }

@@ -13,6 +13,7 @@ import { hasPermission } from '@/services/adminPermissions'
 import { inventoryLinks, type InventoryKind } from '@/services/supplyInventoryPages'
 import { listInventory, inventoryDetail, changeInventory, type Action, type InventoryLine } from '@/services/supplyInventory'
 import Product from './Product.vue'
+import PurchaseDialog from './PurchaseDialog.vue'
 import StockOperation from './StockOperation.vue'
 import LocationReceipt from './LocationReceipt.vue'
 import ReceiptDialog from './ReceiptDialog.vue'
@@ -223,6 +224,7 @@ provide(inventoryKey,{can,save,saving})
   <ReceiptDialog v-if="modal?.action==='列表入库'" :product="modal.p" @save="receive" @close="closeModal"/>
   <LocationReceipt v-else-if="modal?.action==='入库'" :product="modal.p" :position="modal.position"
     @save="receive" @close="closeModal"/>
+  <PurchaseDialog v-else-if="modal?.action==='购买变更'" :product="modal.p" :position="modal.position" @close="closeModal"/>
   <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :position="modal.position" @close="closeModal"/>
 </template>
 

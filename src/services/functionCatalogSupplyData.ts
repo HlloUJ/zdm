@@ -245,6 +245,7 @@ export const supplyInventoryModule: FunctionModule = {
         { label: '出库', value: permissionPrefix + '.outbound' },
         { label: '调拨', value: permissionPrefix + '.transfer' },
         { label: '盘点', value: permissionPrefix + '.count' },
+        { label: '购买变更', value: permissionPrefix + '.purchase-change' },
         { label: '锁定订单', value: permissionPrefix + '.orders' },
         { label: '库存变动记录', value: permissionPrefix + '.history' },
       ],

@@ -1352,7 +1352,7 @@
       "basis": "供应链独立库存及其锁定和变动明细，存储地点和订单门店均为快照，不随单店退出删除"
     },
     "supply_inventory_changes": {
-      "columns": ["action", "balance_id", "id", "note", "operated_at", "operator_account_id", "operator_name", "product_kind", "provider_name", "site_after", "site_before", "site_name", "sku_id", "target_after", "target_before", "target_id", "target_name"],
+      "columns": ["action", "balance_id", "id", "note", "operated_at", "operator_account_id", "operator_name", "product_kind", "provider_name", "purchase_quantity", "purchased_before", "site_after", "site_before", "site_name", "sku_id", "target_after", "target_before", "target_id", "target_name"],
       "disposition": "shared",
       "basis": "供应链独立库存及其锁定和变动明细，存储地点和订单门店均为快照，不随单店退出删除"
     },

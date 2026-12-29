@@ -2334,6 +2334,7 @@
         "click → $emit('operate','入库',position)": "view",
         "click → $emit('operate','出库',position)": "view",
         "click → $emit('operate','盘点',position)": "view",
+        "click → $emit('operate','购买变更',position)": "view",
         "click → $emit('transfer',position)": "view"
       }
     },
@@ -2345,7 +2346,7 @@
       }
     },
     "src/pages/supply-inventory/MovementTable.vue": {
-      "script": "cfea0cac40be561df65d33dd0be52845c176fd3894f2175f74b305482aa6ceb5",
+      "script": "23dc623f4ae61da618783f1896e30886544a1d6a8b85350bb39f4ad39821918b",
       "actions": {
         "change → panel.draft.period=$event?.length ? $event.join('|') : undefined": "query"
       }
@@ -2364,12 +2365,25 @@
       "script": "a3822f5cb11e8a2bb88a28b2cf4026b731cd67b046d8bf236ec6e644e090d1d7",
       "actions": {}
     },
+    "src/pages/supply-inventory/ProviderField.vue": {
+      "script": "fefa808c4adbe35208ee89282aecb3cfab949a485b00ab83ef8b8398efa473e2",
+      "actions": {}
+    },
+    "src/pages/supply-inventory/PurchaseDialog.vue": {
+      "script": "e2e315272e67b1f29069d6c780ae1dfd8e24ad02dfff4d1ab51d8b9ce0f7ffc7",
+      "actions": {
+        "close → emit('close')": "view",
+        "confirm → confirm": "single",
+        "input → guardQuantity($event, fields.quantity)": "form",
+        "paste → guardPositivePaste": "view"
+      }
+    },
     "src/pages/supply-inventory/PurchaseStatus.vue": {
       "script": "319f379154db0bc524b136fc390bbd6fdc849dcfca6f7fa4e277ed0d897a0a1c",
       "actions": {}
     },
     "src/pages/supply-inventory/ReceiptDialog.vue": {
-      "script": "7cad83ce612b18e4943681a71760c9dd2c562a38569e779bd5523559c0dc8a72",
+      "script": "e162d36c8d164885f9d0ce4d2e8b08ed283196afc4586e0494e34c341978631c",
       "actions": {
         "add → finishAdd": "form",
         "click → adding = true": "view",
@@ -2378,15 +2392,19 @@
         "close → closeAdd": "view",
         "close → emit('close')": "view",
         "confirm → submit": "@transaction",
+        "input → guardQuantity($event, String(current[field.key].quantity ?? ''))": "form",
         "keydown → move($event, row)": "view",
-        "update:model-value → fill(current,field.key,$event)": "form"
+        "paste → guardPositivePaste": "view",
+        "update:value → fill(current,field.key,$event)": "form"
       }
     },
     "src/pages/supply-inventory/ReceiptForm.vue": {
-      "script": "2d81e4d64b7180bc5b84b5df0b2f35e20c38e014d9a6a2f160638712dd8c48ed",
+      "script": "97faec25b02d5ff627debe2b32250bf9a238b76e9da91b712cbbcba23980d5a4",
       "actions": {
         "close → emit('close')": "view",
-        "confirm → confirm": "single"
+        "confirm → confirm": "single",
+        "input → guardQuantity($event, String(draft.quantity ?? ''))": "form",
+        "paste → guardPositivePaste": "view"
       }
     },
     "src/pages/supply-inventory/SiteComposition.vue": {
@@ -2397,6 +2415,10 @@
       "script": "0e5c19fbcb6d111010ab638078e27dde3323bdaada85d62d5fe70dbec1c0556e",
       "actions": {}
     },
+    "src/pages/supply-inventory/StockCounts.vue": {
+      "script": "b5e09f9feea4f183380a4adce86518f5efdd512c7b3f3b7d88a4230848445b08",
+      "actions": {}
+    },
     "src/pages/supply-inventory/StockDetail.vue": {
       "script": "aa75e85e267b76ab9c44ae31ba423d5c6efc22f1de8a5e625d5960644bb577c3",
       "actions": {
@@ -2404,7 +2426,7 @@
       }
     },
     "src/pages/supply-inventory/StockOperation.vue": {
-      "script": "aa25df2584f899ba89094901c5264779fefa684b8f0b54827e43d23d699846a1",
+      "script": "1d32f7ebcc2ff4cd055059db286bea22d5f6f830596d9617b43422233497aaaf",
       "actions": {
         "close → emit('close')": "view",
         "confirm → confirm": "single",
@@ -2432,7 +2454,7 @@
       }
     },
     "src/pages/supply-inventory/index.vue": {
-      "script": "a6f4824e94f1e4aec34e6802b3ddea0e530304ade2de3e064b22f81d4be2b293",
+      "script": "d6bdeb367572d12e131b7d69694d5cc6667c171633be36984282cf5bd0247f7f",
       "actions": {
         "change → changeSection": "view",
         "click → clearQuery": "query",
@@ -2565,14 +2587,14 @@
     "src/pages/finished-stock/shared/finishedStockPayload.ts": "4d94aa8327c99caee72ebd87896e7d6b6e4e7c8a6004061ef87de0462814693a",
     "src/pages/finished-stock/shared/finishedStockSpecRows.ts": "d76ddf54b025943bcf83f29354f1e630fde2a3449d8fa56199b49c437bb9a42c",
     "backend/src/main/java/com/zdm/platform/inventory/SupplyAvailability.java": "2f353560247e70498e6bb3364dd82e06418e9e6af1d4e2f12972694dc324b2d0",
-    "src/services/supplyInventory.ts": "6860b0c4ddbd446feec2a57f63503a1e2b7fdef13be5161f7a352278f56d8815",
+    "src/services/supplyInventory.ts": "652e52e0bdd7b30509235e73aea49c52f15705493aedb4c2ccbe58914c070968",
     "src/services/supplyInventoryPages.ts": "85e31d18111144462a47b762d8216ba7f97c35be5434a3621b291d1dd5e1c1d7",
-    "src/pages/supply-inventory/detail.ts": "919f8df9c4279ee000600ac88c06b791b87843bfa919749ff8da4ef4f36a026a",
+    "src/pages/supply-inventory/detail.ts": "0663e94b4245eae9b4cf0e06ba08d6cbed7f77dc46c39d33653aa8aa4e112af3",
     "src/pages/supply-inventory/detailState.ts": "4512dd874dff98ee36f9bc61d94ec8a7d711dc90dc5a2649f25b25fe971d6b0e",
     "src/pages/supply-inventory/distribution.ts": "f3f43351ee77812815730830709353d96133a07517e515a13943cfdd0aa9aa5c",
-    "src/pages/supply-inventory/draft.ts": "10339b221dc7aa26a91e7a577e30cab580e4e8447083b7b6a8b1d077cb9b278a",
+    "src/pages/supply-inventory/draft.ts": "2de4381b3e68b9e216daa155b570ba39e936dea31431d55fec53389ffedcb49e",
     "src/pages/supply-inventory/locations.ts": "0a7bf0b6168b386d39a50fe37b6b7c48f8bc6812e801ed85ff9019aa0e8fae6b",
-    "src/pages/supply-inventory/positiveQuantity.ts": "6b226b0e9a1bfaa7d31c1a474f85244c547289e3060da78ad1eca7d858c9040a",
+    "src/pages/supply-inventory/positiveQuantity.ts": "25c465f410444153bd9700f283aac51459d0bec2a2aa6d9c03273ce60c489ab1",
     "src/pages/supply-inventory/receiptBatch.ts": "5df1bd45c4a588999af0a416fb94690afaf5224fa31d0bf8f54c22730fa84b41",
     "src/pages/supply-inventory/receive.ts": "c8abe6703f7d3ef02c8b4395393127481ed1abf8c573e72b30fb5568300985a3",
     "src/pages/supply-inventory/stock.ts": "7c69195ee7a8faf6433107be7bafffc397924370a6c587baa533520718c3c9f9",

@@ -65,6 +65,11 @@ function actionLabel(action:string,position:Position) {
                   v-if="can('count')" :data-stocktake="site.warehouse" :data-source="position.key"
                   :aria-label="actionLabel('盘点',position)" aria-haspopup="dialog"
                   @click.prevent="$emit('operate','盘点',position)">盘点</t-link>
+                <t-link v-if="can('purchase-change')" :theme="buttonTheme('edit')" hover="color" href="#"
+                  :data-convert="site.warehouse" :data-source="position.key"
+                  :disabled="position.total<=0" :aria-disabled="position.total<=0" aria-haspopup="dialog"
+                  :aria-label="actionLabel('购买变更',position)" :title="position.total<=0?'该明细没有可变更库存':undefined"
+                  @click.prevent="$emit('operate','购买变更',position)">购买变更</t-link>
               </t-space>
             </td>
           </tr>
@@ -111,7 +116,7 @@ table {
   font-variant-numeric:tabular-nums;
 }
 .measure { width:clamp(100px,16cqi,180px); }
-.action { width:clamp(192px,20cqi,220px); }
+.action { width:clamp(260px,25cqi,292px); }
 td, th { padding:0; vertical-align:middle; text-align:right; }
 td:first-child { text-align:left; padding-inline-end:var(--td-comp-paddingLR-s); }
 td:last-child { text-align:center; white-space:nowrap; }
@@ -134,7 +139,7 @@ td:last-child { text-align:center; white-space:nowrap; }
 @container (max-width:640px) {
   .site-card { --site-action-gap:var(--td-comp-margin-s); }
   .measure { width:clamp(54px,11cqi,72px); }
-  .action { width:clamp(156px,36cqi,180px); }
+  .action { width:clamp(216px,40cqi,248px); }
 }
 @container (max-width:483px) {
   table, thead, tbody, tfoot { display:block; }

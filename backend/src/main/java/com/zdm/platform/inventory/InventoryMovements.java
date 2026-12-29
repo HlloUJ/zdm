@@ -41,6 +41,7 @@ public class InventoryMovements {
       case "出库" -> "outbound";
       case "调拨" -> "transfer";
       case "盘点" -> "count";
+      case "购买变更" -> "purchase-change";
       default -> throw new IllegalArgumentException("请选择库存操作");
     };
     Kind kind = inventory.authorize(resource, permission);
@@ -76,6 +77,10 @@ public class InventoryMovements {
       } else {
         var source = entries.stream().filter(b -> Objects.equals(b.id(), line.balanceId)).findFirst()
             .orElseThrow(() -> new OperationBlockedException("库存明细已变化，请刷新后重试"));
+        if (command.action.equals("购买变更")) {
+          changePurchase(kind, sku, source, line, quantity, note);
+          continue;
+        }
         boolean count = command.action.equals("盘点");
         if (!count && quantity > source.quantity() - source.locked()) {
           throw new OperationBlockedException("数量不能超过可售库存");
@@ -94,8 +99,60 @@ public class InventoryMovements {
     var balances = inventory.balances(kind, List.of(sku));
     long total = balances.stream().mapToLong(Balance::quantity).sum();
     long held = balances.stream().mapToLong(Balance::locked).sum();
-    if (!command.action.equals("调拨")) syncCatalog(kind, product.productId(), sku, total);
+    if (receipt || command.action.equals("盘点") || command.action.equals("出库")) {
+      syncCatalog(kind, product.productId(), sku, total);
+    }
     return new Result(total, total - held);
+  }
+
+  private void changePurchase(Kind kind, long sku, Balance source, Line line, int quantity, String note) {
+    if (line.siteRef != null || line.custodian != null || line.address != null || line.purchased != null) {
+      throw new IllegalArgumentException("购买变更不能指定其他地点或购买方向");
+    }
+    if (quantity > source.quantity()) throw new OperationBlockedException("本次最多可变更 " + source.quantity());
+    boolean purchased = source.providerKey().isEmpty();
+    if (!purchased && !Objects.toString(line.providerKey, "").isEmpty()) {
+      throw new IllegalArgumentException("转为已购买无需选择供应商");
+    }
+    var provider = purchased ? directory.load(guard.identity()).provider(line.providerKey)
+        : new InventoryDirectory.Party("", "", "");
+    var target = ensure(kind, sku, source.site(), provider.key(), provider.name());
+    var from = adjust(kind, sku, source, -quantity);
+    var to = adjust(kind, sku, target, quantity);
+    int free = Math.max(0, source.quantity() - source.locked());
+    if (quantity > free) moveHolds(source.id(), target.id(), quantity - free);
+    // A purchase change has one location, one unchanged location total and an unsigned quantity.
+    var actor = guard.identity();
+    jdbc.update("""
+        INSERT INTO supply_inventory_changes(product_kind,sku_id,balance_id,target_id,action,
+          purchase_quantity,purchased_before,provider_name,site_name,site_before,site_after,
+          note,operator_account_id,operator_name,operated_at)
+        VALUES(?,?,?,?,'购买变更',?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))
+        """, kind.key, sku, source.id(), target.id(), quantity, purchased,
+        purchased ? provider.name() : source.provider(), source.site().name(), from.before(), to.after(),
+        note, actor.accountId(), actor.displayName());
+  }
+
+  // The order and its reserved quantity stay intact. Only the inventory allocation changes.
+  private void moveHolds(long from, long to, int remainder) {
+    record Hold(long id, String order, String store, String owner, String phone, int quantity) {}
+    var holds = jdbc.query("""
+        SELECT id,order_no,order_store,responsible,phone,quantity FROM supply_inventory_holds
+        WHERE balance_id=? ORDER BY id FOR UPDATE
+        """, (r, i) -> new Hold(r.getLong(1), r.getString(2), r.getString(3), r.getString(4),
+            r.getString(5), r.getInt(6)), from);
+    for (var hold : holds) {
+      int moved = Math.min(hold.quantity(), remainder);
+      jdbc.update("""
+          INSERT INTO supply_inventory_holds(balance_id,order_no,order_store,responsible,phone,quantity)
+          VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE quantity=quantity+?
+          """, to, hold.order(), hold.store(), hold.owner(), hold.phone(), moved, moved);
+      if (moved == hold.quantity()) jdbc.update("DELETE FROM supply_inventory_holds WHERE id=?", hold.id());
+      else jdbc.update("UPDATE supply_inventory_holds SET quantity=quantity-? WHERE id=?", moved, hold.id());
+      remainder -= moved;
+      if (remainder == 0) return;
+    }
+    throw new OperationBlockedException("锁定库存已变化，请刷新后重试");
   }
 
   private Site destination(Line line, List<Balance> entries, Options options) {

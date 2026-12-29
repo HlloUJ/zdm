@@ -35,7 +35,7 @@ public class SupplyInventoryService {
                  String provider, int quantity, int locked) {}
   record Hold(long balanceId, String number, String store, String responsible, String phone, int quantity) {}
   record Change(long id, String action, String warehouse, int before, int after, String provider,
-                String target, int targetBefore, int targetAfter, String note, String operator, long time) {}
+                Integer purchaseQuantity, Boolean purchasedBefore, String target, int targetBefore, int targetAfter, String note, String operator, long time) {}
   record Page<T>(List<T> records, long total, int page) {}
   record Snapshot(Page<Product> products, Map<Long, String> photos, List<Balance> balances,
                   List<Hold> holds, InventoryDirectory.Options directory) {}
@@ -138,7 +138,8 @@ public class SupplyInventoryService {
     Product product = requireProduct(kind, sku, false);
     return snapshot(kind, new Page<>(List.of(product), 1, 1),
         !receipt && guard.hasPermission(kind.prefix + "orders"),
-        receipt || guard.hasPermission(kind.prefix + "transfer") || guard.hasPermission(kind.prefix + "inbound"));
+        receipt || guard.hasPermission(kind.prefix + "transfer") || guard.hasPermission(kind.prefix + "inbound")
+            || guard.hasPermission(kind.prefix + "purchase-change"));
   }
 
   private Snapshot snapshot(Kind kind, Page<Product> page, boolean showOrders, boolean showOptions) {
@@ -188,6 +189,7 @@ public class SupplyInventoryService {
     var rows = jdbc.query("SELECT *" + sql + " ORDER BY id DESC LIMIT :size OFFSET :offset", args,
         (r, i) -> new Change(r.getLong("id"), r.getString("action"), r.getString("site_name"),
             r.getInt("site_before"), r.getInt("site_after"), r.getString("provider_name"),
+            r.getObject("purchase_quantity", Integer.class), r.getObject("purchased_before", Boolean.class),
             r.getString("target_name"), r.getInt("target_before"), r.getInt("target_after"),
             r.getString("note"), r.getString("operator_name"),
             r.getObject("operated_at", LocalDateTime.class).toInstant(ZoneOffset.UTC).toEpochMilli()));

@@ -26,13 +26,14 @@ export interface Snapshot {
   holds: Allocation[];
   directory: DirectoryData | null;
 }
-export type Action = '入库' | '出库' | '盘点' | '调拨';
+export type Action = '入库' | '出库' | '盘点' | '调拨' | '购买变更';
 export interface InventoryLine {
   quantity: number; note: string; siteRef?: string; custodian?: string;
   address?: string; balanceId?: number; purchased?: boolean; providerKey?: string;
 }
 export interface Movement {
   id: number; action: Action; warehouse: string; before: number; after: number; provider: string;
+  purchaseQuantity: number | null; purchasedBefore: boolean | null;
   target: string | null; targetBefore: number; targetAfter: number; note: string; operator: string; time: number;
 }
 const endpoint = (kind: InventoryKind) => '/admin/supply-inventory/' + kind;

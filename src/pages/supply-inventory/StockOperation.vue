@@ -15,7 +15,7 @@ import LocationAddress from './LocationAddress.vue'
 import SiteComposition from './SiteComposition.vue'
 import Product from './Product.vue'
 
-const props=defineProps<{p:Sku; action:Exclude<Operation,'入库'>; position:Position}>()
+const props=defineProps<{p:Sku; action:Exclude<Operation,'入库'|'购买变更'>; position:Position}>()
 provide(directoryKey, props.p.directory)
 const emit=defineEmits<{close:[]}>()
 const {save,saving}=inject(inventoryKey)!

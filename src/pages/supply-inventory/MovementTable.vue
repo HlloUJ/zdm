@@ -12,7 +12,7 @@ import PurchaseStatus from './PurchaseStatus.vue'
 const props=defineProps<{compact:boolean;narrow:boolean}>()
 const {info,panel,scope}=useWorkspace()
 const typeTags={
-  入库:{theme:'success'},出库:{theme:'danger'},调拨:{theme:'primary'},盘点:{color:'#006b82'},
+  入库:{theme:'success'},出库:{theme:'danger'},调拨:{theme:'primary'},盘点:{color:'#006b82'},购买变更:{color:'#7232d1'},
 } satisfies Record<Movement['action'],Pick<TagProps,'theme'|'color'>>
 const fields=[
   {key:'period',label:'变动时间'},
@@ -56,13 +56,16 @@ const dates=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'nume
 const rows=computed(()=>changes.value.map(change=>{
   const {action:type,operator:by,provider,id}=change
   const [day,time]=dates.format(change.time).split(' ')
+  const states = type==='购买变更'
+    ? (change.purchasedBefore ? [own,external] : [external,own])
+    : [provider ? external : own]
   const sites=[{warehouse:change.warehouse,siteBefore:change.before,siteAfter:change.after}]
   if (change.target) sites.push({warehouse:change.target,siteBefore:change.targetBefore,siteAfter:change.targetAfter})
   return sites.map((site,i)=>({
     ...site,index:id,key:id+'-'+i,day,time,type,by,tag:typeTags[type],provider,
-    stockType:provider?external:own,note:i===sites.length-1?change.note:'',
+    states,note:i===sites.length-1?change.note:'',
     direction:type==='调拨'?(i===0?'调出':'调入'):'',
-    quantity:signed(site.siteAfter-site.siteBefore),
+    quantity:type==='购买变更'?change.purchaseQuantity:signed(site.siteAfter-site.siteBefore),
   }))
 }))
 const notedRows=computed(()=>rows.value.flat().filter(row=>row.note).map(row=>row.key))
@@ -103,7 +106,12 @@ const columns=computed<PrimaryTableCol[]>(()=>[
       <div v-if="row.provider" class="detail-secondary">供货方 · {{row.provider}}</div>
     </template>
     <template #party="{row}">
-      <PurchaseStatus :type="row.stockType"/>
+      <div class="purchase-flow" data-purchase-flow>
+        <div v-for="(type,index) in row.states" :key="type" class="movement-line">
+          <span v-if="row.type==='购买变更'" class="detail-secondary" data-purchase-stage>{{index===0?'变更前':'变更后'}}</span>
+          <PurchaseStatus :type="type"/>
+        </div>
+      </div>
     </template>
     <template #delta="{row}">
       <span data-delta :class="{'delta-in':row.siteAfter>row.siteBefore}">{{row.quantity}}</span>

@@ -64,7 +64,7 @@ class SupplyInventoryApiTest extends SpringContainerTestSupport {
   private void setup(String kind) {
     var p = prefix(kind);
     as("supply-chain", "self", p+"view", p+"detail", p+"inbound", p+"outbound",
-        p+"count", p+"transfer", p+"history", p+"orders");
+        p+"count", p+"transfer", p+"purchase-change", p+"history", p+"orders");
     jdbc.update("INSERT INTO " + kind + "_products(id,name,sku,source_status,status,created_by_account_id,total_stock)"
         + " VALUES(98000,'库存样品','inventory-98000','warehouse','warehouse',1,0)");
     jdbc.update("INSERT INTO " + kind + "_product_variants(id," + kind + "_product_id,variant_label,stock,spec_deleted)"
@@ -152,6 +152,90 @@ class SupplyInventoryApiTest extends SpringContainerTestSupport {
     mvc.perform(get(API + kind)).andExpect(status().isForbidden());
     synced(kind,0,0);
   }
+  private long position(String kind, String supplier) {
+    return jdbc.queryForObject("""
+        SELECT id FROM supply_inventory_balances
+        WHERE product_kind=? AND sku_id=98001 AND site_ref='warehouse:98001' AND provider_ref=?
+        """, Long.class, kind, supplier);
+  }
+
+  private org.springframework.test.web.servlet.ResultActions convert(String kind, long balance, int amount, String supplier)
+      throws Exception {
+    return save(kind, """
+        {"action":"购买变更","revision":%d,"lines":[
+          {"balanceId":%d,"quantity":%d,"providerKey":"%s","note":"整批预留"}]}
+        """.formatted(revision(kind), balance, amount, supplier));
+  }
+
+  private void allocation(long id, int quantity, int held) {
+    assertThat(jdbc.queryForObject("SELECT quantity FROM supply_inventory_balances WHERE id=?", Integer.class, id))
+        .isEqualTo(quantity);
+    assertThat(jdbc.queryForObject("""
+        SELECT COALESCE(SUM(quantity),0) FROM supply_inventory_holds
+        WHERE balance_id=? AND order_no='XS88' AND order_store='泉州旗舰店'
+        """, Integer.class, id)).isEqualTo(held);
+  }
+
+  @ParameterizedTest @ValueSource(strings={"finished","accessory"})
+  void purchaseChangePreservesPhysicalStockAndEveryReservation(String kind) throws Exception {
+    setup(kind);
+    String supplier = "supplier:98003";
+    save(kind, """
+        {"revision":0,"action":"入库","lines":[
+          {"siteRef":"warehouse:98001","purchased":false,"providerKey":"supplier:98003","quantity":10}]}
+        """).andExpect(status().isOk());
+    long unpaid = position(kind, supplier);
+    jdbc.update("INSERT INTO supply_inventory_holds(balance_id,order_no,order_store,responsible,phone,quantity)"
+        + " VALUES(?,'XS88','泉州旗舰店','林晓','10000000001',2)", unpaid);
+    String p = prefix(kind);
+    as("supply-chain","self",p+"view",p+"detail",p+"inbound");
+    convert(kind, unpaid, 10, "").andExpect(status().isForbidden());
+    as("supply-chain","self",p+"view",p+"detail",p+"purchase-change",p+"history",p+"orders");
+    convert(kind, unpaid, 11, "").andExpect(status().isBadRequest());
+    convert(kind, unpaid, 0, "").andExpect(status().isBadRequest());
+    for (String invalid : List.of("-1", "1.2", "1e1", "\"3\"", "null")) {
+      save(kind, """
+          {"action":"购买变更","revision":%d,"lines":[{"balanceId":%d,"quantity":%s}]}
+          """.formatted(revision(kind), unpaid, invalid)).andExpect(status().isBadRequest());
+    }
+    convert(kind, unpaid, 10, supplier).andExpect(status().isBadRequest());
+    allocation(unpaid, 10, 2);
+    convert(kind, unpaid, 10, "").andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(10)).andExpect(jsonPath("$.data.available").value(8));
+    long paid = position(kind, "");
+    allocation(unpaid, 0, 0);
+    allocation(paid, 10, 2);
+    String url = API + kind + "/98001";
+    mvc.perform(get(url + "/history").param("action","购买变更")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(1))
+        .andExpect(jsonPath("$.data.records[0].purchasedBefore").value(false))
+        .andExpect(jsonPath("$.data.records[0].purchaseQuantity").value(10))
+        .andExpect(jsonPath("$.data.records[0].provider").value("测试工厂"))
+        .andExpect(jsonPath("$.data.records[0].before").value(10))
+        .andExpect(jsonPath("$.data.records[0].after").value(10));
+    convert(kind, paid, 1, "").andExpect(status().isBadRequest());
+    convert(kind, paid, 1, "supplier:99999").andExpect(status().isBadRequest());
+    allocation(paid, 10, 2);
+    convert(kind, paid, 8, supplier).andExpect(status().isOk());
+    allocation(paid, 2, 2);
+    allocation(unpaid, 8, 0);
+    convert(kind, paid, 1, supplier).andExpect(status().isOk());
+    allocation(paid, 1, 1);
+    allocation(unpaid, 9, 1);
+    convert(kind, paid, 1, supplier).andExpect(status().isOk());
+    allocation(paid, 0, 0);
+    allocation(unpaid, 10, 2);
+    mvc.perform(get(url)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.holds.length()").value(1))
+        .andExpect(jsonPath("$.data.holds[0].number").value("XS88"))
+        .andExpect(jsonPath("$.data.holds[0].quantity").value(2));
+    mvc.perform(get(url + "/history").param("action","购买变更")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(4))
+        .andExpect(jsonPath("$.data.records[0].purchasedBefore").value(true))
+        .andExpect(jsonPath("$.data.records[0].purchaseQuantity").value(1));
+    synced(kind, 10, 10);
+  }
+
   @org.junit.jupiter.api.Test
   @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
   void failedBatchRollsBackAndConcurrentReceiptsCannotDoubleCount() throws Exception {
@@ -176,7 +260,9 @@ class SupplyInventoryApiTest extends SpringContainerTestSupport {
     for (String bad : List.of(
         body.replace("10}", "10},{\"siteRef\":\"warehouse:98401\",\"purchased\":false,\"quantity\":2}"),
         body.replace("\"quantity\":10", "\"note\":\"只有备注\""),
-        body.replace("10}", "0}"), body.replace("10}", "1.2}"), body.replace("入库", "购买变更"))) {
+        body.replace("10}", "0}"), body.replace("10}", "-1}"), body.replace("10}", "1.2}"),
+        body.replace("10}", "1e1}"), body.replace("10}", "\"3\"}"), body.replace("10}", "null}"),
+        body.replace("入库", "未知操作"))) {
       mvc.perform(post(url).contentType("application/json").content(bad)).andExpect(status().isBadRequest());
     }
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM supply_inventory_balances WHERE sku_id=98401", Long.class)).isZero();

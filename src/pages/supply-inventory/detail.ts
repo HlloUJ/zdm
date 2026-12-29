@@ -5,7 +5,7 @@ export type Position = Balance & StorageSite & Pick<Bin, 'warehouse'|'stockType'
   key: string; address: string; providerKey?: string
 }
 export type Staff = { name: string; phone: string }
-export type Hold = { number: string; store: string; position: Position; responsible: Staff; quantity: number }
+export type Hold = { key: string; number: string; store: string; position: Position; responsible: Staff; quantity: number }
 export type Detail = {
   product: Sku; balance: Balance; positions: Position[]; orders: Hold[]
 }
@@ -19,7 +19,7 @@ export function describe(p:Sku):Detail {
   }))
   const orders = p.holds.flatMap(hold=>{
     const position = positions.find(row=>p.bins[Number(row.key)]?.id===hold.balanceId)
-    return position ? [{position,number:hold.number,store:hold.store,quantity:hold.quantity,
+    return position ? [{key:hold.balanceId+'/'+hold.number,position,number:hold.number,store:hold.store,quantity:hold.quantity,
       responsible:{name:hold.responsible,phone:hold.phone}}] : []
   })
   return {product:p,balance:{total:count(p),locked:locked(p),available:available(p)},positions,orders}

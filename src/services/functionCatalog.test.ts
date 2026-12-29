@@ -19,7 +19,7 @@ it.each(['finished-stock-inventory', 'accessory-inventory'])('keeps independent 
   const inventory = terminalFunctionTrees['supply-chain'].flatMap(item => item.menus)
     .flatMap(item => item.pages).find(page => page.value === prefix);
   expect(inventory?.actions.map(action => action.value)).toEqual(
-    ['view', 'detail', 'inbound', 'outbound', 'transfer', 'count', 'orders', 'history'].map(key => prefix + '.' + key),
+    ['view', 'detail', 'inbound', 'outbound', 'transfer', 'count', 'purchase-change', 'orders', 'history'].map(key => prefix + '.' + key),
   );
 });
 

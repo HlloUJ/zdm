@@ -3,7 +3,7 @@ import { computed, ref, watch, inject } from 'vue'
 import { Textarea as TTextarea } from 'tdesign-vue-next'
 import { ArrowRightIcon, ErrorTriangleFilledIcon } from 'tdesign-icons-vue-next'
 import { AdminFormDialog } from '@/components/foundation'
-import DecimalInput from '@/components/DecimalInput.vue'
+import { guardPositivePaste, guardQuantity, positiveQuantity } from './positiveQuantity'
 import { fieldFeedback } from '@/utils/formValidation'
 import { rejectFormSubmission } from '@/utils/submitValidation'
 import Product from './Product.vue'
@@ -26,7 +26,8 @@ const notPurchased=computed(()=>draft.purchase==='未购买')
 const provider=computed(()=>notPurchased.value?lookup(draft.provider):undefined)
 watch(()=>draft.purchase,()=>{ draft.provider='' })
 const amount=computed(()=>Number(draft.quantity))
-const validAmount=computed(()=>Number.isSafeInteger(amount.value) && amount.value>0 && Number.isSafeInteger(props.total+amount.value))
+const validInteger=computed(()=>positiveQuantity.test(String(draft.quantity)))
+const validAmount=computed(()=>validInteger.value && Number.isSafeInteger(amount.value) && props.total+amount.value<=2147483647)
 const showAmountError=computed(()=>!validAmount.value && (attempted.value || draft.quantity!==undefined && draft.quantity!==''))
 
 const errors=computed(()=>{
@@ -35,7 +36,7 @@ const errors=computed(()=>{
   if(notPurchased.value&&!provider.value) e.provider='请选择供货方'
   if(!validAmount.value) {
     e.quantity=draft.quantity===undefined || draft.quantity==='' ? '请输入入库数量'
-      :amount.value>0?'数量过大，请核对后再填写':'请输入大于 0 的整数'
+      :validInteger.value?'数量过大，请核对后再填写':'请输入大于 0 的整数'
   }
   return e
 })
@@ -92,9 +93,11 @@ function confirm(){
     <div class="receipt-end" :class="{inline}">
       <div>
         <t-form-item label="入库数量" name="quantity" required-mark v-bind="feedback('quantity')">
-          <DecimalInput v-model="draft.quantity" plain :decimal-places="0"
-            :input-props="{inputmode:'numeric'}" clearable placeholder="请输入入库数量"
-            :status="showAmountError?'error':undefined"/>
+          <div class="receipt-quantity" @input.capture="guardQuantity($event, String(draft.quantity ?? ''))"
+            @paste.capture="guardPositivePaste">
+            <t-input v-model="draft.quantity" :input-props="{inputmode:'numeric'}" clearable placeholder="请输入入库数量"
+              :status="showAmountError?'error':undefined"/>
+          </div>
         </t-form-item>
       </div>
       <div>
@@ -114,6 +117,7 @@ function confirm(){
   padding-bottom:var(--td-comp-paddingTB-xl); margin-bottom:var(--td-comp-margin-xxl);
 }
 .receipt-note { margin-bottom:0; }
+.receipt-quantity { width:100%; }
 .receipt-end { display:grid; grid-template-columns:minmax(0,1fr); column-gap:var(--td-comp-margin-xxl); }
 .receipt-end.inline { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .total-label { color:var(--td-text-color-secondary); font:var(--td-font-body-small); }

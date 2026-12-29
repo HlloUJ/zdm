@@ -36,6 +36,8 @@ CREATE TABLE supply_inventory_changes (
   sku_id BIGINT NOT NULL,
   balance_id BIGINT NOT NULL,
   action VARCHAR(10) NOT NULL,
+  purchase_quantity INT CHECK (purchase_quantity > 0),
+  purchased_before BOOLEAN,
   provider_name VARCHAR(120) NOT NULL,
   site_name VARCHAR(220) NOT NULL,
   site_before INT NOT NULL,

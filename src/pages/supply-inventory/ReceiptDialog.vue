@@ -3,7 +3,7 @@ import { provide, computed, nextTick, ref, watch, inject } from 'vue'
 import { Tag as TTag, Textarea as TTextarea } from 'tdesign-vue-next'
 import { AddIcon, ArrowRightIcon, DeleteIcon, ErrorTriangleFilledIcon, LocationIcon } from 'tdesign-icons-vue-next'
 import { AdminFormDialog } from '@/components/foundation'
-import DecimalInput from '@/components/DecimalInput.vue'
+import { guardPositivePaste, guardQuantity } from './positiveQuantity'
 import { rejectFormSubmission } from '@/utils/submitValidation'
 import Product from './Product.vue'
 import NewSite from './inbound/NewSite.vue'
@@ -181,13 +181,14 @@ async function submit() {
               </div>
             </div>
             <div class="entry-fields">
-              <label v-for="field in fields" :key="field.key" :data-qty="field.key" class="entry-field" data-form-field>
+              <label v-for="field in fields" :key="field.key" :data-qty="field.key" class="entry-field" data-form-field
+                @input.capture="guardQuantity($event, String(current[field.key].quantity ?? ''))" @paste.capture="guardPositivePaste">
                 <span>{{ field.label }}</span>
-                <DecimalInput :model-value="current[field.key].quantity" plain :decimal-places="0" clearable
+                <t-input :value="String(current[field.key].quantity ?? '')" :input-props="{ inputmode: 'numeric' }" clearable
                   placeholder="入库数"
                   :name="field.key" :aria-label="current.name+field.label+'数量'"
                   :status="quantityError || invalid(current[field.key]) ? 'error' : undefined"
-                  @update:model-value="fill(current,field.key,$event)"/>
+                  @update:value="fill(current,field.key,$event)"/>
                 <span v-if="invalid(current[field.key])" class="error" role="alert">请输入正整数</span>
                 <span v-else-if="field.key === 'paid' && quantityError" class="error" role="alert">{{ quantityError }}</span>
               </label>
