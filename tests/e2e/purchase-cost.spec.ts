@@ -49,6 +49,12 @@ async function prepare(page: Page, readonly = false, logKinds: string[] = [], ex
   return writes;
 }
 
+// TDesign's async detail drawer takes focus when it mounts, including after reload.
+async function waitForCostEditor(page: Page) {
+  await expect(page.locator('.t-drawer:not(.t-drawer--open) .t-drawer__header')
+    .filter({ hasText: '商品详情' })).toBeAttached();
+}
+
 for (const product of products) {
   test(product.title + '刷新或切换到其他菜单再返回，只显示上次保存的成本价', async ({ page }) => {
     const writes = await prepare(page, false, [], ['supply-chain.warehouse-management.view']);
@@ -60,10 +66,12 @@ for (const product of products) {
     const pending = board.locator('.dirty-text');
     const search = board.locator('.cost-search input');
     const editPrice = async (value: string) => {
+      await waitForCostEditor(page);
       await expect(price).toBeEditable();
       await price.focus();
       await expect(price).toBeFocused();
       await price.pressSequentially(value);
+      await expect(price).toBeFocused();
       await price.blur();
       await expect(price).toHaveText(Number(value).toFixed(2));
       await expect(pending).toHaveText('1 项未保存');
@@ -140,6 +148,7 @@ for (const product of products) {
     await expect(header.last()).toHaveCSS('color', style.color);
     await expect(header.last()).toHaveCSS('border-top-right-radius', style.borderTopLeftRadius);
     const first = board.locator('[data-cost-key="101"] [role=textbox]');
+    await waitForCostEditor(page);
     await first.fill('188');
     await first.blur();
     await expect(first).toHaveText('188.00');
@@ -265,6 +274,7 @@ test('01 逐行录入使用商品首图，跨品类丢弃草稿，分品类保�
       await expect(main.locator('.cost-photo img').nth(row)).toHaveAttribute('src',
         '/api/open/media/first-' + (product.kind === 'slab' ? 101 + row : 71));
     }
+    await waitForCostEditor(page);
     await cell.first().click();
     await page.keyboard.type(i === 0 ? '0' : '128.65');
     await page.keyboard.press('Enter');
@@ -285,6 +295,7 @@ test('01 逐行录入使用商品首图，跨品类丢弃草稿，分品类保�
     await expect(main.locator('.dirty-text')).toBeEmpty();
     await expect(save).toBeDisabled();
     expect(writes).toHaveLength(i);
+    await waitForCostEditor(page);
     await cell.first().fill(i === 0 ? '0' : '128.65');
     await cell.first().blur();
     await expect(cell.first()).toHaveText(i === 0 ? '0.00' : '128.65');
@@ -353,6 +364,7 @@ test('采购日志按品类授权，抽屉查询与详情沿用商品定价，�
     if (i) await page.locator('.side-nav').getByText(product.title, { exact: true }).click();
     const slab = product.kind === 'slab';
     await expect(toolbar.getByRole('button')).toHaveText(['保存', '操作日志', '']);
+    await waitForCostEditor(page);
     await cell.click();
     await page.keyboard.type('71.25');
     await page.keyboard.press('Enter');
@@ -427,6 +439,7 @@ test('成本价主列表默认每页 10 条，翻页和切换条数会请求对�
   await expect(pager.locator('.t-pagination__total')).toHaveText('共 56 条数据');
   await expect(rows).toHaveText(data.slice(0, 10).map(item => item.label));
   const price = page.locator('[data-cost-key="1"] [role=textbox]');
+  await waitForCostEditor(page);
   await price.fill('89');
   await pager.locator('.t-pagination__btn-next').click();
   await expect(rows).toHaveText(data.slice(10, 20).map(item => item.label));

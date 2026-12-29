@@ -32,10 +32,10 @@ export async function expectEditableDrawer(drawer: Locator, title: string) {
 }
 
 export async function expectProductDrawerAtWidthLimit(panel: Locator) {
-  // A classic root scrollbar takes space outside the drawer's containing block.
+  // When scrolling is locked, clientWidth includes the stable gutter but the root layout box does not.
   const expectEdges = () => expect.poll(() => panel.evaluate(element => {
     const { left, right } = element.getBoundingClientRect();
-    return { left, rightGap: document.documentElement.clientWidth - right };
+    return { left, rightGap: document.documentElement.getBoundingClientRect().right - right };
   })).toEqual({ left: 48, rightGap: 0 });
   await expectEdges();
   const scrollbar = await panel.page().addStyleTag({ content: 'html::-webkit-scrollbar { width: 15px; }' });
