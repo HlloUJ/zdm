@@ -26,7 +26,7 @@ const groups=b.incoming.map(dest=>{
       <div class="sums">
         <span>调出 <b>{{b.out.length}}</b> 处</span>
         <span>调入 <b>{{b.incoming.length}}</b> 处</span>
-        <span>合计调拨 <strong>{{b.total}}</strong> {{b.unit}}</span>
+        <span>合计调拨 <strong>{{b.total}}</strong></span>
       </div>
     </div>
     <div class="alloc-review-scroll" role="region" aria-label="按调入地点汇总的调拨明细" tabindex="0">

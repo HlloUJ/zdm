@@ -50,6 +50,7 @@ async function checkIncoming() {
   assert.deepEqual(await table.locator('thead th').allInnerTexts(),['调入地点','调出地点','购买状态 / 供货方','调出数量','调入地库存变化'])
   assert.equal(await dialog.locator('.t-tabs').count(),0)
   assert.deepEqual(await dialog.locator('.sums b,.sums strong').allInnerTexts(),['3','4','26'])
+  assert.deepEqual(await dialog.locator('.sums > span').allInnerTexts(),['调出 3 处','调入 4 处','合计调拨 26'])
   assert.deepEqual(await groups.evaluateAll(nodes=>nodes.map(g=>g.dataset.receiver)),[warehouse,flagship,'厦门湖里店',home])
   assert.deepEqual(await groups.locator('.alloc-blue').allInnerTexts(),['+10','+1','+1','+14'])
   assert.deepEqual(await groups.locator('.route-amount').allInnerTexts(),['3','7','1','1','2','12'])
