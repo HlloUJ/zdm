@@ -2,15 +2,6 @@ import image from '../../selection-grid/assets/04.jpg'
 import { addresses, type Position } from '../simple/detail'
 import { own, external, unheld } from '../simple/stock'
 
-export const variants = [
-  { id: '02', title: '上下分区', width: 668 },
-  { id: '03', title: '左右分栏', width: 844 },
-  { id: '04', title: '状态对照', width: 764 },
-  { id: '05', title: '表格核对', width: 688 },
-  { id: '06', title: '纵向引导', width: 648 },
-] as const
-
-export type Variant = typeof variants[number]
 export const product = {
   id: 'C100826', name: '岩板圆餐桌', kind: '成品现货', spec: '奶油白 / 直径 1.5 米',
   productId: '299661241826', specId: '299661244026', image,

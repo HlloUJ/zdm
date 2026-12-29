@@ -6,7 +6,7 @@ const location = new URL('./review/', import.meta.url)
 const base = new URL('index.html', location).href
 const browser = await chromium.launch({ headless: true })
 const context = await browser.newContext({
-  locale: 'zh-CN', reducedMotion: 'reduce', viewport: { width: 1745, height: 860 }, deviceScaleFactor: 1,
+  locale: 'zh-CN', reducedMotion: 'reduce', viewport: { width: 1184, height: 860 }, deviceScaleFactor: 1,
 })
 const page = await context.newPage()
 const issues = []
@@ -16,7 +16,6 @@ await page.route(/^https?:/i, route => { issues.push('Unexpected network'); retu
 page.setDefaultTimeout(4500)
 const dialog = page.locator('.purchase-dialog')
 const ui = sel => dialog.locator(sel)
-const versions = ['02', '03', '04', '05', '06']
 const settle = async () => {
   await page.evaluate(async () => {
     await document.fonts.ready
@@ -25,12 +24,6 @@ const settle = async () => {
       && a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished))
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
   })
-}
-async function open(id, direction = 'unpaid') {
-  await page.goto(base + '#' + id + '/' + direction)
-  await ui('[data-version="' + id + '"]').waitFor({ state: 'visible' })
-  await ui('.limit').filter({ hasText: direction === 'paid' ? '/18' : '/20' }).waitFor()
-  await settle()
 }
 async function measure() {
   return dialog.evaluate(d => {
@@ -51,16 +44,6 @@ async function shot(name, popup = false) {
   const bottom = Math.min(Math.ceil(Math.max(rect.y + rect.height, menu ? menu.y + menu.height : 0)) + 16, page.viewportSize().height)
   await page.screenshot({ path: fileURLToPath(new URL(name + '.png', location)),
     clip: { x, y, width: right - x, height: bottom - y }, animations: 'disabled', caret: 'hide' })
-}
-async function gallery() {
-  for (const id of versions) {
-    await open(id)
-    const size = await measure()
-    assert.deepEqual(size.excess, [0, 0])
-    assert.ok(size.clearance > 16)
-    console.log(id, JSON.stringify(size))
-    await shot(id)
-  }
 }
 const provider = ui('[data-provider] input')
 const qty = ui('input[placeholder="请输入变更数量"]')
@@ -83,97 +66,112 @@ async function choose(directory, name, capture = false) {
   await page.waitForFunction(([s, value]) => document.querySelector(s)?.value.includes(value),
     ['[data-provider] input', name])
 }
-async function checkProjection(counts, total) {
-  await ui('[data-projection]').waitFor()
-  const actual = await ui('[data-projection] .change-numbers').evaluateAll(els =>
-    els.map(e => [Number(e.firstChild.textContent), Number(e.querySelector('strong').innerText)]))
-  assert.deepEqual(actual, counts)
-  assert.equal(await ui('.effect-site strong').innerText(), '该地点总库存 ' + total + '，数量不变')
+
+const warning = '请确认供货方已将未购买的商品单独预留给装点猫，不再销售给其他客户。'
+const notice = ui('#reservation-notice')
+const switcher = page.locator('.preview-controls')
+async function checkDirection(paid) {
+  const total = paid ? 20 : 22
+  await ui('.limit').filter({ hasText: '/' + total + '（可变更数）' }).waitFor()
+  await settle()
+  assert.deepEqual(await ui('dd').allTextContents(), [String(total), '2', String(total - 2)])
+  assert.equal(await provider.count(), paid ? 0 : 1)
+  assert.equal(await notice.count(), paid ? 0 : 1)
+  if (!paid) {
+    assert.equal((await notice.textContent()).trim(), warning)
+    assert.equal(await notice.locator('svg').count(), 1)
+    assert.ok(await notice.evaluate(el => el.getBoundingClientRect().bottom <
+      document.querySelector('input[placeholder="请输入变更数量"]').getBoundingClientRect().top))
+  }
+  const font = el => el.evaluate(node => {
+    const style = getComputedStyle(node)
+    return [style.fontSize, style.lineHeight, style.color]
+  })
+  assert.deepEqual(await font(ui('.limit')), await font(ui('dt').first()))
 }
-async function checkFlow() {
-  for (const id of versions) {
-    await open(id)
-    assert.deepEqual(await ui('dd').allTextContents(), ['22', '2', '20'])
-    assert.equal(await ui('.limit').innerText(), '/20（可变更数）')
-    assert.equal(await ui('[data-provider]').count(), 1)
-    await qty.fill('21')
-    await ui('.t-form-item-tips').filter({ hasText: '本次最多可变更 20' }).waitFor()
-    assert.equal(await submit.isDisabled(), true)
-    await qty.fill('20')
-    assert.equal(await ui('[data-projection]').count(), 0)
-    if (id === '05') await qty.fill('')
-    if (id === '02') {
-      await submit.click()
-      await ui('.t-form-item-tips').filter({ hasText: '请选择供应商' }).waitFor()
-      await qty.fill('')
-    }
-    await choose('租户', '森木家具', id === '05')
-    await qty.fill('20')
-    await checkProjection([[22, 2], [0, 20]], 22)
-    await note.fill('装点猫单独预留')
-    await ui('.t-textarea__limit').filter({ hasText: '7/200' }).waitFor()
-    if (id === '02') {
-      const start = (await note.boundingBox()).height
-      await note.fill('备注内容'.repeat(51))
-      await settle()
-      assert.equal((await note.inputValue()).length, 200)
-      assert.ok((await note.boundingBox()).height > start)
-      await note.fill('')
-      await choose('供应商', '福建石材厂')
-      await qty.fill('3')
-      await checkProjection([[22, 19], [0, 3]], 22)
-      await submit.click()
-      await page.getByText('模拟保存成功').waitFor()
-      await page.getByRole('button', { name: '重新打开购买变更' }).click()
-      await qty.waitFor()
-      assert.equal(await qty.inputValue(), '')
-    }
-    await open(id, 'paid')
-    assert.deepEqual(await ui('dd').allTextContents(), ['20', '2', '18'])
-    assert.equal(await ui('[data-provider]').count(), 0)
-    assert.equal(await ui('.limit').innerText(), '/18（可变更数）')
-    await qty.fill('3')
-    await checkProjection([[20, 17], [5, 8]], 25)
-    if (id === '05') {
-      await qty.blur()
-      await page.mouse.move(2, 2)
-      await shot('paid')
-    }
-    await dialog.getByRole('button', { name: '取消' }).click()
-    await page.getByRole('button', { name: '重新打开购买变更' }).waitFor()
-    console.log(id, '两个方向、供应商、多行备注、上限及两行试算均已核对')
+async function checkLimit(total) {
+  await qty.fill(String(total + 1))
+  await ui('.t-form-item-tips').filter({ hasText: '本次最多可变更 ' + total }).waitFor()
+  assert.equal(await submit.isDisabled(), true)
+  for (const n of [total - 1, total]) {
+    await qty.fill(String(n))
+    await settle()
+    assert.equal(await submit.isDisabled(), false)
+    assert.equal(await ui('[data-projection], .stock-effect').count(), 0)
   }
 }
+async function checkFlow() {
+  await page.goto(base + '#02/unpaid')
+  await checkDirection(false)
+  assert.equal(await switcher.locator('input').count(), 2)
+  const start = await measure()
+  assert.deepEqual(start.excess, [0, 0])
+  assert.ok(start.clearance > 16)
+  await shot('02')
+  await choose('租户', '森木家具', true)
+  await checkLimit(22)
+  await note.fill('装点猫单独预留')
+  await ui('.t-textarea__limit').filter({ hasText: '7/200' }).waitFor()
+  const initialHeight = (await note.boundingBox()).height
+  await note.fill('备注内容'.repeat(51))
+  await settle()
+  assert.equal((await note.inputValue()).length, 200)
+  assert.ok((await note.boundingBox()).height > initialHeight)
+  await note.fill('供货方已确认单独预留')
+  await choose('供应商', '福建石材厂')
+  await qty.fill('5')
+  await qty.blur()
+  await page.mouse.move(2, 2)
+  await settle()
+  assert.equal(await ui('[data-projection], .stock-effect').count(), 0)
+  assert.deepEqual((await measure()).size, start.size)
+  await shot('filled')
+  await qty.fill('22')
+  await submit.click()
+  await page.getByText('模拟保存成功').waitFor()
+  await page.getByRole('button', { name: '重新打开购买变更' }).click()
+  await qty.waitFor()
+  assert.equal(await qty.inputValue(), '')
+  await qty.fill('5')
+  await submit.click()
+  await ui('[role="alert"]').filter({ hasText: '请选择供应商' }).waitFor()
+  assert.ok(await notice.isVisible())
+  await choose('供应商', '安溪家具厂')
+  assert.equal(await ui('.provider-feedback .error').count(), 0)
+  await switcher.getByText('转已购买', { exact: true }).click()
+  await checkDirection(true)
+  await checkLimit(20)
+  await qty.blur()
+  await page.mouse.move(2, 2)
+  await shot('paid')
+  await dialog.getByRole('button', { name: '取消' }).click()
+  await page.getByRole('button', { name: '重新打开购买变更' }).waitFor()
+  await switcher.getByText('转未购买', { exact: true }).click()
+  await checkDirection(false)
+  console.log('02 已核对入库提示、选择器、次级字体、两个方向的总库存上限、无试算、备注和模拟保存')
+}
+
 async function checkSizes() {
-  for (const [width, height] of [[639, 860], [1280, 632], [390, 844]]) {
+  for (const [width, height] of [[1745, 860], [639, 860], [1280, 632], [390, 844]]) {
     await page.setViewportSize({ width, height })
-    const summary = []
-    for (const id of versions) {
-      await open(id)
-      const geometry = await measure()
-      summary.push([id, geometry.excess, geometry.clearance])
-      if (id === '05' && width === 639) await shot('compact')
-      if (width === 639 && (id === '03' || id === '04')) await shot('compact-' + id)
-      assert.ok(geometry.size[0] < width && geometry.size[1] < height)
-      assert.equal(geometry.excess[0], 0, id + ' at ' + width)
-      assert.ok(geometry.clearance >= 0, 'preview controls ' + id + ' at ' + width)
-      if (width === 639) await choose('供应商', '安溪家具厂')
+    await checkDirection(false)
+    const geometry = await measure()
+    assert.ok(geometry.size[0] < width && geometry.size[1] < height)
+    assert.equal(geometry.excess[0], 0)
+    assert.ok(geometry.clearance >= 0)
+    if (width === 639) {
+      assert.deepEqual(geometry.excess, [0, 0])
+      assert.ok(geometry.clearance > 16)
+      await page.mouse.move(2, 2)
+      await shot('compact')
+      await choose('供应商', '福建石材厂')
     }
-    console.log(width, JSON.stringify(summary))
+    console.log(width, height, JSON.stringify(geometry))
   }
 }
 try {
-  await gallery()
-  if (!process.argv.includes('--gallery')) {
-    await page.locator('.preview-controls').getByText('转已购买', { exact: true }).click()
-    await ui('.limit').filter({ hasText: '/18' }).waitFor()
-    await page.locator('.preview-controls').getByText('03', { exact: false }).first().click()
-    await ui('[data-version="03"]').waitFor()
-    await page.locator('.preview-controls').getByText('转未购买', { exact: true }).click()
-    await ui('.limit').filter({ hasText: '/20' }).waitFor()
-    await checkFlow()
-    await checkSizes()
-  }
+  await checkFlow()
+  await checkSizes()
   assert.deepEqual(issues, [])
 } finally {
   await browser.close()

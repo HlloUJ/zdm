@@ -1,6 +1,5 @@
-/* Layouts are scoped to this offline review. Controls and validation use project styles. */
+/* Layout for the selected purchase change dialog. Controls and validation use project styles. */
 .purchase-dialog {
-  --preview-inset: 112px;
   --panel-gap: var(--td-comp-margin-xl);
   --gutter: var(--td-comp-margin-xxl);
 }
@@ -11,7 +10,7 @@
   min-width: 0;
   container-type: inline-size;
 }
-.purchase-view :is(.purchase-body, .edit-fields, .balance-state, .transition-column) { min-width: 0; }
+.purchase-view :is(.edit-fields, .balance-state) { min-width: 0; }
 .purchase-view .item-summary {
   padding-bottom: var(--td-comp-margin-l);
   border-bottom: 1px solid var(--td-component-stroke);
@@ -19,8 +18,7 @@
 }
 .purchase-view .detail-secondary,
 .purchase-view .subtle,
-.purchase-view .stock-counts dt,
-.purchase-view .limit {
+.purchase-view .stock-counts dt {
   color: var(--td-text-color-secondary);
 }
 .purchase-view .detail-secondary,
@@ -28,18 +26,6 @@
   font: var(--td-font-body-small);
 }
 .purchase-view .limit { white-space: nowrap; }
-.purchase-view .caption,
-.purchase-view .state-pair,
-.purchase-view .pane-direction,
-.purchase-view .purchase-pair {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--td-comp-margin-xs) var(--td-comp-margin-m);
-}
-.purchase-view .caption { font: var(--td-font-mark-medium); }
-.purchase-view .state-pair { font: var(--td-font-body-medium); }
-.purchase-view .caption svg { color: var(--td-text-color-secondary); }
 .purchase-view .issue-address .detail-site-name { font: var(--td-font-mark-medium); }
 .purchase-view .place-row {
   display: grid;
@@ -63,10 +49,6 @@
 }
 .purchase-view .edit-fields { margin-block-start: var(--gutter); }
 .purchase-view .edit-fields > :last-child { margin-block-end: 0; }
-.purchase-dialog .change-numbers strong { min-width: 2em; }
-.purchase-dialog .change-numbers { flex-shrink: 0; }
-
-/* 02 */
 .purchase-view .balance-strip {
   display: grid;
   grid-template-columns: minmax(136px, 1.4fr) minmax(0, 3fr);
@@ -83,103 +65,9 @@
 .balance-state .subtle { font: var(--td-font-body-small); }
 .balance-state .purchase-info { font: var(--td-font-mark-medium); }
 
-/* 03 */
-.purchase-view[data-version="03"] .purchase-body {
-  display: grid;
-  grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
-  gap: var(--panel-gap);
-}
-.purchase-view[data-version="03"] .edit-fields { margin-top: 0; }
-.purchase-view .reference-pane {
-  display: grid;
-  align-content: start;
-  gap: var(--panel-gap);
-  min-width: 0;
-  padding: var(--panel-gap);
-  background: var(--td-bg-color-secondarycontainer);
-  border-radius: var(--td-radius-medium);
-}
-.reference-pane > section + section {
-  border-top: 1px solid var(--td-component-stroke);
-  padding-top: var(--td-comp-margin-l);
-}
-.reference-pane > section > .caption { margin-bottom: var(--td-comp-margin-s); }
-.reference-pane .purchase-pair { justify-content: space-between; gap: var(--td-comp-margin-xs); }
-.purchase-view .reference-pane .stock-counts {
-  margin-top: var(--td-comp-margin-l);
-  text-align: left;
-}
-.reference-pane .stock-counts div:last-child { text-align: right; }
-.reference-pane .stock-counts div:nth-child(2) { text-align: center; }
-.purchase-view .pane-direction {
-  margin: var(--td-comp-margin-m) 0 var(--gutter);
-  padding-inline-start: var(--td-comp-margin-xxl);
-}
-.pane-direction .caption { flex-basis: 60px; }
-
-/* 04 */
-.purchase-view .transition {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) auto minmax(0, 5fr);
-  gap: var(--panel-gap);
-  align-items: center;
-  border-block: 1px solid var(--td-component-stroke);
-  padding: var(--panel-gap) 0 var(--gutter);
-}
-.transition .transition-column {
-  display: grid;
-  gap: var(--td-comp-margin-l);
-  align-self: start;
-}
-.transition .state-pair {
-  justify-content: center;
-  min-height: var(--td-comp-size-m);
-}
-.transition .state-pair [data-purchase-status] { font: var(--td-font-title-medium); }
-.transition .stock-counts { align-self: center; }
-.transition .change-arrow {
-  align-self: start;
-  height: var(--td-comp-size-m);
-  color: var(--td-text-color-secondary);
-  font-size: var(--td-font-size-headline-medium);
-}
-.transition .transition-column > .subtle { text-align: center; }
-
-/* 05 */
-.purchase-view[data-version="05"] .item-summary { border-bottom: 0; padding-bottom: 0; }
-.purchase-view .record-balance {
-  display: grid;
-  grid-template-columns: minmax(104px, max-content) minmax(0, 1fr);
-  gap: var(--td-comp-margin-l);
-  align-items: center;
-}
-.record-balance .purchase-info { font: var(--td-font-mark-medium); }
-.record-balance .stock-counts dd { font: var(--td-font-title-medium); }
-
-/* 06 */
-.purchase-view .purchase-path { margin: var(--panel-gap) 0 0 var(--td-comp-margin-s); }
-.purchase-path .issue-address { margin: var(--td-comp-margin-xs) 0 var(--td-comp-margin-s); }
-.purchase-path .stock-counts {
-  width: min(100%, 396px);
-  margin: var(--td-comp-margin-m) 0 var(--td-comp-margin-s);
-  text-align: left;
-}
-.purchase-path .stock-counts div { display: flex; align-items: baseline; gap: var(--td-comp-margin-s); }
-.purchase-path .stock-counts dd { font: var(--td-font-title-medium); margin: 0; }
-.purchase-path .state-pair { gap: var(--td-comp-margin-l); }
-.purchase-path .state-pair .caption { min-width: 4em; }
-.purchase-view .path-supplier { margin-top: var(--panel-gap); font: var(--td-font-body-medium); }
-.purchase-view .path-supplier > :last-child { margin-bottom: var(--td-comp-margin-s); }
-.purchase-view[data-version="06"] .edit-fields { margin: 0 0 0 var(--td-comp-margin-xxxl); }
-
-@container (max-width: 700px) {
-  .purchase-view[data-version="03"] .purchase-body { grid-template-columns: minmax(0, 1fr); }
-  .purchase-view .reference-pane { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-  .reference-pane > section + section { border: 0; padding: 0; }
-  .purchase-view .transition { gap: var(--td-comp-margin-xs); }
-}
 @container (max-width: 560px) {
-  .purchase-view .balance-strip, .purchase-view .record-balance {
+  .purchase-view .balance-strip {
+    padding-block: var(--td-comp-margin-m);
     grid-template-columns: minmax(0, 1fr);
     gap: var(--td-comp-margin-m);
   }
@@ -192,30 +80,15 @@
     padding-bottom: var(--td-comp-margin-s);
     border-bottom: 1px solid var(--td-component-stroke);
   }
-  .purchase-view .transition { grid-template-columns: minmax(0, 3fr) auto minmax(0, 4fr); }
-  .purchase-view .place-row { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 510px) {
-  .purchase-view .transition {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--td-comp-margin-m);
-  }
-  .transition .change-arrow { justify-self: center; transform: rotate(90deg); }
-  .purchase-view .reference-pane { grid-template-columns: minmax(0, 1fr); }
-  .reference-pane > section + section {
-    border-top: 1px solid var(--td-component-stroke);
-    padding-top: var(--td-comp-margin-m);
-  }
-  .purchase-path .stock-counts div { display: block; }
-  .purchase-view[data-version="06"] .edit-fields { margin-inline-start: 0; }
-  .purchase-view .path-supplier { margin-inline-start: calc(0px - var(--td-comp-margin-xxxl)); }
+  .purchase-view .place-row { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-height: 760px) {
   .purchase-dialog { --panel-gap: var(--td-comp-margin-l); }
   .purchase-view .item-summary { padding-bottom: var(--td-comp-margin-m); margin-bottom: var(--td-comp-margin-m); }
 }
 @media (max-width: 440px) {
-  .purchase-dialog { --preview-inset: 182px; }
   .purchase-view .issue-address { grid-template-columns: minmax(0, 1fr); }
   .purchase-view .issue-address .location-identity,
   .purchase-view .issue-address .address-line { grid-column: 1; }
