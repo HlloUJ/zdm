@@ -42,12 +42,7 @@ function finish(){
 </script>
 
 <template>
-  <TargetEditor v-if="b.editing"/>
-  <AdminConfirmDialog v-else-if="b.removing" visible close-on-overlay-click function="remove" action="移除"
-    object-type="调入地点" width="min(476px,94vw)" @close="b.removing=undefined"
-    @cancel="b.removing=undefined" @confirm="b.remove(b.removing)">
-    <div data-delete>{{b.removing.from}} → {{b.name(b.removing)}} 的 {{b.atTarget(b.removing)}} {{unit}}调拨数量将一并清除。</div>
-  </AdminConfirmDialog>
+  <TargetEditor v-if="b.addingFrom"/>
   <AdminFormDialog v-else-if="!b.checking" visible header="调拨库存" ref="form" :data="b"
     width="min(1400px, 96vw)" :dialog-style="{ display:'var(--alloc-display, flex)', flexDirection:'column', maxHeight:'calc(100dvh - 72px)' }"
     dialog-class-name="split-dialog allocation-dialog" form-layout="custom" confirm-function="submit" :confirmation="action"

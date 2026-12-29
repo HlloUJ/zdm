@@ -1,11 +1,7 @@
 .allocation-dialog .t-dialog__body > .t-space > .t-space-item:empty { display:none }
 .alloc h3 { display:flex; align-items:center; gap:8px }
 .alloc :is(.alloc-title, .batch) { flex:none }
-.alloc-between, .alloc-inline {
-  display:flex; align-items:center; gap:var(--td-comp-margin-m)
-}
-.alloc-between { justify-content:space-between }
-.alloc-inline { gap:4px; flex-wrap:wrap }
+.alloc-between { display:flex; align-items:center; justify-content:space-between; gap:var(--td-comp-margin-m) }
 .alloc-body, .alloc-scroll, .alloc-review, .alloc-editor .t-dialog__body {
   min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin
 }
@@ -15,7 +11,6 @@
 .alloc-sub, .alloc-max, .alloc .detail-secondary, .alloc-review .detail-secondary { color:var(--muted); font:var(--small) }
 .alloc-error { color:var(--td-error-color); font:var(--small) }
 .alloc-blue { color:var(--brand); margin-left:6px }
-.alloc-place .alloc-strong { min-width:0 }
 .alloc-table { border-collapse:collapse; table-layout:fixed; width:100%; text-align:left; font:inherit; color:var(--ink) }
 .alloc-table :is(th,td) { padding:13px 12px; border-bottom:1px solid var(--rule); text-align:left; font:inherit; overflow-wrap:anywhere }
 .alloc-table thead { color:var(--muted); background:var(--td-bg-color-secondarycontainer) }
@@ -30,7 +25,7 @@
 .alloc-body { display:flex; flex-direction:column }
 .alloc-split {
   --gutter:clamp(14px, 1.45vw, 22px);
-  grid-template-columns:15.5% 31.5% minmax(0,1fr);
+  grid-template-columns:15.5% max(252px,25%) minmax(0,1fr);
   gap:0;
   height:492px
 }
@@ -48,26 +43,18 @@
   padding:var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-l);
   background:var(--td-bg-color-secondarycontainer); border-radius:var(--td-radius-default)
 }
-.alloc-stock table { width:100%; table-layout:fixed; border-collapse:collapse }
-.alloc-stock .stock-figure { width:19% }
-.alloc-stock :is(th,td) { text-align:right; padding:0; font:inherit; overflow-wrap:anywhere }
-.alloc-stock th:first-child { text-align:left; padding-right:var(--td-comp-paddingLR-s) }
-.alloc-stock thead th { font:var(--small); color:var(--muted) }
-.alloc-stock tbody :is(th,td) { padding-top:var(--td-comp-paddingTB-s) }
-.alloc-stock td:last-child { font:var(--td-font-mark-medium) }
-.alloc-stock thead span { white-space:nowrap }
-@container (max-width:368px){
-  .alloc-stock .stock-figure { width:58px }
-  .alloc-stock .stock-total { width:44px }
-  .alloc-stock .purchase-info .detail-secondary { display:block; padding-left:20px }
-  .alloc-stock .purchase-info .provider-separator { display:none }
+.alloc-stock [data-stock-row] + [data-stock-row] {
+  margin-top:12px; padding-top:12px; border-top:1px solid var(--rule)
 }
-@container (max-width:298px){
-  .alloc-stock { padding-inline:10px }
-  .alloc-stock .stock-figure { width:54px }
-  .alloc-stock .stock-total { width:42px }
-  .alloc-stock th:first-child { padding-right:2px }
-  .alloc-stock .purchase-info .detail-secondary { padding-left:0 }
+.alloc-stock .purchase-info { font:var(--td-font-mark-medium) }
+.alloc-balances {
+  display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+  margin:12px 0 0; font-variant-numeric:tabular-nums
+}
+.alloc-balances dt { font:var(--small); color:var(--muted) }
+.alloc-balances dd { margin:4px 0 0; overflow-wrap:anywhere }
+.alloc-balances > div:last-child dd { font:var(--td-font-mark-medium) }
+@container (max-width:260px){
   .alloc-split .entry-heading { gap:8px }
 }
 .alloc-split .option-title { flex:auto }
@@ -75,31 +62,30 @@
 .alloc-split .site-option:disabled { cursor:not-allowed; color:var(--td-text-color-disabled); background:transparent }
 .alloc-split .site-address svg { margin-top:2px }
 .alloc .alloc-title { min-height:24px; margin-bottom:12px }
-.alloc-incoming { display:flex; flex-direction:column; flex:1 1 0; min-height:150px }
-.alloc-incoming [data-drop] { border-top:1px solid var(--rule); padding:12px 0 14px }
-.alloc-incoming [data-drop]:has([data-invalid]) { padding:8px 0 }
-.alloc-place-info { display:flex; align-items:center; gap:12px }
-.alloc-place-info .alloc-inline { flex-wrap:nowrap }
-.alloc-place-info .alloc-inline .t-button { flex:none }
-.alloc-place-info .alloc-place { flex:none; max-width:54% }
+.alloc-incoming [data-drop] { padding:18px 0 20px; border-top:1px solid var(--rule) }
+.alloc-incoming [data-drop]:has([data-invalid]) { padding-bottom:10px }
+.alloc-incoming [data-drop]:last-child:has([data-invalid]) { padding-bottom:2px }
+.alloc-place-info { display:flex; align-items:center; gap:16px }
+.alloc-place-info .alloc-strong { flex:none; max-width:46% }
 .alloc-place-info .site-address { min-width:0; margin:0 }
 .alloc-place-info .site-address span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.alloc-subtotal { margin-left:auto; white-space:nowrap }
+.alloc-place-info .t-button { flex:none; color:var(--muted) }
+.alloc-place-info .t-button:hover { color:var(--td-error-color) }
+.alloc-subtotal { margin-left:auto; white-space:nowrap; font-variant-numeric:tabular-nums }
+.alloc-subtotal .alloc-sub { margin-right:4px }
 .alloc-quantities {
-  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(216px,100%),1fr));
-  gap:8px 16px; margin-top:8px
+  display:grid; grid-template-columns:repeat(2,minmax(0,256px));
+  gap:16px 32px; margin-top:14px
 }
-.alloc-quantities label { display:block; margin-bottom:4px; overflow-wrap:anywhere }
-.alloc-source-sum {
-  display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 20px; padding:8px 12px;
-  font:var(--td-font-mark-medium); background:var(--td-bg-color-secondarycontainer)
+.alloc-quantities label { display:block; margin-bottom:8px; overflow-wrap:anywhere }
+@container (max-width:560px){
+  .alloc-place-info { gap:10px }
+  .alloc-quantities { column-gap:20px }
 }
-.alloc-source-sum .alloc-sub { margin-right:4px }
-.alloc-source-sum strong { margin-left:auto; color:var(--brand); font:inherit }
-@container (max-width:490px){
-  .alloc-place-info { flex-wrap:wrap; row-gap:2px }
+@container (max-width:476px){
+  .alloc-place-info { flex-wrap:wrap; row-gap:4px }
   .alloc-place-info .site-address { width:100%; order:1 }
-  .alloc-source-sum { column-gap:12px }
+  .alloc-quantities { grid-template-columns:minmax(0,256px) }
 }
 .alloc-review { max-height:calc(100dvh - 208px) }
 .alloc-section { margin-top:var(--td-comp-margin-l) }
@@ -132,15 +118,15 @@
   .alloc .sums { margin-left:0 }
 }
 @media(max-height:879px){
-  .alloc-incoming [data-drop] { padding:8px 0 10px }
-  .alloc-quantities { margin-top:4px }
-  .alloc-incoming [data-drop]:has([data-invalid]) { padding:6px 0 }
+  .alloc-incoming [data-drop] { padding:16px 0 }
+  .alloc-quantities { margin-top:12px }
 }
 @media(max-height:760px){
-  .alloc-incoming [data-drop] { padding:6px 0 8px }
+  .alloc-incoming [data-drop] { padding:12px 0 }
+  .alloc-quantities { margin-top:10px }
 }
 @media(max-width:1150px){
-  .alloc-split { --gutter:12px; grid-template-columns:max(154px,16%) 32% minmax(0,1fr) }
+  .alloc-split { --gutter:12px; grid-template-columns:max(154px,16%) 252px minmax(0,1fr) }
   .alloc .site-option { padding-inline:8px }
   .alloc .option-main { gap:4px }
   .alloc .sums { gap:4px 14px }
@@ -153,6 +139,6 @@
   .alloc .site-option + .site-option { margin-top:0 }
   .alloc .alloc-split .entry-panel { overflow:visible; padding-inline:0; border:0 }
   .alloc .alloc-title { flex-wrap:wrap; margin-top:20px }
-  .alloc .alloc-incoming, .alloc .alloc-scroll { flex:auto }
+  .alloc .alloc-scroll { flex:auto }
   .alloc-review .alloc-between { flex-wrap:wrap }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, nextTick, onMounted } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { Cascader as TCascader } from 'tdesign-vue-next'
 import { LocationIcon } from 'tdesign-icons-vue-next'
 import { AdminFormDialog } from '@/components/foundation'
@@ -14,60 +14,46 @@ import { useTransferLocation } from '../simple/transferLocation'
 import { useAllocation } from './draft'
 
 const b=useAllocation()
-const edit=b.editing!
+const from=b.addingFrom!
 const { draft, partner, custodian, siteTitle, manual, knownAddress, options:allOptions, destination, errors } = useTransferLocation(b.product)
 const form=ref<InstanceType<typeof AdminFormDialog>>()
 const attempted=ref(false)
-const changing=!!edit.current?.to
-const action=operationConfirmation(changing?'选择':'添加')
+const action=operationConfirmation('添加')
 const options=computed(()=>allOptions.value.filter(({value})=>{
   if(!draft.place||value==='其他') return true
   const to={place:draft.place,organisation:draft.organisation,site:value,address:''}
-  return !b.conflict(to,edit.from,edit.current)
+  return !b.conflict(to,from)
 }))
-const conflict=computed(()=>destination.value ? b.conflict(destination.value,edit.from,edit.current) : '')
+const conflict=computed(()=>destination.value ? b.conflict(destination.value,from) : '')
 function feedback(field:keyof typeof draft) {
   const other=field===(manual.value?'street':'site') && conflict.value
   const message=other || (attempted.value && errors.value[field])
   return fieldFeedback(!!message,message||'')
 }
-function submit() {
+async function submit() {
   attempted.value=true
   if(!destination.value || Object.keys(errors.value).length || conflict.value) {
     rejectFormSubmission(form.value)
     return
   }
-  const id=b.destination(destination.value,manual.value ? {regionCode:draft.regionCode,street:draft.street} : undefined)
+  const id=b.destination(destination.value)
   if (!id) return
-  // Wait for the restored note to autosize before measuring the destination list.
+  await nextTick()
+  const row=document.querySelector('.allocation-dialog [data-drop="'+id+'"]')
+  row?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus({preventScroll:true})
+  // Only defer scrolling for the autosizing note. A later focus could steal the next keystroke.
   requestAnimationFrame(()=>{
-    const row=document.querySelector('.allocation-dialog [data-drop="'+id+'"]')
-    row?.scrollIntoView({block:'nearest'})
-    row?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus({preventScroll:true})
+    if (row?.isConnected) row.scrollIntoView({block:'nearest'})
   })
 }
-onMounted(async()=>{
-  const to=edit.current?.to
-  if(!to) return
-  draft.place=to.place
-  await nextTick()
-  draft.organisation=to.organisation
-  await nextTick()
-  draft.site=to.site
-  await nextTick()
-  if (to.site==='其他') {
-    draft.regionCode=edit.current?.manual?.regionCode??''
-    draft.street=edit.current?.manual?.street??''
-  }
-})
 </script>
 
 <template>
-  <AdminFormDialog ref="form" visible :header="changing?'更换调入地点':'添加调入地点'" :data="draft"
+  <AdminFormDialog ref="form" visible header="添加调入地点" :data="draft"
     :confirmation="action" confirm-function="submit" width="min(644px,94vw)" form-layout="custom"
     dialog-class-name="stock-dialog alloc-editor" :dialog-style="{maxHeight:'calc(100dvh - 48px)',display:'flex',flexDirection:'column'}"
-    close-on-overlay-click @close="b.editing=undefined" @confirm="submit">
-    <div class="alloc-from">调出位置<span>{{edit.from}}</span></div>
+    close-on-overlay-click @close="b.addingFrom=undefined" @confirm="submit">
+    <div class="alloc-from">调出位置<span>{{from}}</span></div>
     <t-form-item label="调入地点" name="place" required-mark v-bind="feedback('place')">
       <t-radio-group v-model="draft.place" aria-label="调入地点" data-place>
         <t-radio v-for="place in places" :key="place" :value="place">{{place}}</t-radio>

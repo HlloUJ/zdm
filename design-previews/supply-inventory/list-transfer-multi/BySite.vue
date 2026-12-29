@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { Textarea as TTextarea } from 'tdesign-vue-next'
 import { LocationIcon } from 'tdesign-icons-vue-next'
+import { stockTypes } from '../simple/stock'
+import { purchaseLabel } from '../simple/distribution'
 import SiteComposition from '../simple/SiteComposition.vue'
 import { useAllocation } from './draft'
 import AddTarget from './AddTarget.vue'
@@ -9,6 +11,9 @@ import Grid from './Grid.vue'
 
 const b=useAllocation()
 const site=computed(()=>b.current)
+const stockGroups=computed(()=>stockTypes.map(type=>({
+  type, rows:site.value.lines.filter(row=>row.stockType===type)
+})).filter(group=>group.rows.length))
 </script>
 <template>
   <div class="split-workspace alloc-split">
@@ -38,22 +43,17 @@ const site=computed(()=>b.current)
           <div class="stock"><span>{{site.total}}</span>{{b.unit}}</div>
         </div>
       </div>
-      <div class="alloc-stock">
-        <table :aria-label="site.name+'库存明细'">
-          <colgroup><col/><col class="stock-figure stock-total"/><col span="2" class="stock-figure"/></colgroup>
-          <thead>
-            <tr><th scope="col">购买状态 / <span>供货方</span></th><th scope="col">总库存</th><th scope="col">锁定库存</th><th scope="col">可售库存</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="row of site.lines" :key="row.key" :data-stock-row="row.key">
-              <th scope="row"><SiteComposition :position="row"/></th>
-              <td>{{row.total}}</td>
-              <td>{{row.locked}}</td>
-              <td :class="{ 'detail-zero': row.available <= 0 }">{{row.available}}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <section v-for="group in stockGroups" :key="group.type" class="alloc-stock"
+        :aria-label="purchaseLabel(group.type)+'库存'">
+        <div v-for="row of group.rows" :key="row.key" :data-stock-row="row.key">
+          <SiteComposition :position="row"/>
+          <dl class="alloc-balances">
+            <div><dt>总库存</dt><dd>{{row.total}}</dd></div>
+            <div><dt>锁定库存</dt><dd>{{row.locked}}</dd></div>
+            <div><dt>可售库存</dt><dd :class="{ 'detail-zero': row.available <= 0 }">{{row.available}}</dd></div>
+          </dl>
+        </div>
+      </section>
     </section>
     <section class="entry-panel alloc-destinations" :key="'to-'+site.name" :aria-label="site.name+'的调入地点和备注'">
       <div class="alloc-between alloc-title">

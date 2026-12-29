@@ -13,8 +13,7 @@ export type Source = Balance & {
   name: string; address: string; paidAvailable: number
   limit: number; lines: Line[]; note: string
 }
-export type Drop = { id: number; from: string; to: Destination; manual?: {regionCode:string;street:string}; amounts: Record<string,string> }
-export type Edit = { current?: Drop; from: string }
+export type Drop = { id: number; from: string; to: Destination; amounts: Record<string,string> }
 const sum = <T>(items: T[], value: (item:T)=>number) => items.reduce((n,item)=>n+value(item),0)
 const number = (text?: string) => Math.min(Number(text)||0,Number.MAX_SAFE_INTEGER)
 export const qty = (d: Drop, l: Line) => number(d.amounts[l.key])
@@ -39,8 +38,7 @@ export function useDraft(product:Sku, example:boolean) {
   const current = computed(()=>sites.find(s=>s.name===origin.value) ?? sites.find(s=>s.limit)!)
   const attempted = ref(false)
   const checking = ref(false)
-  const editing = ref<Edit>()
-  const removing = ref<Drop>()
+  const addingFrom = ref<string>()
   const drops = reactive<Drop[]>([])
   let sequence = 0
   // Each source has its own destinations. Switching the left pane never changes other drafts.
@@ -83,11 +81,11 @@ export function useDraft(product:Sku, example:boolean) {
     const s=out.value.find(s=>s.name===label)
     return before(label)+(incoming.value.find(r=>r.name===label)?.amount??0)-(s ? atSource(s) : 0)
   }
-  function conflict(to:Destination,from:string,existing?:Drop) {
+  function conflict(to:Destination,from:string) {
     const site=sites.find(s=>s.name===from)
     if (!site?.limit) return '该位置没有可售库存'
     if (same(site,to)) return '调入地点不能与调出位置相同'
-    const duplicate=drops.some(d=>d!==existing && d.from===from &&
+    const duplicate=drops.some(d=>d.from===from &&
       (to.site==='其他'||d.to.site==='其他' ? sameAddress(d.to.address,to.address) : name(d)===siteName(product,to)))
     return duplicate ? '此调出位置已添加该调入地点' : ''
   }
@@ -96,29 +94,20 @@ export function useDraft(product:Sku, example:boolean) {
     drops.push({ id:++sequence,from,to,amounts:{} })
     return drops[drops.length-1]
   }
-  function destination(to:Destination,manual?:Drop['manual']) {
-    if (!editing.value) return
-    const {current:existing,from} = editing.value
-    if (conflict(to,from,existing)) return
-    const d = existing??add(from,to)
-    d.to=to
-    d.manual=manual
-    editing.value=undefined
+  function destination(to:Destination) {
+    const from=addingFrom.value
+    if (!from || conflict(to,from)) return
+    const d=add(from,to)
+    addingFrom.value=undefined
     attempted.value=false
     return d.id
   }
-  function openTarget(existing?:Drop) {
-    if (!current.value.limit || (existing && existing.from!==current.value.name)) return
-    editing.value={current:existing,from:current.value.name}
+  function openTarget() {
+    if (current.value.limit) addingFrom.value=current.value.name
   }
   function remove(d:Drop) {
-    if (atTarget(d) && removing.value!==d) {
-      removing.value=d
-      return
-    }
     const i=drops.indexOf(d)
     if (i>=0) drops.splice(i,1)
-    removing.value=undefined
     attempted.value=false
   }
   // Examples are deep links only. The list action always opens an empty draft.
@@ -175,8 +164,8 @@ export function useDraft(product:Sku, example:boolean) {
     checking.value=false
     return true
   }
-  return reactive({ product,sites,unit,noted,origin,current,attempted,checking,editing,removing,empty,
-    drops,shown,name,blocked,assigned,left,allowance,atSource,atTarget,sourceOverflow,
+  return reactive({ product,sites,unit,noted,origin,current,attempted,checking,addingFrom,empty,
+    drops,shown,name,blocked,left,allowance,atSource,atTarget,sourceOverflow,
     overflow,total,paid,out,incoming,before,after,conflict,destination,openTarget,remove,invalid,review,save })
 }
 

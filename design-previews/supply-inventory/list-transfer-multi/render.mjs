@@ -71,7 +71,7 @@ async function views() {
   await open('finished')
   await shot('list',null)
   await open()
-  await shot('08-v7')
+  await shot('08-v8')
   console.log('宽屏三栏',await checkColumns(dialog))
   console.log(id, await summary(), JSON.stringify(await layout()))
   assert.deepEqual(await summary(),[2,2,5,5,10])
@@ -87,8 +87,16 @@ async function views() {
 const modalButton=(modal,name)=>modal.getByRole('button',{name,exact:true})
 const editPlace=name=>editor.locator('[data-place]').getByText(name,{exact:true}).click()
 const origin=name=>ui('[data-origin="'+name+'"]')
-const buttonWith=selector=>el('.t-dialog:visible').filter({has:el(selector)})
-const removeModal=buttonWith('[data-delete]')
+async function removeTarget(name) {
+  const before=await ui('[data-target]').count()
+  const current=await note.inputValue()
+  await btn('移除'+name).click()
+  assert.equal(await el('.t-dialog:visible').count(),1)
+  assert.ok(await dialog.isVisible())
+  assert.equal(await ui('[data-target]').count(),before-1)
+  assert.equal(await ui('[data-target="'+name+'"]').count(),0)
+  assert.equal(await note.inputValue(),current)
+}
 async function pick(name,place=name===target?'装点猫仓库':'装点猫门店') {
   await editPlace(place)
   await editor.locator('[data-site] input').click()
@@ -109,11 +117,14 @@ async function expectOrigin(name,address,values,empty) {
   assert.equal(await ui('.entry-heading h3').innerText(),name)
   assert.ok((await ui('.entry-heading .site-address').innerText()).includes(address))
   const stock = ui('.alloc-stock')
-  assert.deepEqual(await stock.locator('thead th').allInnerTexts(),['购买状态 / 供货方','总库存','锁定库存','可售库存'])
-  const rows = await stock.locator('tbody tr').evaluateAll(trs=>trs.map(tr=>({
-    kind:tr.querySelector('[data-purchase-status]').textContent.trim(),
-    amounts:[...tr.querySelectorAll('td')].map(td=>Number(td.innerText))
+  assert.doesNotMatch(await ui('.alloc-origin').innerText(),/购买状态|供货方/)
+  assert.equal(await stock.count(),name===factory?2:1)
+  const rows=await stock.locator('[data-stock-row]').evaluateAll(items=>items.map(item=>({
+    kind:item.querySelector('[data-purchase-status]').textContent.trim(),
+    labels:[...item.querySelectorAll('dt')].map(dt=>dt.innerText),
+    amounts:[...item.querySelectorAll('dd')].map(dd=>Number(dd.innerText))
   })))
+  for(const row of rows) assert.deepEqual(row.labels,['总库存','锁定库存','可售库存'])
   assert.deepEqual(rows.map(r=>r.kind),name===factory ? ['已购买','未购买'] : ['已购买'])
   const totals=[0,1,2].map(i=>rows.reduce((n,r)=>n+r.amounts[i],0))
   const byStatus=['已购买','未购买'].map(kind=>rows.reduce((n,r)=>n+(r.kind===kind?r.amounts[2]:0),0))
@@ -181,6 +192,9 @@ async function checkAllocation() {
   assert.deepEqual(await summary(),[2,1,4,2,6])
   await add(second)
   await qtyAt(3,3).fill('3')
+  assert.equal(await qtyAt(3,2).inputValue(),'')
+  assert.equal(await qtyAt(3,3).inputValue(),'3')
+  assert.deepEqual(await summary(),[2,2,4,5,9])
   await expectOrigin(factory,'海禾石材园',[25,3,22,4,18],false)
   assert.equal(await note.inputValue(),factoryNote)
   await origin(store).click()
@@ -286,24 +300,25 @@ async function checkEdges(){
   await editor.locator('[data-site] input').click()
   await pick(store)
   await modalButton(editor,'确认添加').click()
-  await btn('更换'+store).click()
-  await pick(second)
-  await modalButton(editor,'确认选择').click()
-  await qtyAt(2,0).fill('4')
+  assert.equal(await ui('[data-target] button').count(),2)
+  assert.equal(await ui('[aria-label^="更换"]').count(),0)
+  await removeTarget(store)
+  assert.deepEqual(await summary(),[1,1,2,0,2])
+  await add(second)
+  await qtyAt(3,0).fill('4')
   assert.deepEqual(await summary(),[1,2,6,0,6])
   await go()
   assert.equal(await check.locator('[data-check]').count(),2)
   assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['2','4'])
   await modalButton(check,'取消').click()
-  await btn('移除'+second).click()
-  await modalButton(removeModal,'取消').click()
-  assert.equal(await qtyAt(2,0).inputValue(),'4')
+  assert.equal(await qtyAt(3,0).inputValue(),'4')
   await origin(factory).click()
   await add(target)
-  await qtyAt(3,2).fill('1')
+  await qtyAt(4,2).fill('1')
   await origin(home).click()
-  await btn('移除'+second).click()
-  await modalButton(removeModal,'确认移除').click()
+  await removeTarget(second)
+  assert.equal(await qtyAt(1,0).inputValue(),'2')
+  assert.equal(await ui('.alloc-max').innerText(),'/6（可调拨数）')
   assert.deepEqual(await summary(),[2,1,3,0,3])
   await note.fill('仅中心仓备注')
   await go()
@@ -311,19 +326,17 @@ async function checkEdges(){
   assert.equal(await check.locator('[data-site-note]').count(),1)
   assert.deepEqual(await check.locator('[data-after]').allInnerTexts(),['3'])
   await modalButton(check,'取消').click()
-  await btn('移除'+target).click()
-  assert.match(await removeModal.innerText(),/装点猫中心仓.*厦门周转仓/)
-  await modalButton(removeModal,'确认移除').click()
+  await removeTarget(target)
   assert.equal(await ui('[data-target]').count(),0)
   await expectOrigin(home,'锦程物流园',[8,2,6,6,0],true)
   assert.equal(await note.inputValue(),'仅中心仓备注')
   await origin(factory).click()
   assert.equal(await note.inputValue(),'')
-  assert.equal(await qtyAt(3,2).inputValue(),'1')
+  assert.equal(await qtyAt(4,2).inputValue(),'1')
   assert.deepEqual(await summary(),[1,1,1,0,1])
   await btn('取消').click()
   assert.deepEqual(await totals(),[35,5,30])
-  console.log('同址拦截、重复地点过滤、单调出多调入、多调出单调入、输入与清空、移除与更换通过')
+  console.log('同址拦截、重复地点过滤、单调出多调入、多调出单调入、输入与清空、直接移除与其他来源隔离通过')
 }
 async function checkAnnotatedViews() {
   const left=modal=>modal.locator('.option-meta > span:first-child').allInnerTexts()
@@ -366,6 +379,7 @@ async function checkAnnotatedViews() {
   await qtyAt(1,0).focus()
   assert.equal(await qtyAt(1,0).getAttribute('placeholder'),'请输入调拨数量')
   assert.deepEqual(await limitStyle(ui('.alloc-max')),suffix)
+  await checkColumns(dialog)
   await shot('single')
   await qtyAt(1,0).fill('2')
   await add(second)
@@ -396,10 +410,12 @@ async function checkAnnotatedViews() {
   })
   console.log('第三处调入',scrolled)
   assert.equal(scrolled.focus,'alloc-3-0')
-  assert.ok(scrolled.scroll>0 && scrolled.top>=-1 && scrolled.bottom<=1,'添加第三个调入地点应在右栏内滚动到新地点，保留标题、来源小计和备注')
+  assert.ok(scrolled.scroll>0 && scrolled.top>=-1 && scrolled.bottom<=1,'添加第三个调入地点应在右栏内滚动到新地点，保留标题和备注')
   await qtyAt(3,0).fill('3')
   assert.deepEqual(await summary(),[1,2,5,0,5])
-  assert.equal(await ui('.alloc-source-sum strong').innerText(),'5 张')
+  assert.doesNotMatch(await dialog.innerText(),/本处调出/)
+  assert.equal(await origin(home).locator('.option-amount').innerText(),'-5')
+  assert.deepEqual(await ui('.alloc-subtotal').allInnerTexts(),['小计 2 张','小计 0 张','小计 3 张'])
   await origin(factory).click()
   assert.equal(await note.inputValue(),'')
   assert.equal(await ui('.alloc-blank').count(),1)
@@ -411,6 +427,8 @@ async function checkStockPresentation(){
   const stockStyle=card=>card.evaluate(e=>{
     const style=(node,keys)=>keys.map(k=>getComputedStyle(node)[k])
     const cell=['fontFamily','fontSize','fontWeight','lineHeight','color','textAlign','paddingTop','paddingRight']
+    const rows=[...e.parentElement.querySelectorAll('[data-stock-row]')]
+    const typography=cell.slice(0,5)
     return {
       spacing:(()=>{
         const scope=e.closest('.split-receipt')
@@ -424,8 +442,11 @@ async function checkStockPresentation(){
       })(),
       noteLabel:style(e.closest('.split-receipt').querySelector('.entry-field.full-line > span'),cell),
       box:style(e,['backgroundColor','borderRadius','paddingTop','paddingRight','paddingBottom','paddingLeft']),
-      columns:[...e.querySelectorAll('thead th, tbody tr:first-child > *')].map(n=>style(n,cell)),
-      rows:[...e.querySelectorAll('tbody tr')].map(row=>row.textContent.replace(/\s/g,''))
+      labels:[...e.querySelectorAll('thead th:not(:first-child), dt')].map(n=>[n.innerText,style(n,typography)]),
+      rows:rows.map(row=>[
+        row.querySelector('.purchase-info').textContent.replace(/\s/g,''),
+        ...[...row.querySelectorAll('td,dd')].map(n=>[n.innerText,style(n,typography)])
+      ])
     }
   })
   const stock=ui('.alloc-stock')
@@ -439,13 +460,17 @@ async function checkStockPresentation(){
     const mixed=await stockStyle(card)
     console.log('对照出库留白和备注',viewport.height,one.spacing)
     await open('finished/transfer',viewport)
-    assert.deepEqual(await stockStyle(stock),one)
-    assert.equal(await stock.locator('tbody tr').count(),1)
+    assert.deepEqual(await stockStyle(stock.first()),one)
+    assert.equal(await stock.count(),1)
     assert.doesNotMatch(await stock.innerText(),/未购买/)
     await origin(factory).click()
-    assert.deepEqual(await stockStyle(stock),mixed)
+    assert.equal(await stock.count(),2)
+    assert.deepEqual(await stockStyle(stock.first()),mixed)
+    const [paid,unpaid]=await stock.evaluateAll(cards=>cards.map(e=>e.getBoundingClientRect().toJSON()))
+    assert.ok(unpaid.top-paid.bottom>=12 && unpaid.x===paid.x && unpaid.width===paid.width)
+    assert.deepEqual(await stock.locator('[data-purchase-status]').allInnerTexts(),['已购买','未购买'])
   }
-  assert.deepEqual(await stock.locator('tbody td').allInnerTexts(),['5','1','4','20','2','18'])
+  assert.deepEqual(await stock.locator('dd').allInnerTexts(),['5','1','4','20','2','18'])
   assert.equal(await stock.locator('.provider').innerText(),'福建石材厂')
   await shot('factory')
   // Transfer all sellable unpurchased inventory. The two reserved units still belong here.
@@ -457,10 +482,10 @@ async function checkStockPresentation(){
   await el('[data-actions="C100826"] [data-list-transfer]').click()
   await origin(factory).click()
   await expectOrigin(factory,'海禾石材园',[7,3,4,4,0],true)
-  assert.deepEqual(await stock.locator('tbody td').allInnerTexts(),['5','1','4','2','2','0'])
+  assert.deepEqual(await stock.locator('dd').allInnerTexts(),['5','1','4','2','2','0'])
   await add(target)
   assert.ok(await qtyAt(1,3).isDisabled())
-  console.log('出库与调拨库存明细样式一致；无未购买库存时隐藏，仍有锁定量时保留并禁止调出')
+  console.log('调拨按购买状态分块，库存数值和备注与出库一致，锁定数量禁止调出')
 }
 async function checkLocked(){
   await open('finished/transfer')
@@ -484,7 +509,7 @@ async function checkTenant(){
   await open('parts/transfer-mixed')
   assert.deepEqual(await summary(),[2,2,3,5,8])
   assert.deepEqual(await ui('.alloc-stock [data-purchase-status]').allInnerTexts(),['未购买'])
-  assert.deepEqual(await ui('.alloc-stock tbody td').allInnerTexts(),['50','8','42'])
+  assert.deepEqual(await ui('.alloc-stock dd').allInnerTexts(),['50','8','42'])
   assert.deepEqual(await ui('.entry-heading .local-stock > span').allInnerTexts(),['当前库存'])
   assert.deepEqual(await ui('.entry-heading .stock').allTextContents(),['50套'])
   await shot('parts')
@@ -509,9 +534,12 @@ async function checkTenant(){
   assert.equal(await check.locator('[data-check]').count(),2)
   for (const i of [1,2]) assert.ok((await check.innerText()).includes('光华路 '+i+' 号'))
   await modalButton(check,'取消').click()
-  await btn('更换悦居家居 · 其他 2').click()
-  assert.equal(await editor.getByPlaceholder('请输入详细地址').inputValue(),'光华路 2 号')
-  console.log('配件调拨、同一租户的两个独立手填地址与回显通过')
+  const addresses=await ui('.alloc-place-info .site-address').allTextContents()
+  for(const i of [1,2]) assert.ok(addresses[i-1].includes('光华路 '+i+' 号'))
+  await removeTarget('悦居家居 · 其他 2')
+  assert.ok((await ui('.alloc-place-info .site-address').innerText()).includes('光华路 1 号'))
+  assert.deepEqual(await summary(),[1,1,1,0,1])
+  console.log('配件调拨、同一租户的两个独立手填地址与移除隔离通过')
 }
 
 async function checkColumns(modal) {
@@ -531,6 +559,26 @@ async function checkColumns(modal) {
   })
   assert.equal(new Set(layout.titles).size,1,JSON.stringify(layout))
   assert.ok(layout.separate && layout.inside,JSON.stringify(layout))
+  const [list,detail,targets]=layout.widths
+  assert.ok(detail/(list+detail+targets)<0.30 && targets>detail*2-12,JSON.stringify(layout.widths))
+  assert.doesNotMatch(await modal.innerText(),/本处调出|购买状态\s*\/\s*供货方/)
+  const dimensions=await modal.locator('[data-drop]').evaluateAll(drops=>drops.map(drop=>{
+    const row=drop.getBoundingClientRect()
+    const heading=drop.querySelector('.alloc-place-info').getBoundingClientRect()
+    const fields=drop.querySelector('.alloc-quantities').getBoundingClientRect()
+    const inputs=[...drop.querySelectorAll('.alloc-amount .t-input')]
+    return {
+      start:heading.top-row.top, gap:fields.top-heading.bottom, end:row.bottom-fields.bottom,
+      widths:inputs.map(ctrl=>ctrl.getBoundingClientRect().width),
+      actions:[...drop.querySelectorAll('button')].map(btn=>btn.getAttribute('aria-label'))
+    }
+  }))
+  for (const item of dimensions) {
+    assert.ok(item.start>=12 && item.gap>=10 && item.end>=12,JSON.stringify(item))
+    assert.ok(item.widths.length && item.widths.every(w=>w>=216 && w<=256),JSON.stringify(item))
+    assert.equal(item.actions.length,1)
+    assert.match(item.actions[0],/^移除/)
+  }
   return layout
 }
 
@@ -570,7 +618,7 @@ async function checkEntry() {
   })
   assert.ok(controls,'调拨提示应显示完整，备注、汇总与操作按钮不重叠')
   console.log('选定稿入口',id,'垂直滚动',overflow[1])
-  for(const [width,height] of [[1123,946],[1024,860],[1280,780]]) {
+  for(const [width,height] of [[1123,946],[1024,860],[1280,780],[1745,860]]) {
     await page.setViewportSize({width,height})
     await ready()
     const box=await move.boundingBox()
