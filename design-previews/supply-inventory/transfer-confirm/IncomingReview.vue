@@ -71,7 +71,7 @@ const groups=b.incoming.map(dest=>{
                   <span>调出<b>−{{sent}}</b></span>
                   <ArrowRightIcon aria-hidden="true"/>
                 </template>
-                <span>结余<b data-after>{{after}}</b></span>
+                <span>最终入库<b data-after>{{after}}</b></span>
               </div>
             </td>
           </tr>
