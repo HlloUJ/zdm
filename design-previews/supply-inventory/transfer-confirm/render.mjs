@@ -47,7 +47,7 @@ async function checkIncoming() {
   const stock=name=>group(name).locator('.stock-flow b').allInnerTexts()
   await table.waitFor()
   assert.equal(await dialog.locator('table').count(),1)
-  assert.deepEqual(await table.locator('thead th').allInnerTexts(),['调入地点','调出地点','购买状态 / 供货方','调出数量','调入地库存变化'])
+  assert.deepEqual(await table.locator('thead th').allInnerTexts(),['调入地点','实际入库','调出地点','购买状态 / 供货方','调出数量','调入地库存变化'])
   assert.equal(await dialog.locator('.t-tabs').count(),0)
   assert.deepEqual(await dialog.locator('.sums b,.sums strong').allInnerTexts(),['3','4','26'])
   assert.deepEqual(await dialog.locator('.sums > span').allInnerTexts(),['调出 3 处','调入 4 处','合计调拨 26'])
@@ -56,19 +56,23 @@ async function checkIncoming() {
   assert.deepEqual(await groups.locator('.route-amount').allInnerTexts(),['3','7','1','1','2','12'])
   assert.deepEqual(await groups.locator('.part-amount').allInnerTexts(),['2','5','2','10'])
   assert.deepEqual(await groups.locator('.provider').allInnerTexts(),['福建石材厂','福建石材厂'])
-  assert.deepEqual(await group(flagship).locator('.stock-flow span').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent)),['原库存','调入','调入后','调出','最终入库'])
+  assert.deepEqual(await group(flagship).locator('.stock-flow span').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent)),['原库存','调入','调入后','调出','最终库存'])
   assert.deepEqual(await stock(warehouse),['0','+10','10'])
   assert.deepEqual(await stock(flagship),['2','+1','3','−2','1'])
   assert.deepEqual(await stock('厦门湖里店'),['0','+1','1'])
   assert.deepEqual(await stock(home),['8','+14','22','−5','17'])
   assert.ok(await groups.evaluateAll(nodes=>nodes.every(g=>{
     const spans=[...g.querySelectorAll('[rowspan]')]
-    return spans.length===2 && spans.every(cell=>cell.rowSpan===g.rows.length) &&
+    const receipt=getComputedStyle(g.querySelector('.received strong'))
+    const balance=getComputedStyle(g.querySelector('[data-after]'))
+    return spans.length===3 && spans.every(cell=>cell.rowSpan===g.rows.length) &&
+      receipt.color!==balance.color && parseFloat(receipt.fontSize)>parseFloat(balance.fontSize) &&
+      Number(receipt.fontWeight)>=600 &&
       [...g.querySelectorAll('.route-amount')].reduce((n,el)=>n+Number(el.innerText),0)===Number(g.querySelector('.alloc-blue').innerText)
   })))
   assert.ok((await measure('incoming'))<=1)
   const balances=await groups.locator('[data-after]').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().right))
-  assert.ok(Math.max(...balances)-Math.min(...balances)<1,'各行最终入库应对齐')
+  assert.ok(Math.max(...balances)-Math.min(...balances)<1,'各行最终库存应对齐')
   const first=group(warehouse)
   await first.locator('tr').last().locator('.route-amount').hover()
   const isHighlighted=rows=>rows.locator('th,td').evaluateAll(nodes=>nodes.every(n=>getComputedStyle(n).backgroundColor==='rgb(238, 238, 238)'))

@@ -324,13 +324,13 @@ async function views() {
   await ready()
   assert.equal(await review.locator('table').count(),1)
   assert.deepEqual(await review.locator('.sums > span').allInnerTexts(),['调出 3 处','调入 4 处','合计调拨 26'])
-  assert.deepEqual(await review.locator('thead th').allInnerTexts(),['调入地点','调出地点','购买状态 / 供货方','调出数量','调入地库存变化'])
+  assert.deepEqual(await review.locator('thead th').allInnerTexts(),['调入地点','实际入库','调出地点','购买状态 / 供货方','调出数量','调入地库存变化'])
   assert.deepEqual(await review.locator('.route-amount').allInnerTexts(),['3','7','1','1','2','12'])
   assert.deepEqual(await review.locator('.part-amount').allInnerTexts(),['2','5','2','10'])
   assert.deepEqual(await flow(warehouse),['0','+10','10'])
   assert.deepEqual(await flow('泉州旗舰店'),['2','+1','3','−2','1'])
   assert.deepEqual(await flow(home),['8','+14','22','−5','17'])
-  assert.equal(await review.locator('.stock-flow span').filter({hasText:'最终入库'}).count(),4)
+  assert.equal(await review.locator('.stock-flow span').filter({hasText:'最终库存'}).count(),4)
   await compare(review,'../transfer-confirm/review/incoming.png',24)
   await shot('confirm')
   const group = receiver(warehouse)
@@ -396,6 +396,30 @@ async function singleDestination() {
   await submit(transfer,'移除'+home)
   await checkCards('0 / 4','0 / 18')
   console.log('未添加、单个位置、切换与移除后每块库存始终显示累计调拨，数量框无后缀')
+}
+
+// An equal exchange changes neither site's closing stock, even though both receive one item.
+async function checkEqualExchange() {
+  const flagship = '泉州旗舰店'
+  await open('#finished/transfer',1745,860)
+  for (const [from,to] of [[home,flagship],[flagship,home]]) {
+    await transfer.locator('[data-origin="'+from+'"]').click()
+    await add(to)
+    await newest.first().fill('1')
+  }
+  await submit(transfer,'调拨')
+  await review.waitFor()
+  assert.deepEqual(await review.locator('td.received').allInnerTexts(),['+1','+1'])
+  assert.deepEqual(await flow(flagship),['2','+1','3','−1','2'])
+  assert.deepEqual(await flow(home),['8','+1','9','−1','8'])
+  assert.equal(await review.locator('.stock-flow span').filter({hasText:'最终库存'}).count(),2)
+  await shot('confirm-exchange')
+  await close(review,'确认调拨')
+  await click(actions(table),'详情')
+  await el('[data-current="locations"]').waitFor()
+  assert.deepEqual(await stock(flagship,'site-total'),[2])
+  assert.deepEqual(await stock(home,'site-total'),[8])
+  console.log('泉州旗舰店和装点猫中心仓各调入 1、调出 1，最终库存与模拟调拨后详情一致，分别为 2 和 8')
 }
 
 // The two sources in the annotated example both receive stock in the same batch.
@@ -549,6 +573,7 @@ try {
   await checkErrorButtons()
   await singleDestination()
   await allocationLimits()
+  await checkEqualExchange()
   await checkAvailableTransfer()
   await integrated()
   await views()

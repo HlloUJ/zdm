@@ -31,10 +31,11 @@ const groups=b.incoming.map(dest=>{
     </div>
     <div class="alloc-review-scroll" role="region" aria-label="按调入地点汇总的调拨明细" tabindex="0">
       <table class="alloc-table incoming-review" aria-label="调拨明细">
-        <colgroup><col><col><col><col><col></colgroup>
+        <colgroup><col><col><col><col><col><col></colgroup>
         <thead>
           <tr>
             <th scope="col">调入地点</th>
+            <th scope="col" class="received">实际入库</th>
             <th scope="col">调出地点</th>
             <th scope="col">购买状态 / 供货方</th>
             <th scope="col" class="num">调出数量</th>
@@ -45,13 +46,13 @@ const groups=b.incoming.map(dest=>{
           <tr v-for="(source,i) in sources" :key="source.name" :data-source="source.name">
             <th v-if="i===0" scope="rowgroup" :rowspan="sources.length">
               <div class="alloc-review-source">
-                <div class="alloc-review-origin">
-                  <span>{{dest.name}}</span>
-                  <span class="alloc-blue">+{{dest.amount}}</span>
-                </div>
+                <div>{{dest.name}}</div>
                 <div class="alloc-sub alloc-review-address" :title="dest.address">{{dest.address}}</div>
               </div>
             </th>
+            <td v-if="i===0" :rowspan="sources.length" class="received">
+              <strong class="alloc-review-source alloc-blue">+{{dest.amount}}</strong>
+            </td>
             <td>{{source.name}}</td>
             <td>
               <SiteComposition v-for="part in source.parts" :key="part.l.key" class="purchase-part" :position="part.l">
@@ -71,7 +72,7 @@ const groups=b.incoming.map(dest=>{
                   <span>调出<b>−{{sent}}</b></span>
                   <ArrowRightIcon aria-hidden="true"/>
                 </template>
-                <span>最终入库<b data-after>{{after}}</b></span>
+                <span>最终库存<b data-after>{{after}}</b></span>
               </div>
             </td>
           </tr>
@@ -82,11 +83,15 @@ const groups=b.incoming.map(dest=>{
 </template>
 
 <style scoped>
-.incoming-review col:nth-child(1) { width:31% }
-.incoming-review col:nth-child(2) { width:14% }
-.incoming-review col:nth-child(3) { width:18% }
-.incoming-review col:nth-child(4) { width:9% }
-.incoming-review col:nth-child(5) { width:28% }
+.incoming-review col:nth-child(1) { width:28.5% }
+.incoming-review col:nth-child(2) { width:9.5% }
+.incoming-review col:nth-child(3) { width:12.5% }
+.incoming-review col:nth-child(4) { width:16.5% }
+.incoming-review col:nth-child(5) { width:8% }
+.incoming-review col:nth-child(6) { width:25% }
+.incoming-review .received { text-align:center }
+.incoming-review thead .received { color:var(--brand); font:var(--td-font-mark-medium) }
+.received strong { display:block; font:var(--td-font-title-medium); font-weight:600 }
 .incoming-review tbody td { padding-block:12px }
 .incoming-review .route-amount { font:var(--td-font-mark-medium) }
 .part-amount { margin-left:6px; vertical-align:middle; font:var(--td-font-mark-medium) }
@@ -98,12 +103,15 @@ const groups=b.incoming.map(dest=>{
 }
 .stock-flow span { flex-basis:3em; overflow-wrap:anywhere }
 .stock-flow b { display:block; margin-top:4px; color:var(--ink); font:var(--td-font-body-medium); white-space:normal }
-.stock-flow [data-after] { color:var(--brand); font:var(--td-font-mark-medium) }
+.stock-flow [data-after] { font:var(--td-font-mark-medium) }
 .stock-flow svg { flex:none; font-size:14px; margin-bottom:4px }
-@media(max-width:1100px) {
+@media(max-width:1200px) {
   .incoming-review :is(th,td) { padding-inline:8px }
-  .incoming-review col:nth-child(1) { width:27% }
-  .incoming-review col:nth-child(5) { width:32% }
+  .incoming-review col:nth-child(1) { width:21% }
+  .incoming-review col:nth-child(2) { width:10% }
+  .incoming-review col:nth-child(3) { width:14% }
+  .incoming-review col:nth-child(5) { width:9.5% }
+  .incoming-review col:nth-child(6) { width:29% }
 }
 @media(max-width:900px), (max-height:680px) {
   .stock-flow { padding-inline:0; gap:2px }
