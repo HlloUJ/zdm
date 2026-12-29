@@ -63,6 +63,8 @@ interface SavedLine {
   quantity: number;
   customized: boolean;
   manualEntry: boolean;
+  stock?: number | null;
+  allowOversell?: boolean;
 }
 
 export interface EditOrder extends Checkout {
@@ -92,7 +94,8 @@ export async function loadSalesOrder(context: string, id: string, signal: AbortS
         imageUrl,
         picture: catalogPicture({ kind, imageUrl, specImageUrl: line.specImageUrl }),
         fixedQuantity: kind === '服务' || (!product && !line.manualEntry),
-        quantityLimit: 2_147_483_647,
+        // An existing quantity may exceed today's stock. Keep it visible for correction.
+        quantityLimit: line.stock == null || line.allowOversell ? 2_147_483_647 : Math.max(line.stock, line.quantity),
       };
     }),
   };

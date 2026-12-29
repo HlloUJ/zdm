@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'">
+<title>定价日志 · 四图对照</title>
+<style>
+*{box-sizing:border-box}
+body{background:#eef0f5;margin:0 auto;max-width:3400px;padding:20px 24px 24px;color:#161e30;font:16px/1.5 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif}
+nav,main,header{display:flex;align-items:center;gap:20px}
+header{justify-content:space-between;margin-bottom:9px;flex-wrap:wrap}
+h1{font-size:22px;margin:0}
+a{color:inherit;text-decoration:none}
+nav{gap:16px;flex-wrap:wrap}
+nav a{color:#4e5970;padding:4px}
+nav a[aria-current],nav a:hover,#single{color:#0052d9}
+nav a[aria-current]{font-weight:600}
+main{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:16px 24px}
+main a{cursor:zoom-in}
+main a:hover{color:#0052d9}
+figure{margin:0}
+figcaption{display:flex;gap:10px;align-items:center;margin-bottom:7px}
+img{display:block;width:100%;height:auto}
+@media(max-width:940px){main{grid-template-columns:1fr}body{padding:16px}}
+</style>
+</head>
+<body>
+<header><h1>定价操作日志</h1><nav aria-label="切换方案"></nav></header>
+<main></main>
+<script>
+const plan=Number(new URLSearchParams(location.search).get('plan'))||1;
+const nav=document.querySelector('nav');
+['上下对照','同格对照','逐项明细','按价格项','逐规格查看'].forEach((name,i)=>{
+  const link=document.createElement('a');
+  link.href='?plan='+(i+1);
+  link.textContent='0'+(i+1)+' '+name;
+  if(plan===i+1)link.setAttribute('aria-current','page');
+  nav.append(link);
+});
+const link=document.createElement('a');
+link.id='single';
+link.href='index.html#plan='+plan;
+link.textContent='单张查看';
+nav.append(link);
+for (const view of ['list','detail']) for(const kind of ['finished','slab']){
+  const label=(kind==='finished'?'成品现货':'大板')+' · '+(view==='detail'?'操作详情':'日志列表');
+  const file='0'+plan+'-'+kind+'-'+view+'.png';
+  const a=document.createElement('a');
+  a.href=file;
+  a.target='_blank';
+  a.rel='noopener';
+  a.innerHTML='<figure><figcaption>'+label+'</figcaption><img width="1680" height="980" src="'+file+'" alt="'+label+'"></figure>';
+  document.querySelector('main').append(a);
+}
+</script>
+</body>
+</html>

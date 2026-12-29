@@ -138,7 +138,7 @@ import type { Checkout, EditOrder } from './api';
 import { OperationBlockedError } from '@/services/http';
 import { checkSalesLines, createSalesOrder, updateSalesOrder, discardCashierImage, searchCashierCatalog } from './api';
 import {
-  catalogOrderLine, catalogPicture, defaultQuery, maxQuantity, specName,
+  catalogOrderLine, catalogPicture, defaultQuery, maxQuantity, quantityLocked, specName,
   type ManualEntry, type OrderLine, type Product, type Query, type Spec,
 } from './model';
 import '@/pages/store-bundles/editor/editor.css';
@@ -213,6 +213,15 @@ function openManualDialog() {
   catalogQuery.value?.closeSuggestions();
   manualOpen.value = true;
 }
+function applyIssue(line: OrderLine, issue: NonNullable<OrderLine['issue']>) {
+  line.issue = issue;
+  if (issue.available != null) {
+    line.stock = issue.available;
+    line.allowOversell = false;
+    line.quantityLimit = Math.max(line.quantity, issue.available);
+  }
+}
+
 async function checkSelected(notify = false) {
   checking.value = true;
   const lines = order.value.slice();
@@ -225,7 +234,7 @@ async function checkSelected(notify = false) {
     for (const line of lines) {
       const issue = line.specId ? issues[line.specId]
         : line.manualEntry === false ? { reason: '该商品已彻底删除', available: null, deleted: true } : undefined;
-      if (issue) line.issue = issue;
+      if (issue) applyIssue(line, issue);
       else delete line.issue;
     }
     const valid = !lines.some(line => line.issue);
@@ -248,7 +257,7 @@ async function updateLine(id: string) {
     if (!active || props.closing || !order.value.includes(line) || line.quantity !== quantity) return;
     const issue = issues[line.specId];
     if (issue && (!issue.update || issue.available)) {
-      line.issue = issue;
+      applyIssue(line, issue);
       return;
     }
     const update = issue?.update;
@@ -260,6 +269,8 @@ async function updateLine(id: string) {
         line.imageUrl = update.imageUrl;
         line.specImageUrl = update.specImageUrl;
         line.picture = catalogPicture(line);
+        line.stock = update.stock;
+        line.allowOversell = update.allowOversell;
         line.quantityLimit = update.allowOversell ? 2147483647 : update.stock ?? line.quantityLimit;
       }
     }
@@ -340,8 +351,7 @@ function addManualEntry({ pictureUrl, ...entry }: ManualEntry) {
 function setOrderQuantity(id: string, value: string | number) {
   const line = order.value.find((item) => item.id === id);
   const amount = Number(value);
-  if (line && !line.fixedQuantity && Number.isSafeInteger(amount) && amount > 0) {
-    if (line.issue && !line.issue.available && !line.issue.update) return;
+  if (line && !quantityLocked(line) && Number.isSafeInteger(amount) && amount > 0) {
     line.quantity = Math.min(amount, line.quantityLimit ?? amount);
     if (line.issue?.available && line.quantity <= line.issue.available) {
       line.quantityLimit = line.issue.available;

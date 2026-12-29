@@ -19,6 +19,16 @@ final class SupplyAvailability {
     return new Current(state(row, available), available);
   }
 
+  // Filter the operations list by the effective selling state before loading prices and media.
+  static String listedCondition(String kind) {
+    if (!"finished".equals(kind) && !"accessory".equals(kind)) {
+      throw new IllegalArgumentException("商品类型不正确");
+    }
+    return "source_status = 'selling' AND supply_sold_out = FALSE AND (total_stock > 0 OR EXISTS ("
+        + "SELECT 1 FROM " + kind + "_product_variants v WHERE v." + kind + "_product_id = "
+        + kind + "_products.id AND v.spec_deleted = FALSE AND v.allow_oversell = TRUE))";
+  }
+
   static boolean allowsOversell(List<? extends CatalogSpecVariant> variants) {
     return variants.stream().anyMatch(v -> Boolean.TRUE.equals(v.getAllowOversell()));
   }

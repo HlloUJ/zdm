@@ -5,15 +5,30 @@
     <div class="admin-shell">
       <AdminSideMenu />
 
-      <main class="page">
-        <AdminListLayout v-show="!productDialogVisible" class="slab-list-layout">
+      <main class="page" :class="{ 'zdm-admin-responsive-page': pricing }">
+        <PricingSheet
+          v-if="pricing && slabTabs.length"
+          v-model:selected="selectedKeys"
+          :products="tableData"
+          :levels="sheetLevels"
+          :guide-rate="guidePriceSettingCoefficient"
+          :loading="contentLoading || preparation.indicator.value"
+          :busy="loading || saving || preparation.pending.value || batchPriceVisible"
+          :can-view="canViewSlab"
+          :can-edit="canEditSlab"
+          :can-batch="canBatchSlab"
+          :save-product="pricingApi.save"
+          @saved="upsertSlabItem"
+          @batch="handleBatchAction('batchPrice')"
+        />
+        <AdminListLayout v-if="!pricing" v-show="!productDialogVisible" class="slab-list-layout">
           <template #toolbar>
             <div class="list-controls">
-              <t-tabs v-if="showSlabTabRail" v-model="activeTab" class="status-tabs" @change="handleTabChange">
+              <t-tabs v-if="pricing && showSlabTabRail" v-model="activeTab" class="status-tabs" @change="handleTabChange">
                 <t-tab-panel v-for="tab in slabTabs" :key="tab.value" :value="tab.value" :label="tabLabel(tab)" />
               </t-tabs>
 
-              <t-form class="zdm-admin-filter-form zdm-standard-query" label-width="80px" :data="currentFilter" colon>
+              <t-form v-if="canViewList" class="zdm-admin-filter-form zdm-standard-query" label-width="80px" :data="currentFilter" colon>
                 <div class="filter-row">
                   <div class="filter-fields">
                     <t-form-item label="大板" class="slab-keyword-filter">
@@ -126,7 +141,7 @@
               >
             </div>
           </template>
-          <template #table>
+          <template v-if="canViewList" #table>
 
               <SlabRowWarnings :rows="pageData" :errors="shelfErrors" @close="(id) => delete shelfErrors[id]">
                 <t-table
@@ -173,7 +188,7 @@
                     <ProductListIdentity
                       :name="row.name"
                       :product-id="row.id"
-                      :status="pricing || activeTab === 'all' ? row.status : undefined"
+                      :status="pricing ? row.status : undefined"
                       :upstream-states="[]"
                       :slab-code="row.code ?? ''"
                     />
@@ -182,30 +197,6 @@
                   <template #warehouse="{ row }">
                     <span class="store-text">{{ row.store }}</span>
                   </template>
-                  <template #warehouseEntry="{ row }"
-                    ><WarehouseEntryInformation
-                      class="off-shelf-reason-cell"
-                      :entry="row"
-                      :tooltip-disabled="offShelfHistoryVisible"
-                    >
-                      <t-tooltip
-                        v-if="row.warehouseEntryType === 'offShelf' && row.offShelfRecords.length"
-                        v-model:visible="offShelfHistoryTooltips[row.id]"
-                        content="查看历史下架原因"
-                        :disabled="offShelfHistoryVisible"
-                      >
-                        <t-button
-                          :theme="buttonTheme('off-shelf-history')"
-                          class="off-shelf-history-trigger"
-                          variant="text"
-                          shape="square"
-                          size="small"
-                          aria-label="查看历史下架原因"
-                          @click="openOffShelfHistory(row)"
-                          ><template #icon><t-icon name="browse" /></template
-                        ></t-button>
-                      </t-tooltip> </WarehouseEntryInformation
-                  ></template>
                   <template #createdAt="{ row }">{{ formatDateTime(row.createdAt) }}</template>
                   <template #stateOperatorName="{ row }"
                     ><span>{{ row.stateOperatorName || '历史记录未记录' }}</span></template
@@ -216,7 +207,7 @@
                   <template #operation="{ row }">
                     <div class="table-actions">
                       <t-link
-                        v-for="action in rowActions(row)"
+                        v-for="action in rowActions"
                         :key="action.action"
                         :theme="buttonTheme(buttonFunctionFor('stock', action.action))"
                         hover="color"
@@ -235,7 +226,7 @@
               </SlabRowWarnings>
 
           </template>
-          <template #pagination>
+          <template v-if="canViewList" #pagination>
             <AdminPagination
               v-model:current="currentPagination.current"
               v-model:page-size="currentPagination.pageSize"
@@ -325,7 +316,7 @@
                   <span>成本价（基准）</span>
                   <span>—</span>
                   <SpecPriceInput
-                    v-model="productForm.cost"
+                    v-model="productForm.cost" :paste-rule="pricing ? pricePaste.amount : undefined"
                     label="成本价"
                     placeholder="请输入成本价"
                     :submitted="productPriceSubmitted"
@@ -337,8 +328,7 @@
                 <div class="price-editor__row">
                   <span>指导价</span>
                   <SpecPriceInput
-                    v-model="productForm.guideRatio"
-                    :approximate="approximateRate(productForm.cost, productForm.guideRatio, productForm.guidePrice)"
+                    v-model="productForm.guideRatio" :paste-rule="pricing ? pricePaste.rate : undefined"
                     :server-error="productErrors.field('guidePriceCoefficient').tips"
                     label="系数"
                     placeholder="请输入系数"
@@ -347,7 +337,7 @@
                     @commit="productForm.guidePriceSource = 'manual'"
                   />
                   <SpecPriceInput
-                    v-model="productForm.guidePrice"
+                    v-model="productForm.guidePrice" :paste-rule="pricing ? pricePaste.amount : undefined"
                     :server-error="productErrors.field('guidePrice').tips"
                     label="价格"
                     placeholder="请输入价格"
@@ -365,8 +355,7 @@
                 <div v-for="item in partnerPriceRows" :key="item.id" class="price-editor__row">
                   <span>{{ item.label }}</span>
                   <SpecPriceInput
-                    v-model="productForm.markupPrices[item.id].ratio"
-                    :approximate="approximateRate(productForm.cost, productForm.markupPrices[item.id].ratio, productForm.markupPrices[item.id].price)"
+                    v-model="productForm.markupPrices[item.id].ratio" :paste-rule="pricing ? pricePaste.positiveRate : undefined"
                     :server-error="productErrors.field(`markupPrices.${item.id}.priceCoefficient`).tips"
                     label="系数"
                     placeholder="请输入系数"
@@ -375,7 +364,7 @@
                     @commit="markProductPriceManual(item.id)"
                   />
                   <SpecPriceInput
-                    v-model="productForm.markupPrices[item.id].price"
+                    v-model="productForm.markupPrices[item.id].price" :paste-rule="pricing ? pricePaste.amount : undefined"
                     :server-error="productErrors.field(`markupPrices.${item.id}.price`).tips"
                     label="价格"
                     placeholder="请输入价格"
@@ -508,7 +497,7 @@
       keyword-placeholder="大板名称/ID/大板编号"
       :status-label="operationLogStatusLabel"
       :format-time="formatDateTime"
-      :source-label="operationLogSourceLabel"
+      :source-label="productOperationSourceLabel"
       :summary-label="finishedProductOperationSummary"
       @filter-change="updateOperationLogFilter"
       @search="handleOperationLogSearch"
@@ -765,6 +754,9 @@
         <t-form-item v-for="field in batchFields" :key="field.key" :label="field.label"
           :status="batchErrors[field.key] ? 'error' : undefined" :tips="batchErrors[field.key]">
           <DecimalInput v-model="batchDraft[field.key]" plain :decimal-places="2"
+            :paste-rule="batchMode === 'amount'
+              ? (field.key === 'guide' ? pricePaste.amount : pricePaste.positiveAmount)
+              : (field.key === 'guide' ? pricePaste.rate : pricePaste.positiveRate)"
             :placeholder="'请输入' + field.label + (batchMode === 'amount' ? '金额' : '系数')" />
         </t-form-item>
         <t-form-item label="填写说明">
@@ -827,31 +819,6 @@
       </t-form>
     </t-dialog>
 
-    <AdminDialog
-      v-model:visible="offShelfHistoryVisible"
-      :confirmation="{ kind: 'close', text: '关闭' }"
-      confirm-function="close"
-      header="大板历史下架原因"
-      dialog-class-name="zdm-admin-responsive-dialog"
-      width="800px"
-      :cancel-btn="null"
-      @confirm="closeOffShelfHistory"
-      @close="closeOffShelfHistory"
-    >
-      <t-table
-        v-if="offShelfHistoryRecords.length"
-        row-key="id"
-        :data="offShelfHistoryRecords"
-        :columns="offShelfHistoryColumns"
-        table-layout="fixed"
-      >
-        <template #detailReason="{ row }">
-          <div class="off-shelf-history-detail">{{ row.detailReason || '-' }}</div>
-        </template>
-        <template #offShelvedAt="{ row }">{{ formatDateTime(row.offShelvedAt) }}</template>
-      </t-table>
-      <t-empty v-else description="暂无下架记录" />
-    </AdminDialog>
     <OperationsBatchShelfResult
       v-model:visible="batchShelfResultVisible"
       :result="batchShelfResult"
@@ -862,6 +829,7 @@
 </template>
 
 <script setup lang="ts">
+import { pricePaste } from '@/utils/pricePaste';
 import { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';
 import { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
@@ -871,7 +839,7 @@ import { useDelayedLoading } from '@/composables/useDelayedLoading';
 import { OperationBlockedError } from '@/services/http';
 import { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';
 import { useListBatchSelection } from '@/components/foundation';
-import { approximateRate, supplyRate } from '@/utils/supplyPrice';
+import { supplyRate } from '@/utils/supplyPrice';
 import { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';
 import { deleteProductsBatch } from '@/services/productBatchDelete';
 import { canBatchDelete } from '@/services/productBatchPermissions';
@@ -885,8 +853,7 @@ import DecimalInput from '@/components/DecimalInput.vue';
 import { useRoute } from 'vue-router';
 import ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';
 import ProductIdCopy from '@/components/ProductIdCopy.vue';
-import { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';
-import WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';
+import { initialProductListTab, productCreationColumns, supervisionActionWidth } from '@/services/productAllView';
 import { useStateActivitySort } from '@/composables/useStateActivitySort';
 import { operationConfirmation, dialogButtonProps } from '@/components/foundation/actions/confirmation';
 import { buttonTheme, buttonFunctionFor, cancelButtonProps } from '@/components/foundation/actions/buttonFunctions';
@@ -904,7 +871,6 @@ import { slabBatchButtons, slabRowButtons, type SlabBatchAction, type SlabRowAct
 import { filterSlabItems, offShelfTimestamp } from '../shared/slabListFilter';
 import { createSlabFormRules } from '../shared/slabFormRules';
 import {
-  tabs,
   pageSizeOptions,
   externalDeleteReasons,
   offShelfReasons,
@@ -926,13 +892,14 @@ import SpecPriceInput from '@/pages/finished-stock/management/components/SpecPri
 import type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
 import AdminTopNav from '@/components/AdminTopNav.vue';
+import PricingSheet from '../pricing/PricingSheet.vue';
 import SlabRowWarnings from './components/SlabRowWarnings.vue';
 import ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';
 import ProductLogFieldValue from '@/components/product-logs/ProductLogFieldValue.vue';
 import {
   finishedProductOperationSummary,
   canonicalProductOperationType,
-  productLogFilterOptions,
+  productLogFilterOptions, productOperationSourceLabel,
   type ProductOperationLogRow,
 } from '@/services/productOperationLog';
 import { usePermissionTabs } from '@/composables/usePermissionTabs';
@@ -966,7 +933,6 @@ import {
   updateSlabStatuses,
   checkSlabAction,
   type SlabOperationLogRecord,
-  type SlabOffShelfRecord,
   type SlabPublisherType,
   type SlabPublishOptions,
   type SlabRecord,
@@ -996,7 +962,7 @@ const pricing = useRoute().meta.pricing === true;
 const pricingApi = catalogPricing<SlabRecord>('slabs');
 const canPrice = (action: string, tab: SlabTab) =>
   hasPermission(getLoginUser(), productPermissionPrefix.value + '.' + pricingScope(tab) + '.' + action);
-const activeTab = ref<SlabTab>(initialProductListTab(useRoute().query.tab));
+const activeTab = ref<SlabTab>(pricing ? initialProductListTab(useRoute().query.tab) : 'selling');
 const operations = useOperationPreflight(() => activeTab.value);
 const preparation = useContentRequest();
 operations.onInvalidate(preparation.cancel);
@@ -1006,27 +972,19 @@ const { descending, tableSort, toggleTimeSort, onTimeSortChange } = useStateActi
 });
 const loginUser = computed(() => getLoginUser());
 const productPermissionPrefix = computed(() => pricing ? 'supply-chain.slab-pricing' : 'admin.slab-management');
-const slabPermissionScope: Record<SlabTab, string> = {
-  all: 'all',
-  warehouse: 'warehouse',
-  selling: 'selling',
-  soldOut: 'sold-out',
-  recycle: 'recycle',
-};
-const slabPermission = (status: SlabTab, action: string) =>
-  `${productPermissionPrefix.value}.${slabPermissionScope[status]}.${action}`;
-const hasSlabAction = (status: SlabTab, action: string) =>
-  hasPermission(loginUser.value, slabPermission(status, action));
 const canViewOperationLogs = computed(() =>
   !pricing && hasPermission(loginUser.value, `${productPermissionPrefix.value}.operation-log.view`),
 );
 const { visibleTabs: slabTabs, showTabRail: showSlabTabRail } = usePermissionTabs({
-  tabs: pricing ? (pricingTabs as {value: SlabTab; label: string}[]) : tabs.filter(tab => tab.value !== 'recycle'),
+  tabs: pricing ? (pricingTabs as ({ value: SlabTab; label: string })[]) : [],
   activeTab,
-  canAccess: (tab) => pricing ? canPrice('view', tab.value) :
-    hasSlabAction(tab.value, 'view') &&
-    (tab.value !== 'all' || hasSlabAction('warehouse', 'view') || hasSlabAction('selling', 'view')),
+  canAccess: (tab) => canPrice('view', tab.value),
 });
+const canViewList = computed(() => pricing
+  ? slabTabs.value.length > 0
+  : hasPermission(getLoginUser(), productPermissionPrefix.value + '.view'));
+const canSupervise = (action: string) =>
+  !pricing && canViewList.value && hasPermission(getLoginUser(), productPermissionPrefix.value + '.selling.' + action);
 const loading = ref(false);
 const saving = ref(false);
 const selectedKeys = ref<number[]>([]);
@@ -1071,21 +1029,6 @@ const detailMediaItems = computed<DetailMediaItem[]>(() => {
 });
 const confirmDialogVisible = ref(false);
 const reasonDialogVisible = ref(false);
-const offShelfHistoryVisible = ref(false);
-const offShelfHistoryTooltips = reactive<Record<number, boolean>>({});
-const offShelfHistoryRow = ref<SlabItem | null>(null);
-const offShelfHistoryRecords = computed(() =>
-  [...(offShelfHistoryRow.value?.offShelfRecords ?? [])].sort((left, right) => {
-    const timeDifference = offShelfTimestamp(right) - offShelfTimestamp(left);
-    return timeDifference || right.id - left.id;
-  }),
-);
-const offShelfHistoryColumns: PrimaryTableCol<SlabOffShelfRecord>[] = [
-  { colKey: 'standardReason', title: '下架原因', width: 120 },
-  { colKey: 'detailReason', title: '详细说明', minWidth: 240 },
-  { colKey: 'offShelvedByName', title: '下架人', width: 110 },
-  { colKey: 'offShelvedAt', title: '下架时间', width: 170 },
-];
 const operationTypeOptions = computed(() => productLogFilterOptions('admin'));
 const toOperationLogRow = (row: SlabOperationLogRecord): ProductOperationLogRow => ({
   id: row.id,
@@ -1097,6 +1040,7 @@ const toOperationLogRow = (row: SlabOperationLogRecord): ProductOperationLogRow 
   operatorName: row.operatorName,
   operatedAt: row.operatedAt,
   operationSource: row.operationSource,
+  operatorClientCode: row.operatorClientCode,
   beforeStatus: row.beforeStatus,
   afterStatus: row.afterStatus,
   standardReason: row.standardReason,
@@ -1105,8 +1049,6 @@ const toOperationLogRow = (row: SlabOperationLogRecord): ProductOperationLogRow 
 const operationLogTierEvent = computed(() => operationLogDetail.value && priceTierEvent(operationLogDetail.value));
 const operationLogRows = computed(() => operationLogs.value.map(toOperationLogRow));
 const operationLogDetailRow = computed(() => operationLogDetail.value && toOperationLogRow(operationLogDetail.value));
-const operationLogSourceLabel = (row: ProductOperationLogRow) =>
-  operationSourceLabel((row.operationSource || 'MANUAL') as SlabOperationLogRecord['operationSource']);
 const {
   mediaAfterFallback,
   operationLogIsCreate,
@@ -1173,13 +1115,6 @@ const creationLogPrices = computed(() => {
     })),
   ];
 });
-const operationSourceLabel = (source: SlabOperationLogRecord['operationSource']) =>
-  ({
-    MANUAL: '运营管理平台',
-    EXTERNAL_API: '外部接口',
-    SYSTEM: '系统任务',
-    SUPPLY_CHAIN: '供应链协同系统',
-  })[source] || source;
 const operationStatusLabels: Record<string, string> = {
   warehouse: '仓库中',
   selling: '已上架',
@@ -1267,6 +1202,16 @@ const paginations = reactive<
   recycle: { current: 1, pageSize: 10 },
 });
 const tableData = ref<SlabItem[]>([]);
+// A row must be visible and writable in the same permission scope.
+const allowsPricing = (row: SlabItem, action: 'view' | 'price' | 'batch-price') =>
+  pricingTabs.some(({ value }) => inPricingTab(row, value) && canPrice('view', value) && canPrice(action, value));
+const canViewSlab = (row: SlabItem) => allowsPricing(row, 'view');
+const canEditSlab = (row: SlabItem) => allowsPricing(row, 'price');
+const canBatchSlab = (row: SlabItem) => allowsPricing(row, 'batch-price');
+const sheetLevels = computed(() => publishOptions.storeLevels.map(level => {
+  const config = markupConfigurations.value.find(item => item.storeLevelId === level.id);
+  return { id: level.id, name: level.label, configurationId: config?.id, priceCoefficient: config?.priceCoefficient };
+}));
 const normalizeStatus = (status?: string): SlabStatus => {
   if (status === 'selling' || status === 'soldOut' || status === 'recycle') return status;
   return 'warehouse';
@@ -1342,7 +1287,7 @@ const toSlabItem = (record: SlabRecord): SlabItem => {
     },
     guidePriceSource: record.guidePriceSource,
     guidePriceCoefficient: record.guidePriceCoefficient,
-    status: normalizeStatus(record.effectiveStatus ?? record.status),
+    status: normalizeStatus(record.effectiveStatus ?? (pricing ? record.status : record.sourceStatus ?? record.status)),
     variety: record.varietyName || variety?.label || (record.varietyId ? `品种 #${record.varietyId}` : '-'),
     sku: record.serialNo ?? '',
     lengthMm: record.lengthMm,
@@ -1371,6 +1316,7 @@ const upsertSlabItem = (record: SlabRecord) => {
 };
 let slabLoadGeneration = 0;
 const loadSlabs = async (current?: () => boolean) => {
+  if (!canViewList.value) return;
   const generation = ++slabLoadGeneration;
   loading.value = true;
   try {
@@ -1384,7 +1330,8 @@ const loadSlabs = async (current?: () => boolean) => {
     Object.assign(publishOptions, publishOptionsResult);
     markupConfigurations.value = markupResult;
     guidePriceSettingCoefficient.value = guideSetting?.priceCoefficient;
-    tableData.value = records.map(toSlabItem);
+    const items = records.map(toSlabItem);
+    tableData.value = pricing ? items : items.filter((item) => item.status === 'selling');
     const selectableIds = new Set(tableData.value.map((row) => row.id));
     selectedKeys.value = selectedKeys.value.filter((id) => selectableIds.has(id));
   } catch (error) {
@@ -1397,6 +1344,17 @@ const loadSlabs = async (current?: () => boolean) => {
   }
 };
 onMounted(loadSlabs);
+watch(getLoginUser, () => {
+  if (!pricing) return;
+  tableData.value = [];
+  selectedKeys.value = [];
+  publishOptions.storeLevels = [];
+  markupConfigurations.value = [];
+  guidePriceSettingCoefficient.value = undefined;
+  batchPriceVisible.value = false;
+  if (productDialogVisible.value) closeProductDialog();
+  void loadSlabs();
+});
 const confirmState = reactive<{
   type: ConfirmType;
   row: SlabItem | null;
@@ -1483,13 +1441,7 @@ const { isValidMeasurement, isValidSalesNumber, salesRules } = createSlabFormRul
   cornerFields,
 );
 // Fixed pixel widths; update only when the tab action buttons change.
-const operationWidths = {
-  all: 208,
-  warehouse: 184,
-  selling: 208,
-  soldOut: 104,
-  recycle: 204,
-};
+const pricingOperationWidths = { all: 208, warehouse: 184, selling: 208, soldOut: 104, recycle: 204 };
 const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const baseColumns: PrimaryTableCol<TableRowData>[] = [
     { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },
@@ -1506,17 +1458,15 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     pricingColumn,
     ...(pricing ? [{ colKey: 'price.cost', title: '成本价', width: 130, cell: (_: unknown, { row }: { row: TableRowData }) => row.price.cost || '-' }] : []),
   ];
-  if (!pricing && (activeTab.value === 'warehouse' || activeTab.value === 'all'))
-    baseColumns.push({ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', minWidth: 240 });
   baseColumns.push(
-    ...(pricing || activeTab.value === 'all'
+    ...(pricing
       ? productCreationColumns(toggleTimeSort)
       : stateActivityColumns(activeTab.value, toggleTimeSort)),
   );
   baseColumns.push({
     colKey: 'operation',
     title: '操作',
-    width: operationWidths[activeTab.value],
+    width: pricing ? pricingOperationWidths[activeTab.value] : supervisionActionWidth(rowActions.value.length),
     align: 'left',
     fixed: 'right',
   });
@@ -1539,7 +1489,7 @@ const pagePartiallySelected = computed(
 const filteredData = computed(() => {
   const source = pricing ? tableData.value.filter(row => inPricingTab(row, activeTab.value)
       && (!currentAppliedFilter.value.productStatus || row.status === currentAppliedFilter.value.productStatus))
-    : tableData.value.filter(row => hasSlabAction(row.status, 'view'));
+    : tableData.value;
   return filterSlabItems(source, pricing ? 'all' : activeTab.value, currentAppliedFilter.value, descending.value);
 });const pageData = computed(() => {
   const start = (currentPagination.value.current - 1) * currentPagination.value.pageSize;
@@ -1551,28 +1501,21 @@ const pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / curr
 const batchButtons = computed(() => {
   if (pricing) return canPrice('batch-price', activeTab.value)
     ? [{ action: 'batchPrice' as const, label: '批量定价', icon: 'edit', className: '', batch: true }] : [];
-  return activeTab.value === 'selling' && hasSlabAction('selling', 'batch-off-shelf')
+  return canSupervise('batch-off-shelf')
     ? [{ action: 'batchOffShelf' as const, label: '批量下架', icon: 'download', className: 'brown-button', batch: true }] : [];
 });
 const { hasBatchActions, selectionColumns } = useListBatchSelection(batchButtons, selectedKeys, activeTab);
 const tabLabel = (tab: { label: string; value: SlabTab }) => {
-  const count = pricing ? tableData.value.filter(row => inPricingTab(row, tab.value)).length : tableData.value.filter((item) =>
-    tab.value === 'all'
-      ? isAllProductStatus(item.status) && hasSlabAction(item.status, 'view')
-      : item.status === tab.value,
-  ).length;
+  const count = tableData.value.filter(row => inPricingTab(row, tab.value)).length;
   return `${tab.label}（${count}）`;
 };
-const rowActions = (row: SlabItem) => {
+const rowActions = computed(() => {
   const actions: { label: string; action: RowAction }[] = [];
-  if (pricing) {
-    if (canPrice('price', activeTab.value)) actions.push({ action: 'edit', label: '定价' });
-  } else {
-    if (hasSlabAction(row.status, 'detail')) actions.push({ action: 'detail', label: '详情' });
-    if (row.status === 'selling' && hasSlabAction('selling', 'off-shelf')) actions.push({ action: 'offShelf', label: '下架' });
-  }
+  if (pricing && canPrice('price', activeTab.value)) actions.push({ action: 'edit', label: '定价' });
+  if (canSupervise('detail')) actions.push({ action: 'detail', label: '详情' });
+  if (canSupervise('off-shelf')) actions.push({ action: 'offShelf', label: '下架' });
   return actions;
-};
+});
 const handleTabChange = () => {
   selectedKeys.value = [];
   ensureCurrentPage();
@@ -1741,7 +1684,7 @@ const openProductEditor = async (row: SlabItem) => {
     if (!request.current()) return;
     Object.assign(publishOptions, options);
     markupConfigurations.value = configurations;
-    openProductDialog(toSlabItem(latest));
+    openProductDialog(upsertSlabItem(latest));
   } catch (error) {
     if (!request.current()) return;
     adminFeedback.error(error instanceof Error ? error.message : '大板资料加载失败，请重试');
@@ -1873,16 +1816,38 @@ const handleProductSubmit = async () => {
   if (!editingItem) return;
   const validPrices =
     isValidSalesNumber(productForm.cost, 0) &&
-    isValidSalesNumber(productForm.guideRatio, 0) &&
-    isValidSalesNumber(productForm.guidePrice, 0) &&
-    salesPriceRows.value.every((item) => {
-      const price = productForm.markupPrices[item.id];
-      return price && isValidSalesNumber(price.ratio, 0) && isValidSalesNumber(price.price, 0);
+    ((!productForm.guideRatio && !productForm.guidePrice) ||
+      (isValidSalesNumber(productForm.guideRatio, 0) && isValidSalesNumber(productForm.guidePrice, 0)));
+  if (!canEditSlab(editingItem) || saving.value) return;
+  const hasGuide = !!(productForm.guideRatio || productForm.guidePrice);
+  const levels = salesPriceRows.value.filter(({ id }) => {
+    const entry = productForm.markupPrices[id];
+    // A suggested default coefficient without an amount is not an entered price.
+    return entry && (entry.price || (entry.ratio && entry.priceSource === 'manual'));
+  });
+  const validLevels = levels.every(({ id }) => {
+    const price = productForm.markupPrices[id];
+    return isValidSalesNumber(price.ratio, 0) && isValidSalesNumber(price.price, 0);
+  });
+  if (!validPrices || !validLevels || (!hasGuide && !levels.length)) return rejectProductForm();
+  const payload = buildSlabPriceUpdate(editingItem, productForm, levels, guidePriceSettingCoefficient.value);
+  if (!hasGuide || levels.length !== salesPriceRows.value.length) {
+    if (editingItem.price.cost === '' || Number(editingItem.price.cost) !== payload.costPrice) return rejectProductForm();
+    const guideChanged = hasGuide && (editingItem.price.guide === '' || Number(editingItem.price.guide) !== payload.guidePrice
+      || editingItem.guidePriceCoefficient !== payload.guidePriceCoefficient
+      || (editingItem.guidePriceSource ?? 'manual') !== payload.guidePriceSource);
+    if (!guideChanged) {
+      delete payload.guidePrice;
+      delete payload.guidePriceSource;
+      delete payload.guidePriceCoefficient;
+    }
+    payload.markupPrices = payload.markupPrices?.filter(price => {
+      const saved = editingItem.markupPrices?.find(entry => entry.storeLevelId === price.storeLevelId);
+      return !saved || saved.price !== price.price || saved.priceCoefficient !== price.priceCoefficient
+        || (saved.priceSource ?? 'manual') !== price.priceSource;
     });
-  if (!validPrices) {
-    return rejectProductForm();
+    if (!guideChanged && !payload.markupPrices?.length) return rejectProductForm();
   }
-  const payload = buildSlabPriceUpdate(editingItem, productForm, salesPriceRows.value, guidePriceSettingCoefficient.value);
   const reportFieldError = productErrors.begin();
   saving.value = true;
   try {
@@ -1997,7 +1962,7 @@ const clearBatchPrices = () => {
   batchErrors.value = {};
 };
 const saveBatchPrice = async () => {
-  if (saving.value || !pricing || !canPrice('batch-price', activeTab.value)) return;
+  if (saving.value || !pricing || !selectedKeys.value.length) return;
   batchErrors.value = {};
   const entries = batchFields.value.filter(field => String(batchDraft.value[field.key] ?? '').trim());
   if (!entries.length) {
@@ -2015,20 +1980,25 @@ const saveBatchPrice = async () => {
   }
   if (Object.keys(batchErrors.value).length) return;
   const mode = batchMode.value;
-  const selected = tableData.value.filter(row => selectedKeys.value.includes(row.id));
+  const selected = tableData.value.filter(row => selectedKeys.value.includes(row.id) && canBatchSlab(row));
+  if (selected.length !== selectedKeys.value.length) return adminFeedback.warning('所选大板的定价权限已变化，请重新选择');
+  const current = operations.capture();
   const failures: string[] = [];
   saving.value = true;
   try {
     for (const row of selected) {
       try {
-        await pricingApi.save(row.id, { cost: row.price.cost === '' ? null : Number(row.price.cost), mode, guide, levels }, true);
+        if (!current()) return;
+        const updated = await pricingApi.save(row.id, { cost: row.price.cost === '' ? null : Number(row.price.cost), mode, guide, levels }, true);
+        if (!current()) return;
+        upsertSlabItem(updated);
       } catch (error) {
         failures.push(row.id + ' ' + (error instanceof Error ? error.message : '定价失败'));
       }
     }
+    if (!current()) return;
     batchPriceVisible.value = false;
     selectedKeys.value = [];
-    await loadSlabs();
     if (failures.length) adminFeedback.warning('定价成功 ' + (selected.length - failures.length) + ' 片。' + failures.join('、'));
     else adminFeedback.success('批量定价成功');
   } finally {
@@ -2038,7 +2008,7 @@ const saveBatchPrice = async () => {
 const handleBatchAction = async (action: BatchAction) => {
   if (saving.value) return;
   if (action === 'batchPrice') {
-    if (!selectedKeys.value.length || !pricing || !canPrice('batch-price', activeTab.value)) return;
+    if (!selectedKeys.value.length || !pricing || !tableData.value.some(row => selectedKeys.value.includes(row.id) && canBatchSlab(row))) return;
     clearBatchPrices();
     batchPriceVisible.value = true;
     return;
@@ -2220,15 +2190,6 @@ const closeReasonDialog = () => {
   reasonState.row = null;
   reasonState.isBatch = false;
   reasonFormRef.value?.clearValidate();
-};
-const openOffShelfHistory = (row: SlabItem) => {
-  offShelfHistoryTooltips[row.id] = false;
-  offShelfHistoryRow.value = row;
-  offShelfHistoryVisible.value = true;
-};
-const closeOffShelfHistory = () => {
-  offShelfHistoryVisible.value = false;
-  offShelfHistoryRow.value = null;
 };
 const beginReasonFeedback = useServerFieldValidation(
   () => reasonDialogVisible.value, reasonFormRef, () => ({ ...reasonForm }),

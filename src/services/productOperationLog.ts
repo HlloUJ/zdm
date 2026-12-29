@@ -8,14 +8,29 @@ export interface ProductOperationLogRow {
   operatorName: string;
   operatedAt: string;
   operationSource?: string;
+  operatorClientCode?: string | null;
   beforeStatus?: string | null;
   afterStatus?: string | null;
   standardReason?: string | null;
   detailReason?: string | null;
 }
 
-// Every product log uses this vocabulary. A screen may show only the actions
-// that its business client can actually produce.
+// The operations audit includes supply-chain actions and historical warehouse receipts.
+export function productOperationSourceLabel(
+  { operationSource, operatorClientCode }: Pick<ProductOperationLogRow, 'operationSource' | 'operatorClientCode'>,
+) {
+  switch (operationSource) {
+    case 'EXTERNAL_API': return '外部接口';
+    case 'SYSTEM': return '系统任务';
+    case 'SUPPLY_CHAIN': return '供应链协同系统';
+    case 'MANUAL':
+      if (operatorClientCode === 'supply-chain') return '供应链协同系统';
+      if (operatorClientCode === 'admin') return '运营管理平台';
+      return '—';
+    default: return operationSource || '—';
+  }
+}
+
 export const productOperationTypes: Record<string, string> = {
   CREATE: '发布商品',
   SELECT: '放入仓库',
@@ -82,7 +97,7 @@ export function productOperationTypeOptions(types: readonly string[]) {
 const commonActions = ['UPDATE', 'SHELF', 'OFF_SHELF', 'RESTORE', 'DELETE_TO_RECYCLE', 'PURGE'];
 const actionsByClient = {
   'supply-chain': ['CREATE', ...commonActions],
-  admin: [...commonActions, 'SOURCE_SHELF'],
+  admin: ['CREATE', ...commonActions, 'SOURCE_SHELF'],
   store: ['SELECT', ...commonActions],
 };
 

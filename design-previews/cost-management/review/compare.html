@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">
+  <title>成本价管理 · 五版对照</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; font: 15px/1.55 "PingFang SC","Microsoft YaHei",sans-serif; background:#fff; color:#17191c; }
+    main { padding:clamp(22px,3vw,56px); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(28px,2.5vw,48px); max-width:2048px; margin:auto; }
+    header { align-self:center; }
+    .path { font-size:14px; color:#5d626b; margin-bottom:14px; }
+    h1 { font-size:clamp(26px,2.4vw,46px); line-height:1.2; letter-spacing:-.02em; margin:0; font-weight:600; }
+    header p { color:#565b62; max-width:27em; margin:18px 0 26px; line-height:1.8; text-wrap:pretty; }
+    label { display:inline-flex; align-items:center; gap:10px; }
+    select { color:inherit; font:inherit; background:white; border-radius:4px; border:1px solid #c7cad1; padding:7px 28px 7px 12px; cursor:pointer; }
+    .tip { color:#656970; display:block; font-size:14px; margin-top:20px; }
+    a { color:#0052d9; text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    :focus-visible { outline:2px solid #0052d9; outline-offset:4px; }
+    h2 { font-size:clamp(18px,1.25vw,23px); display:flex; gap:.65em; align-items:center; margin:0; font-weight:600; line-height:1.4; }
+    .num { font-weight:500; font-variant-numeric:tabular-nums; color:#777c84; }
+    .pick { font-size:14px; font-weight:500; color:#0052d9; }
+    h2 a { display:inline-flex; gap:6px; align-items:center; margin-left:auto; font-weight:400; font-size:15px; }
+    article p { font-size:clamp(14px,.9vw,16px); color:#555b65; margin:6px 0 15px; }
+    .view { display:block; cursor:zoom-in; }
+    .view:hover img { outline:2px solid #0052d9; outline-offset:2px; }
+    img { width:100%; height:auto; display:block; outline:1px solid #e3e6eb; }
+    @media(max-width:1300px){main{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:760px){main{grid-template-columns:1fr}article{padding-top:18px;border-top:1px solid #e3e6eb}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="path">装点猫　/　供应链端　/　采购管理</div>
+    <h1>成本价管理 · 五版对照</h1>
+    <p id="why"></p>
+    <label>查看品类
+      <select id="kind">
+        <option value="finished">成品现货</option>
+        <option value="accessory">配件</option>
+        <option value="slab">大板</option>
+      </select>
+    </label>
+    <small class="tip">点击图片可看原图。试填使用模拟数据，刷新后重置。</small>
+  </header>
+</main>
+<template>
+  <article>
+    <h2><span class="num"></span><span class="name"></span><a target="_blank" rel="noopener">试填
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 13 13 3 M3 3h10v10"/></svg>
+    </a></h2>
+    <p></p>
+    <a class="view" target="_blank" rel="noopener"></a>
+  </article>
+</template>
+<script>
+  const select = document.getElementById('kind');
+  const notes = {
+    finished:'推荐 02。同一款餐桌只显示一次图片和名称，每个尺寸保留一行，采购可以顺着同一列往下填。',
+    accessory:'推荐 02。看一眼拉手款式，再按孔距连续录入。外形相似的配件也能用规格 ID 逐一核对。',
+    slab:'推荐 02。这里按荒料编号分组，每片大板都显示独立的编号、尺寸和成本价。分组仅用于对照。'
+  };
+  const titles = ['逐行明细','同款合并','规格横排','双列图文','左选右填'];
+  const rows = titles.map((title,i) => {
+    const el = document.querySelector('template').content.firstElementChild.cloneNode(true);
+    const num = '0' + (i + 1);
+    el.querySelector('.num').textContent = num;
+    el.querySelector('.name').textContent = title;
+    if(i===1){
+      const badge = document.createElement('span');
+      badge.className = 'pick';
+      badge.textContent = '推荐';
+      el.querySelector('h2 a').before(badge);
+    }
+    document.querySelector('main').append(el);
+    return {el,num,title};
+  });
+  function change() {
+    const k = select.value;
+    const slab = k === 'slab';
+    const desc = [
+      slab ? '每片一行，便于按编号找板，同组信息会重复。' : '每个规格一行，方便按 ID 查找，商品信息会重复。',
+      slab ? '同块荒料只展示一次，每片仍可单独填价。' : '同款商品共用一张图，规格和成本价逐行对应。',
+      slab ? '同组大板并排对照，片数较多时需要换行。' : '并排看不同规格的成本，规格多时需要换行。',
+      slab ? '左右对照两组石材，跨组录入时需要换列。' : '左右对照两款商品，连续录入时要在两列间切换。',
+      slab ? '用大图核对纹理，每次聚焦一组荒料。' : '用大图核对款式，修改下一款时要重新选择。'
+    ];
+    document.getElementById('why').textContent = notes[k];
+    rows.forEach(({el,num,title},i) => {
+      const label = select.selectedOptions[0].textContent + ' · ' + num + ' ' + title;
+      el.querySelector('p').textContent = desc[i];
+      const tryLink = el.querySelector('h2 a');
+      tryLink.href = 'index.html?plan='+(i+1)+'&kind='+k;
+      tryLink.setAttribute('aria-label','试填 ' + label);
+      const src = num + '-' + k + '.png';
+      const link = el.querySelector('.view');
+      const preview = new Image(1560,960);
+      preview.alt = label + '原图';
+      preview.src = src;
+      link.href = src;
+      link.replaceChildren(preview);
+    });
+  }
+  select.addEventListener('change',change);
+  change();
+</script>
+</body>
+</html>

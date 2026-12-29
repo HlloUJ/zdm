@@ -74,7 +74,7 @@ class ProductStateActivityApiTest extends SpringContainerTestSupport {
       JsonNode body = json.readTree(mvc.perform(get("/api/admin/" + endpoint(kind))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
       assertThat(body.path("code").asInt()).isZero();
       boolean visible = body.path("data").findValues("id").stream().anyMatch(id -> id.asLong() == 99880L);
-      assertThat(visible).isEqualTo("warehouse".equals(stateGrant));
+      assertThat(visible).isEqualTo("supply-chain".equals(client) && "warehouse".equals(stateGrant));
     }
   }
   private void identity(String client) {
@@ -90,6 +90,33 @@ class ProductStateActivityApiTest extends SpringContainerTestSupport {
     String values = "slab".equals(kind) ? "'STATE-API',2,10" : "'STATE-API',2";
     jdbc.update("INSERT INTO " + table(kind) + " (id,name,status,source_status,operations_deleted,created_by_account_id," + fields + ") VALUES (99880,'状态时间商品',?,?,FALSE,1," + values + ")", state, state);
   }
+  @ParameterizedTest @ValueSource(strings={"finished", "accessory"})
+  void supervisionRespectsOversellAndExplicitSoldOut(String kind) throws Exception {
+    identity("admin");
+    product(kind, "selling");
+    jdbc.update("UPDATE " + table(kind) + " SET total_stock=0 WHERE id=99880");
+    String variants = kind + "_product_variants";
+    jdbc.update("INSERT INTO " + variants + " (id," + kind + "_product_id,variant_label,stock,cost_price,allow_oversell) "
+        + "VALUES (99880,99880,'可超卖规格',0,10,TRUE)");
+    String url = "/api/admin/" + endpoint(kind);
+    var rows = mvc.perform(get(url)).andExpect(status().isOk()).andReturn().getResponse();
+    assertThat(json.readTree(rows.getContentAsByteArray()).path("data").findValuesAsText("name")).contains("状态时间商品");
+    mvc.perform(get(url + "/99880")).andExpect(status().isOk());
+    jdbc.update("UPDATE " + table(kind) + " SET supply_sold_out=TRUE WHERE id=99880");
+    sqlSessions.clearCache();
+    assertNotListed(url);
+    jdbc.update("UPDATE " + table(kind) + " SET supply_sold_out=FALSE WHERE id=99880");
+    jdbc.update("UPDATE " + variants + " SET spec_deleted=TRUE WHERE id=99880");
+    sqlSessions.clearCache();
+    assertNotListed(url);
+  }
+
+  private void assertNotListed(String url) throws Exception {
+    var rows = mvc.perform(get(url)).andExpect(status().isOk()).andReturn().getResponse();
+    assertThat(json.readTree(rows.getContentAsByteArray()).path("data").findValuesAsText("name")).doesNotContain("状态时间商品");
+    mvc.perform(get(url + "/99880")).andExpect(status().isForbidden());
+  }
+
   @ParameterizedTest @MethodSource("surfaces")
   void returnsRealDatabaseTimeWithoutSourceTagPayload(String kind, String client, String state) throws Exception {
     identity(client); product(kind, state);
@@ -99,6 +126,10 @@ class ProductStateActivityApiTest extends SpringContainerTestSupport {
     String body = mvc.perform(get("/api/admin/" + endpoint(kind))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     JsonNode record = null;
     for (JsonNode row : json.readTree(body).path("data")) { if (row.path("id").asLong() == 99880L) { record = row; break; } }
+    if ("admin".equals(client) && !"selling".equals(state)) {
+      assertThat(record).isNull();
+      return;
+    }
     assertThat(record).isNotNull();
     assertThat(record.path("stateOperatedAt").asText()).endsWith("Z");
     assertThat(LocalDateTime.parse(record.path("stateOperatedAt").asText().replace("Z", ""))).isEqualTo(expected);
@@ -145,6 +176,11 @@ class ProductStateActivityApiTest extends SpringContainerTestSupport {
             .content("{\"ids\":[99880],\"status\":\"" + ("offShelf".equals(target) ? "warehouse" : target) + "\",\"operation\":" + ("offShelf".equals(target) ? "\"offShelf\"" : "null") + ",\"reason\":\"价格调整\"}"))
             .andExpect(status().isOk());
       }
+      if ("admin".equals(client) && "offShelf".equals(target)) {
+        mvc.perform(get("/api/admin/slabs")).andExpect(status().isOk())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data[?(@.id == 99880)]").isEmpty());
+        identity("supply-chain");
+      }
       JsonNode actual = null;
       for (JsonNode row : json.readTree(mvc.perform(get("/api/admin/slabs"))
           .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data")) {
@@ -184,12 +220,12 @@ class ProductStateActivityApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject("SELECT operations_deleted FROM "+table(kind)+" WHERE id=99880",Boolean.class)).isFalse();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM "+logs(kind)+" WHERE "+key(kind)+"=99880 AND operation_type='REENTRY'",Long.class)).isZero();
     // A real historical reentry has a distinct stored type and summary in the same shelf filter.
-    jdbc.update("INSERT INTO "+logs(kind)+" ("+key(kind)+","+subject+","+code+",operated_at,created_at,publisher_type,operation_source,business_client_code,operator_client_code,operation_type,operation_summary,operator_name,after_status,change_details) VALUES (99880,'状态时间商品','STATE-API',UTC_TIMESTAMP(),UTC_TIMESTAMP(),'平台发布','SUPPLY_CHAIN','admin','supply-chain','REENTRY',?,'真实触发人','warehouse','{}')",ProductUpstreamState.receiptSummary(true));
+    jdbc.update("INSERT INTO "+logs(kind)+" ("+key(kind)+","+subject+","+code+",operated_at,created_at,publisher_type,operation_source,business_client_code,operator_client_code,operation_type,operation_summary,operator_name,after_status,change_details) VALUES (99880,'状态时间商品','STATE-API',UTC_TIMESTAMP(),UTC_TIMESTAMP(),'平台发布','SUPPLY_CHAIN','admin','supply-chain','REENTRY',?,'真实触发人','warehouse','{}')","供应链已上架该商品，重新进入运营仓库");
     String body=mvc.perform(get("/api/admin/"+endpoint(kind)+"/operation-logs").param("operationType","SOURCE_SHELF")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
     var records=json.readTree(body).path("data").path("records");
     assertThat(records).hasSize(2);
     assertThat(records.findValuesAsText("operationType")).containsExactlyInAnyOrder("SOURCE_SHELF","REENTRY");
-    assertThat(records.findValuesAsText("operationSummary")).containsExactlyInAnyOrder("历史供应链上架",ProductUpstreamState.receiptSummary(true));
+    assertThat(records.findValuesAsText("operationSummary")).containsExactlyInAnyOrder("历史供应链上架","供应链已上架该商品，重新进入运营仓库");
   }
   @ParameterizedTest
   @org.junit.jupiter.params.provider.CsvSource({"finished,admin", "finished,supply-chain", "accessory,admin", "accessory,supply-chain", "slab,admin", "slab,supply-chain"})

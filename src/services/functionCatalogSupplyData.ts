@@ -1,3 +1,4 @@
+import { costLinks } from './purchaseCostPages';
 import type { FunctionAction, FunctionModule } from './functionCatalog';
 
 export const supplyChainProducts: FunctionModule = {
@@ -174,6 +175,24 @@ export const supplyTypeModule: FunctionModule = {
   ],
 };
 
+export const purchasing: FunctionModule = {
+  label: '采购管理',
+  value: 'supply-chain.purchasing',
+  audiences: ['supply-chain'],
+  menus: [{
+    label: '成本价管理',
+    value: 'supply-chain.purchase-cost.menu',
+    direct: false,
+    pages: costLinks.map(({ label, permissionPrefix }) => ({
+      label: label + '页', thirdMenuLabel: label, value: permissionPrefix,
+      actions: [
+        { label: '保存', value: permissionPrefix + '.save' },
+        { label: '操作日志', value: permissionPrefix + '.operation-log.view' },
+      ], tabs: [],
+    })),
+  }],
+};
+
 export const productPricing: FunctionModule = {
   label: '商品定价',
   value: 'supply-chain.product-pricing',
@@ -188,7 +207,8 @@ export const productPricing: FunctionModule = {
       return {
         value: prefix + '.menu', label, direct: false,
         pages: [{
-          label: label + '页', value: prefix, actions: [],
+          label: label + '页', value: prefix,
+          actions: [{ label: '操作日志', value: prefix + '.operation-log.view' }],
           tabs: [['all', '全部'], ['pending', '待定价'], ['priced', '已定价']].map(([status, tab]) => ({
             label: tab, value: prefix + '.' + status,
             actions: [

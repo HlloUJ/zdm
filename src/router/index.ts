@@ -1,4 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { costLinks } from '@/services/purchaseCostPages';
+import { withPricingLogs } from '@/components/pricing-logs/providePricingLogs';
 
 import { getLoginUser, isLoggingOut } from '@/services/auth';
 import { requireCurrentStoreScope } from '@/services/storeScopeValidity';
@@ -24,22 +26,29 @@ const router = createRouter({
       name: 'supplierSupplyTypeManagement',
       component: () => import('@/pages/supplier/supply-type/index.vue'),
     },
+    ...costLinks.map(({ path, kind, permissionPrefix }) => ({
+      path,
+      name: kind + 'PurchaseCost',
+      component: () => import('@/pages/purchase-cost/index.vue'),
+      props: { kind, permissionPrefix },
+      meta: { permissionPrefix, purchaseCost: true },
+    })),
     {
       path: '/supply-chain/finished-stock-pricing',
       name: 'finishedStockPricing',
-      component: () => import('@/pages/finished-stock/management/index.vue'),
+      component: () => import('@/pages/finished-stock/management/index.vue').then(m => withPricingLogs(m.default, 'finished-products')),
       meta: { permissionPrefix: 'supply-chain.finished-stock-pricing', pricing: true },
     },
     {
       path: '/supply-chain/accessory-pricing',
       name: 'accessoryPricing',
-      component: () => import('@/modules/accessory/routes').then((m) => m.AccessoryManagement),
+      component: () => import('@/modules/accessory/routes').then(m => withPricingLogs(m.AccessoryManagement, 'accessory-products')),
       meta: { permissionPrefix: 'supply-chain.accessory-pricing', pricing: true },
     },
     {
       path: '/supply-chain/slab-pricing',
       name: 'slabPricing',
-      component: () => import('@/pages/slab/management/index.vue'),
+      component: () => import('@/pages/slab/management/index.vue').then(m => withPricingLogs(m.default, 'slabs')),
       meta: { permissionPrefix: 'supply-chain.slab-pricing', pricing: true },
     },
     {

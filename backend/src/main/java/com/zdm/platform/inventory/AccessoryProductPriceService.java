@@ -81,8 +81,27 @@ public class AccessoryProductPriceService {
     normalized.forEach(mapper::insert);
   }
 
+  // Limit replacement to the exact submitted pairs. Independent IN lists would also
+  // delete untouched prices when two specifications update different levels.
+  @Transactional
+  public void saveChangedPrices(Long productId, List<AccessoryProductPrice> requested) {
+    var existing = listPrices(productId);
+    var normalized = normalizePrices(productId, requested, existing, false, true);
+    record Cell(Long sku, Long level) {}
+    var changed = normalized.stream().map(p -> new Cell(p.getSkuId(), p.getStoreLevelId())).collect(Collectors.toSet());
+    var replaced = existing.stream().filter(p -> changed.contains(new Cell(p.getSkuId(), p.getStoreLevelId())))
+        .map(AccessoryProductPrice::getId).toList();
+    if (!replaced.isEmpty()) mapper.deleteByIds(replaced);
+    normalized.forEach(mapper::insert);
+  }
+
   List<AccessoryProductPrice> normalizePrices(Long productId, List<AccessoryProductPrice> requestedPrices,
       List<AccessoryProductPrice> existingPrices, boolean preserveArchived) {
+    return normalizePrices(productId, requestedPrices, existingPrices, preserveArchived, false);
+  }
+
+  private List<AccessoryProductPrice> normalizePrices(Long productId, List<AccessoryProductPrice> requestedPrices,
+      List<AccessoryProductPrice> existingPrices, boolean preserveArchived, boolean partial) {
     Map<Long, String> levelNames = new LinkedHashMap<>();
     storeLevelDirectory.listOperationalPricingLevels().forEach(level -> levelNames.put(level.id(), level.name()));
     existingPrices.forEach(price -> {
@@ -106,7 +125,10 @@ public class AccessoryProductPriceService {
     byVariant.forEach((skuId, prices) -> {
       Set<Long> actualIds = prices.stream().map(AccessoryProductPrice::getStoreLevelId)
           .collect(Collectors.toSet());
-      if (!actualIds.equals(expectedIds) || actualIds.size() != prices.size()) {
+      if (partial && (!expectedIds.containsAll(actualIds) || actualIds.size() != prices.size())) {
+        throw new IllegalArgumentException("门店级别不存在或同一规格重复提交了该级别的价格");
+      }
+      if (!partial && (!actualIds.equals(expectedIds) || actualIds.size() != prices.size())) {
         throw new IllegalArgumentException("每个配件规格都必须填写全部门店级别的价格");
       }
       prices.forEach(price -> {

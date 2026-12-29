@@ -114,7 +114,7 @@
           ><t-input v-model="formData.name" :disabled="pricing || (!!editingId && !canEdit)" clearable placeholder="请输入级别名称"
         /></t-form-item>
         <t-form-item v-for="item in pricing ? formPrices : []" :key="item.key" :label="item.label + '价格系数'" :name="item.key" required-mark>
-          <DecimalInput v-model="formData[item.key]" plain :decimal-places="2"
+          <DecimalInput v-model="formData[item.key]" :paste-rule="pricePaste.rate" plain :decimal-places="2"
             :disabled="!!editingId && !canEdit"
             :placeholder="'请输入' + item.label + '价格系数'" />
         </t-form-item>
@@ -161,6 +161,7 @@
 </template>
 
 <script setup lang="ts">
+import { pricePaste } from '@/utils/pricePaste';
 import { useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { usePendingAction } from '@/composables/usePendingAction';

@@ -23,8 +23,4 @@ public record ProductUpstreamState(String source, String state) {
   static List<ProductUpstreamState> forStore(Map<String, Object> product) {
     return labels((String) product.get("source_status"), null);
   }
-
-  static String receiptSummary(boolean reentry) {
-    return reentry ? "供应链已上架该商品，重新进入运营仓库" : "供应链已上架该商品，首次进入运营仓库";
-  }
 }

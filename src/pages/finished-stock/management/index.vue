@@ -4,6 +4,21 @@
     <div class="admin-shell">
       <AdminSideMenu />
       <main class="page zdm-admin-responsive-page" :class="{ 'page--form': formPageVisible }">
+        <PricingSheet
+          v-if="hasPricingSheet"
+          :products="dataItems"
+          :levels="productPriceLevels"
+          :guide-rate="guidePriceSettingCoefficient"
+          :labels="detailAttributeNames"
+          :loading="contentLoading || preparation.indicator.value"
+          :hidden="formPageVisible"
+          :can-view="canViewSheetProduct"
+          :can-edit="canEditSheetProduct"
+          :save-product="pricingApi.save"
+          @saved="upsertStockItem"
+          @price="openProductEditor"
+        />
+        <template v-if="!hasPricingSheet || formPageVisible">
         <div v-if="formPageVisible" ref="formAnchorSlot" :style="{ height: `${formAnchorHeight}px` }">
           <AdminSectionCard class="form-anchor-card" :style="formAnchorStyle">
             <nav ref="formAnchorNav" class="form-anchor-nav" aria-label="商品信息分区导航">
@@ -24,7 +39,7 @@
             </nav>
           </AdminSectionCard>
         </div>
-        <AdminListToolbar v-if="!formPageVisible && !finishedTabs.length" :has-auxiliary="canViewOperationLogs"
+        <AdminListToolbar v-if="!formPageVisible && !canViewList" :has-auxiliary="canViewOperationLogs"
           ><template #auxiliary
             ><t-button
               v-if="canViewOperationLogs"
@@ -35,12 +50,12 @@
             ></template
           ></AdminListToolbar
         >
-        <template v-if="!formPageVisible && finishedTabs.length">
-          <AdminListLayout v-if="finishedTabs.length" class="finished-list-layout">
+        <template v-if="!formPageVisible && canViewList">
+          <AdminListLayout class="finished-list-layout">
             <template #toolbar>
               <div class="list-controls">
                 <t-tabs
-                  v-if="showFinishedTabRail"
+                  v-if="pricing && showFinishedTabRail"
                   :value="activeTab"
                   class="status-tabs"
                   @change="
@@ -188,7 +203,7 @@
                         :name="row.name"
                         :spec-changed="hasPendingCatalogSpecChanges(row)"
                         :product-id="row.id"
-                        :status="pricing || activeTab === 'all' ? row.status : undefined"
+                        :status="pricing ? row.status : undefined"
                         :upstream-states="[]"
                       />
                     </template>
@@ -197,7 +212,6 @@
                       <span class="store-text">平台仓</span>
                     </template>
                     <template #createdAt="{ row }">{{ formatDateTime(row.createdAt) }}</template>
-                    <template #warehouseEntry="{ row }"><WarehouseEntryInformation :entry="row" /></template>
                     <template #stateOperatorName="{ row }"
                       ><span>{{ row.stateOperatorName || '历史记录未记录' }}</span></template
                     >
@@ -207,7 +221,7 @@
                     <template #operation="{ row }">
                       <div class="table-actions">
                         <t-link
-                          v-for="action in managementRowButtons(row)"
+                          v-for="action in managementRowButtons"
                           :key="action.id"
                           :theme="buttonTheme(buttonFunctionFor('stock', action.id))"
                           hover="color"
@@ -320,7 +334,7 @@
                         <span v-if="row.removedSpec">{{ formatReadonlyPrice(row.cost) }}</span>
                         <SpecPriceInput
                           v-else
-                          v-model="row.cost"
+                          v-model="row.cost" :paste-rule="pricing ? pricePaste.amount : undefined"
                           label="成本价"
                           placeholder="请输入成本价"
                           :submitted="submitAttempted"
@@ -341,8 +355,7 @@
                           </div>
                           <div v-else class="price-pair with-source">
                             <SpecPriceInput
-                              v-model="row.markupPrices[configuration.id].coefficient"
-                              :approximate="approximateRate(row.cost, row.markupPrices[configuration.id].coefficient, row.markupPrices[configuration.id].price)"
+                              v-model="row.markupPrices[configuration.id].coefficient" :paste-rule="pricing ? pricePaste.rate : undefined"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.markupPrices.${configuration.id}.priceCoefficient`).tips"
                               placeholder="请输入系数"
                               label="系数"
@@ -351,7 +364,7 @@
                               @commit="markSpecPriceManual(row, configuration.id)"
                             />
                             <SpecPriceInput
-                              v-model="row.markupPrices[configuration.id].price"
+                              v-model="row.markupPrices[configuration.id].price" :paste-rule="pricing ? pricePaste.amount : undefined"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.markupPrices.${configuration.id}.price`).tips"
                               placeholder="请输入价格"
                               label="价格"
@@ -376,8 +389,7 @@
                         </div>
                         <div v-else class="price-pair with-source">
                           <SpecPriceInput
-                            v-model="row.guideCoefficient"
-                            :approximate="approximateRate(row.cost, row.guideCoefficient, row.guide)"
+                            v-model="row.guideCoefficient" :paste-rule="pricing ? pricePaste.rate : undefined"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.guide.priceCoefficient`).tips"
                             placeholder="请输入系数"
                             label="系数"
@@ -386,7 +398,7 @@
                             @commit="markGuidePriceManual(row)"
                           />
                           <SpecPriceInput
-                            v-model="row.guide"
+                            v-model="row.guide" :paste-rule="pricing ? pricePaste.amount : undefined"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.guide.price`).tips"
                             placeholder="请输入价格"
                             label="价格"
@@ -428,6 +440,7 @@
               <t-button :theme="buttonTheme('cancel')" variant="base" @click="closeFormPage">取消</t-button>
             </AdminSectionCard>
           </section>
+        </template>
         </template>
       </main>
     </div>
@@ -485,7 +498,7 @@
           <div class="batch-field-grid">
             <t-form-item label="成本价">
               <SpecPriceInput
-                v-model="batchFillForm.cost"
+                v-model="batchFillForm.cost" :paste-rule="pricing ? pricePaste.amount : undefined"
                 form-layout
                 placeholder="请输入成本价"
                 label="成本价"
@@ -497,7 +510,7 @@
             <t-form-item label="指导价">
               <div class="price-pair wide">
                 <SpecPriceInput
-                  v-model="batchFillForm.guideCoefficient"
+                  v-model="batchFillForm.guideCoefficient" :paste-rule="pricing ? pricePaste.rate : undefined"
                   form-layout
                   placeholder="请输入系数"
                   label="系数"
@@ -506,7 +519,7 @@
                   @change="handleBatchCoefficientChange('guideCoefficient', 'guide', $event)"
                 />
                 <SpecPriceInput
-                  v-model="batchFillForm.guide"
+                  v-model="batchFillForm.guide" :paste-rule="pricing ? pricePaste.amount : undefined"
                   form-layout
                   placeholder="请输入价格"
                   label="价格"
@@ -523,7 +536,7 @@
             >
               <div class="price-pair wide">
                 <SpecPriceInput
-                  v-model="batchMarkupPrices[configuration.id].coefficient"
+                  v-model="batchMarkupPrices[configuration.id].coefficient" :paste-rule="pricing ? pricePaste.rate : undefined"
                   form-layout
                   placeholder="请输入系数"
                   label="系数"
@@ -532,7 +545,7 @@
                   @change="handleBatchMarkupChange(configuration.id, 'coefficient', $event)"
                 />
                 <SpecPriceInput
-                  v-model="batchMarkupPrices[configuration.id].price"
+                  v-model="batchMarkupPrices[configuration.id].price" :paste-rule="pricing ? pricePaste.amount : undefined"
                   form-layout
                   placeholder="请输入价格"
                   label="价格"
@@ -642,8 +655,11 @@
 </template>
 
 <script setup lang="ts">
-import { approximateRate, supplyRate } from '@/utils/supplyPrice';
+import { pricePaste } from '@/utils/pricePaste';
+import { supplyRate } from '@/utils/supplyPrice';
 import { guideAmount } from '@/utils/guidePrice';
+import PricingSheet from '../pricing/PricingSheet.vue';
+import { partialBatchPrices } from '../pricing/sheet-data';
 import { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';
 import SpecThumbnail from '../shared/SpecThumbnail.vue';
 import { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';
@@ -665,8 +681,7 @@ const batchOperation = ref<'上架' | '删除'>('上架');
 const batchShelfResultVisible = ref(false);
 const batchShelfResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });
 import ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';
-import { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';
-import WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';
+import { initialProductListTab, productCreationColumns, supervisionActionWidth } from '@/services/productAllView';
 import { useStateActivitySort } from '@/composables/useStateActivitySort';
 import { useCommodityModule } from '@/composables/useCommodityModule';
 const commodity = useCommodityModule();
@@ -772,13 +787,6 @@ import FinishedRowWarnings from './components/FinishedRowWarnings.vue';
 import { AdminListLayout, AdminPagination } from '@/components/foundation';
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-const tabs: TabConfig[] = [
-  { value: 'all', label: '全部' },
-  { value: 'warehouse', label: '仓库中' },
-  { value: 'selling', label: '已上架' },
-  { value: 'soldOut', label: '已售完' },
-  { value: 'recycle', label: '回收站' },
-];
 const pageSizeOptions = [10, 20, 50];
 const offShelfReasons = ['库存异常', '价格调整', '图片更新', '供应商申请'];
 const productPermissionPrefix = computed(() => pricing
@@ -788,7 +796,7 @@ const pricing = useRoute().meta.pricing === true;
 const pricingApi = catalogPricing<FinishedProductRecord>(commodity.scope === 'accessory' ? 'accessory-products' : 'finished-products');
 const canPrice = (action: string, tab: StockTab) =>
   hasPermission(getLoginUser(), productPermissionPrefix.value + '.' + pricingScope(tab) + '.' + action);
-const activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));
+const activeTab = ref<StockTab>(pricing ? initialProductListTab(useRoute().query.tab) : 'selling');
 const operations = useOperationPreflight(() => activeTab.value);
 const preparation = useContentRequest();
 operations.onInvalidate(preparation.cancel);
@@ -796,38 +804,16 @@ operations.onInvalidate(preparation.cancel);
 const { descending, tableSort, toggleTimeSort, onTimeSortChange } = useStateActivitySort(activeTab, () => {
   currentPagination.value.current = 1;
 });
-const finishedScope: Record<StockTab, string> = {
-  all: 'all',
-  warehouse: 'warehouse',
-  selling: 'selling',
-  soldOut: 'sold-out',
-  recycle: 'recycle',
-};
-const hasFinishedAction = (action: string, status = activeTab.value) =>
-  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.${finishedScope[status]}.${action}`);
 const { visibleTabs: finishedTabs, showTabRail: showFinishedTabRail } = usePermissionTabs({
-  tabs: pricing ? (pricingTabs as TabConfig[]) : tabs.filter(tab => tab.value !== 'recycle'),
+  tabs: pricing ? (pricingTabs as TabConfig[]) : [],
   activeTab,
-  canAccess: (tab) => pricing ? canPrice('view', tab.value) :
-    hasFinishedAction('view', tab.value) &&
-    (tab.value !== 'all' || hasFinishedAction('view', 'warehouse') || hasFinishedAction('view', 'selling')),
+  canAccess: (tab) => canPrice('view', tab.value),
 });
-const finishedActionCodes: Record<string, string> = {
-  batchDelete: 'delete',
-  batchShelf: 'batch-shelf',
-  batchOffShelf: 'batch-off-shelf',
-  batchRestore: 'batch-restore',
-  batchPurge: 'batch-purge',
-  clearRecycle: 'clear',
-  shelf: 'shelf',
-  offShelf: 'off-shelf',
-  edit: 'edit',
-  delete: 'delete',
-  detail: 'detail',
-  price: 'price',
-  restore: 'restore',
-  purge: 'purge',
-};
+const canViewList = computed(() => pricing
+  ? finishedTabs.value.length > 0
+  : hasPermission(getLoginUser(), productPermissionPrefix.value + '.view'));
+const canSupervise = (action: string) =>
+  !pricing && canViewList.value && hasPermission(getLoginUser(), productPermissionPrefix.value + '.selling.' + action);
 const route = useRoute();
 const router = useRouter();
 const productFormRoot = ref<HTMLElement>();
@@ -838,6 +824,12 @@ const loading = ref(false);
 const saving = ref(false);
 const selectedKeys = ref<number[]>([]);
 const formPageVisible = ref(false);
+const hasPricingSheet = computed(() => pricing && finishedTabs.value.length > 0);
+// The sheet combines the authorised pricing tabs. View and write must come from the same tab.
+const sheetAccess = (row: StockItem, edit: boolean) => pricingTabs.some(({ value }) =>
+  inPricingTab(row, value) && canPrice('view', value) && (!edit || canPrice('price', value)));
+const canViewSheetProduct = (row: StockItem) => sheetAccess(row, false);
+const canEditSheetProduct = (row: StockItem) => sheetAccess(row, true);
 const activeFormSection = ref<FormSectionKey>('description');
 const formAnchorNav = ref<HTMLElement>();
 const formAnchorSlot = ref<HTMLElement>();
@@ -1143,12 +1135,11 @@ const confirmAction = computed(() => {
   return actionMap[confirmState.type];
 });
 const countByStatus = computed<Record<StockTab, number>>(() => ({
-  all: dataItems.value.filter((item) => isAllProductStatus(item.status) && hasFinishedAction('view', item.status))
-    .length,
-  warehouse: dataItems.value.filter((item) => item.status === 'warehouse').length,
-  selling: dataItems.value.filter((item) => item.status === 'selling').length,
-  soldOut: dataItems.value.filter((item) => item.status === 'soldOut').length,
-  recycle: dataItems.value.filter((item) => item.status === 'recycle').length,
+  all: dataItems.value.length,
+  warehouse: dataItems.value.filter((row) => inPricingTab(row, 'warehouse')).length,
+  selling: dataItems.value.filter((row) => inPricingTab(row, 'selling')).length,
+  soldOut: 0,
+  recycle: 0,
 }));
 const normalizeStatus = (status?: string): StockStatus =>
   status === 'selling' || status === 'soldOut' || status === 'recycle' ? status : 'warehouse';
@@ -1170,7 +1161,7 @@ const formatPriceRange = (guidePrice?: number) => {
   return value > 0 ? `￥${value.toFixed(2)}` : '-';
 };
 const toStockItem = (record: FinishedProductRecord): StockItem => {
-  const status = normalizeStatus(record.effectiveStatus ?? record.status);
+  const status = normalizeStatus(record.effectiveStatus ?? (pricing ? record.status : record.sourceStatus ?? record.status));
   const publisherType = normalizePublisherType(record.publisherType);
   return {
     pricingStatus: record.pricingStatus,
@@ -1249,23 +1240,26 @@ const toProductPayload = (
 let inventoryLoadGeneration = 0;
 const loadInventoryData = async (current?: () => boolean) => {
   const generation = ++inventoryLoadGeneration;
-  if (!finishedTabs.value.length) return;
+  if (!canViewList.value) return;
   loading.value = true;
   try {
-    const [options, products, markupResult, guideSetting, bindings] = await Promise.all([
+    const [options, products, markupResult, guideSetting, bindings, levels] = await Promise.all([
       listFinishedProductFormOptions(),
       pricing ? pricingApi.list() : listFinishedProducts(),
       pricing ? listFinishedMarkupConfigurationOptions() : Promise.resolve([]),
       pricing ? getFinishedGuidePriceSetting() : Promise.resolve(undefined),
       listFinishedProductTemplateAttributes(),
+      pricing ? listFinishedProductPriceLevelOptions() : Promise.resolve([]),
     ]);
     if (generation !== inventoryLoadGeneration || (current && !current())) return;
+    if (pricing) enabledPriceLevels.value = levels;
     productCategories.value = options.categories;
     productAttributes.value = options.attributes;
     categoryAttributeBindings.value = bindings;
     markupConfigurations.value = markupResult;
     guidePriceSettingCoefficient.value = guideSetting?.priceCoefficient;
-    dataItems.value = products.map(toStockItem);
+    const items = products.map(toStockItem);
+    dataItems.value = pricing ? items : items.filter((item) => item.status === 'selling');
     selectedKeys.value = [];
   } catch (error) {
     if (generation !== inventoryLoadGeneration || (current && !current())) return;
@@ -1275,6 +1269,15 @@ const loadInventoryData = async (current?: () => boolean) => {
     if (generation === inventoryLoadGeneration) loading.value = false;
   }
 };
+watch(getLoginUser, () => {
+  if (!pricing) return;
+  dataItems.value = [];
+  enabledPriceLevels.value = [];
+  markupConfigurations.value = [];
+  guidePriceSettingCoefficient.value = undefined;
+  if (formPageVisible.value) closeFormPage();
+  void loadInventoryData();
+});
 const categoryFilterVisible = ref(false);
 const currentFilter = computed(() => filters[activeTab.value]);
 const handleCategoryFilterChange = (value: unknown) => {
@@ -1317,7 +1320,7 @@ onBeforeUnmount(() => {
 const filteredData = computed(() => {
   const source = pricing ? dataItems.value.filter(row => inPricingTab(row, activeTab.value)
       && (!currentAppliedFilter.value.productStatus || row.status === currentAppliedFilter.value.productStatus))
-    : dataItems.value.filter(row => hasFinishedAction('view', row.status));
+    : dataItems.value;
   return filterFinishedStockItems(source, pricing ? 'all' : activeTab.value, currentAppliedFilter.value, descending.value);
 });const paginationTotal = computed(() => filteredData.value.length);
 const pageData = computed(() => {
@@ -1325,7 +1328,7 @@ const pageData = computed(() => {
   return filteredData.value.slice(start, start + currentPagination.value.pageSize);
 });
 watch(paginationTotal, (total) => {
-  if (activeTab.value === 'all')
+  if (!pricing || activeTab.value === 'all')
     currentPagination.value.current = Math.min(
       currentPagination.value.current,
       Math.max(1, Math.ceil(total / currentPagination.value.pageSize)),
@@ -1337,7 +1340,7 @@ const pageAllSelected = computed(
 const pagePartiallySelected = computed(
   () => pageData.value.some((item) => selectedKeySet.value.has(item.id)) && !pageAllSelected.value,
 );
-const batchButtons = computed(() => !pricing && activeTab.value === 'selling' && hasFinishedAction('batch-off-shelf', 'selling')
+const batchButtons = computed(() => canSupervise('batch-off-shelf')
   ? [{ action: 'batchOffShelf' as BatchAction, label: '批量下架', icon: 'download', className: 'brown-button', batch: true }]
   : []);
 const { hasBatchActions, selectionColumns } = useListBatchSelection(batchButtons, selectedKeys, activeTab);
@@ -1352,13 +1355,7 @@ const managementToolbarActions = computed<FinishedStockToolbarAction[]>(() =>
   })),
 );
 // Fixed pixel widths; update only when the tab action buttons change.
-const operationWidths = {
-  all: 208,
-  warehouse: 190,
-  selling: 208,
-  soldOut: 104,
-  recycle: 208,
-};
+const pricingOperationWidths = { all: 208, warehouse: 190, selling: 208, soldOut: 104, recycle: 208 };
 const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const base: PrimaryTableCol<TableRowData>[] = [
     { colKey: 'image', title: '商品主图', width: 96 },
@@ -1373,7 +1370,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
       } },
     ] : []),
     pricingColumn,
-    ...(pricing || activeTab.value === 'all'
+    ...(pricing
       ? productCreationColumns(toggleTimeSort)
       : stateActivityColumns(activeTab.value, toggleTimeSort)),
   ];
@@ -1390,7 +1387,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   base.push({
     colKey: 'operation',
     title: '操作',
-    width: operationWidths[activeTab.value],
+    width: pricing ? pricingOperationWidths[activeTab.value] : supervisionActionWidth(managementRowButtons.value.length),
     align: 'left',
     fixed: 'right',
   });
@@ -1518,16 +1515,16 @@ const batchFillMatchedRows = computed(() =>
   ),
 );
 const tabLabel = (tab: TabConfig) => {
-  const count = pricing ? dataItems.value.filter(row => inPricingTab(row, tab.value)).length : countByStatus.value[tab.value];
+  const count = countByStatus.value[tab.value];
   return `${tab.label}（${count}）`;
 };
-const managementRowButtons = (row: StockItem): FinishedStockRowAction[] => {
-  if (pricing) return canPrice('price', activeTab.value) ? [{ id: 'edit', label: '定价' }] : [];
+const managementRowButtons = computed<FinishedStockRowAction[]>(() => {
   const actions: FinishedStockRowAction[] = [];
-  if (hasFinishedAction('detail', row.status)) actions.push({ id: 'detail', label: '详情' });
-  if (row.status === 'selling' && hasFinishedAction('off-shelf', row.status)) actions.push({ id: 'offShelf', label: '下架' });
+  if (pricing && canPrice('price', activeTab.value)) actions.push({ id: 'edit', label: '定价' });
+  if (canSupervise('detail')) actions.push({ id: 'detail', label: '详情' });
+  if (canSupervise('off-shelf')) actions.push({ id: 'offShelf', label: '下架' });
   return actions;
-};
+});
 const handleManagementRowButton = (action: string, row: StockItem) => {
   handleRowAction(action as RowAction, row);
 };
@@ -1906,17 +1903,36 @@ const submitProductForm = async () => {
     : specRows.value;
   const rows = [...activeRows, ...editableArchivedRows.value.filter(changedPrice)];
   const removalOnly = removals.length > 0 && !rows.length;
-  submitAttempted.value = !removalOnly;
-  const issues = removalOnly ? [] : validateProductForm(rows);
+  // The existing per-product batch editor can leave other SKU/level pairs empty, too.
+  const partial = pricing && rows.some(row => !isOperationsSpecPriceComplete(row, priceLevelIds));
+  const edited = partial ? rows.filter(changedPrice) : rows;
+  const validPair = (rate: string, amount: string, source?: string) =>
+    (!amount && (!rate || source === 'auto')) || (isValidSpecPriceNumber(rate) && isValidSpecPriceNumber(amount));
+  const validPartial = partial && edited.length > 0 && edited.every(row =>
+    isValidSpecPriceNumber(row.cost) && validPair(row.guideCoefficient, row.guide, row.guidePriceSource)
+    && priceLevelIds.every(id => {
+      const pair = row.markupPrices[id];
+      return validPair(pair.coefficient, pair.price, pair.priceSource);
+    }));
+  submitAttempted.value = !removalOnly && !validPartial;
+  const issues = removalOnly || validPartial ? [] : validateProductForm(rows);
   if (issues.length) return rejectProductForm(issues);
   saving.value = true;
   const reportFieldError = priceFeedback.begin();
   try {
+    const changes = partial
+      ? partialBatchPrices(editingProduct.value, edited, buildOperationsPricePayload(edited))
+      : undefined;
+    if (changes && !removalOnly && !changes.guidePrices?.length && !changes.markupPrices?.length) {
+      adminFeedback.info('没有需要保存的修改');
+      return;
+    }
     upsertStockItem(await pricingApi.save(editingProduct.value.id, {
       ...buildOperationsPricePayload(rows),
       expectedCosts: Object.fromEntries(editingProduct.value.variants.map((v) => [v.id, v.costPrice ?? null])),
       expectedSpecRevision: editingProduct.value.specRevision,
       removedSkuIds: removals,
+      ...changes,
     }));
     resetRemovedSpecs();
     formPageVisible.value = false;
@@ -2066,6 +2082,11 @@ const updateProductStatus = async (id: number, status: StockStatus | 'offShelf',
       offShelfDetail: status === 'offShelf' ? detail : undefined,
     }),
   );
+  if (status === 'offShelf') {
+    dataItems.value = dataItems.value.filter((row) => row.id !== id);
+    selectedKeys.value = selectedKeys.value.filter((key) => key !== id);
+    return;
+  }
   upsertStockItem(updated);
 };
 const handleConfirm = async () => {

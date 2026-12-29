@@ -1,0 +1,275 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const products = [
+  { path: 'finished-stock-cost', kind: 'finished', title: '成品现货成本价管理' },
+  { path: 'accessory-cost', kind: 'accessory', title: '配件成本价管理' },
+  { path: 'slab-cost', kind: 'slab', title: '大板成本价管理' },
+];
+
+async function prepare(page: Page, readonly = false, logKinds: string[] = []) {
+  await page.addInitScript(permissions => {
+    localStorage.setItem('zdm-admin-token', 'dev-token');
+    localStorage.setItem('zdm-admin-user', JSON.stringify({
+      clientCode: 'supply-chain', id: 10, name: '采购甲', roles: ['OPERATOR'], permissions, dataPermission: 'all',
+    }));
+  }, [
+    ...(readonly ? ['supply-chain.accessory-cost.view'] :
+      products.flatMap(p => ['view','save'].map(action => 'supply-chain.' + p.path + '.' + action))),
+    ...products.filter(p => logKinds.includes(p.kind)).map(p => 'supply-chain.' + p.path + '.operation-log.view'),
+  ]);
+  await page.route('**/api/admin/auth/contexts', route => route.fulfill({ json: { code: 0, data: [] } }));
+  await page.route('**/api/open/media/*', route => route.fulfill({
+    contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"/>',
+  }));
+  const writes: { kind: string; edits: unknown }[] = [];
+  const changed = new Map<string,number>();
+  await page.route('**/api/admin/purchase-costs/**', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const kind = url.pathname.split('/').at(-1)!;
+    if (request.method() === 'PUT') {
+      const edits = request.postDataJSON();
+      writes.push({ kind, edits });
+      changed.set(kind, edits[0].costPrice);
+      return route.fulfill({ json: { code: 0, data: 1 } });
+    }
+    const slab = kind === 'slab';
+    const records = [101,102,103].map((id,i) => ({
+      id, productId: slab ? id : 71, label: '款式' + i, name: '首图样例', serialNo: 'A-' + id,
+      lengthMm: 3200, widthMm: 1600, thicknessMm: 18, specImage: { url: '/api/open/media/variant' },
+      costPrice: i === 0 ? changed.get(kind) ?? null : i === 1 ? 0 : 1000, revision: 4,
+      modifiedBy: i === 0 && changed.has(kind) ? '采购甲' : null,
+    })).filter(r => String(r.id).includes(url.searchParams.get('keyword') || ''));
+    const missing = records.filter(r => r.costPrice == null);
+    const photos = Object.fromEntries(records.map(r => [r.productId, '/api/open/media/first-' + r.productId]));
+    return route.fulfill({ json: { code: 0, data: { total: records.length, page: 1, missing: missing.length, photos,
+      records: url.searchParams.get('missing') === 'true' ? missing : records } } });
+  });
+  return writes;
+}
+
+test('01 逐行录入使用商品首图，跨菜单保留草稿，分品类保存且不提交售价', async ({ page }) => {
+  const writes = await prepare(page);
+  await page.goto('/supply-chain/finished-stock-cost');
+  const menu = page.locator('.side-nav');
+  const cell = page.locator('.cost-grid [role=textbox]');
+  const save = page.getByRole('button',{ name: '保存',exact: true });
+  const main = page.getByRole('main');
+  await expect(menu.getByText('商品定价',{exact:true})).toHaveCount(0);
+  await expect(menu.locator('.menu-level-three-item')).toHaveText(products.map(p => p.title));
+  for (const [i, product] of products.entries()) {
+    if (i) await menu.getByText(product.title, { exact: true }).click();
+    await expect(main.locator('th')).toHaveText([
+      product.kind === 'slab' ? '大板名称 / 商品ID' : '商品名称 / 商品ID',
+      product.kind === 'slab' ? '大板编号 / 尺寸' : '销售规格 / 规格ID',
+      '成本价（元）','最后修改人','最后修改时间',
+    ]);
+    await expect(cell).toHaveCount(3);
+    await expect(main.locator('.t-pagination__select input')).toHaveValue('10 条/页');
+    await expect(main.getByRole('button', { name: '操作日志' })).toHaveCount(0);
+    const grid = main.locator('.cost-grid');
+    for (const selector of ['th', '.product-title', '.spec-title', '.meta', '.secondary', '.sheet-value:not(.blank)']) {
+      await expect(grid.locator(selector).first()).toHaveCSS('font-size', '12px');
+    }
+    await expect(grid.locator('.product-title').first()).toHaveCSS('font-weight', '400');
+    await expect(grid.locator('.spec-title').first()).toHaveCSS('font-weight', '600');
+    await expect(grid.locator('.product-title').first()).toHaveCSS('line-height', '22px');
+    await expect(cell.nth(1)).toHaveText('0.00');
+    for (let row=0;row<3;row++) {
+      await expect(main.locator('.cost-photo img').nth(row)).toHaveAttribute('src',
+        '/api/open/media/first-' + (product.kind === 'slab' ? 101 + row : 71));
+    }
+    await cell.first().click();
+    await page.keyboard.type(i === 0 ? '0' : '128.65');
+    await page.keyboard.press('Enter');
+    await expect(cell.nth(1)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(cell.nth(2)).toBeFocused();
+    await expect(save).toBeEnabled();
+  }
+  for (const [i,product] of products.entries()) {
+    await menu.getByText(product.title, { exact: true }).click();
+    await expect(cell.first()).toHaveText(i === 0 ? '0.00' : '128.65');
+    await main.getByText('未填写 1').click();
+    await expect(cell).toHaveCount(1);
+    await save.click();
+    await expect(main.getByText('未填写 0')).toBeVisible();
+    await expect(cell).toHaveCount(0);
+    await expect(save).toBeDisabled();
+    expect(writes[i]).toEqual({ kind: product.kind, edits: [
+      { id: 101, productId: i === 2 ? 101 : 71, previous: null, revision: 4, costPrice: i === 0 ? 0 : 128.65 },
+    ] });
+  }
+  await main.getByText('全部大板 3').click();
+  await main.locator('.cost-search input').fill('101');
+  await expect(cell).toHaveCount(1);
+  await expect(main.getByText('采购甲')).toBeVisible();
+  await main.getByRole('button', { name: '全屏显示' }).click();
+  await expect(main.locator('.cost-board.expanded')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(main.locator('.cost-board.expanded')).toHaveCount(0);
+});
+
+test('采购查看身份只能读已获授权的品类', async ({ page }) => {
+  const writes = await prepare(page,true);
+  await page.goto('/supply-chain/slab-cost');
+  await expect(page).toHaveURL(/\/supply-chain\/accessory-cost$/);
+  await expect(page.locator('.side-nav .menu-level-three-item')).toHaveText(['配件成本价管理']);
+  const cell = page.locator('.cost-grid [role=textbox]').first();
+  await expect(cell).toHaveAttribute('aria-readonly','true');
+  await expect(page.getByRole('button',{name:'保存',exact:true})).toHaveCount(0);
+  expect(writes).toHaveLength(0);
+});
+
+test('采购日志按品类授权，抽屉查询与详情沿用商品定价，保留成本草稿和全屏状态', async ({ page }) => {
+  const writes = await prepare(page, false, products.map(p => p.kind));
+  const queries: URL[] = [];
+  await page.route('**/api/admin/purchase-costs/*/logs**', async route => {
+    const url = new URL(route.request().url());
+    const kind = url.pathname.split('/')[4];
+    const slab = kind === 'slab';
+    if (url.pathname.endsWith('/logs/87')) {
+      return route.fulfill({ json: { code: 0, data: {
+        before: slab ? 0 : null, after: slab ? 1320.5 : 0,
+      } } });
+    }
+    queries.push(url);
+    const row = { id: 87, name: '白色餐桌', productId: 71, skuId: slab ? null : 101,
+      label: slab ? '3200 × 1600 × 18 mm' : '规格甲', serialNo: slab ? 'YDJ-101' : null,
+      operatedAt: '2026-12-25T16:01:00', operatorName: '采购甲' };
+    const empty = url.searchParams.get('keyword') === '无记录';
+    return route.fulfill({ json: { code: 0, data: {
+      records: empty ? [] : [row], total: empty ? 0 : 1, photos: { 71: '/api/open/media/first-71' },
+    } } });
+  });
+  await page.goto('/supply-chain/finished-stock-cost');
+  const main = page.getByRole('main');
+  const drawer = page.locator('.t-drawer--open');
+  const table = drawer.locator('.pricing-records');
+  const dialog = page.locator('.t-dialog:visible');
+  const open = main.getByRole('button', { name: '操作日志', exact: true });
+  const cell = main.locator('.cost-cell [role=textbox]').first();
+  const toolbar = main.locator('.zdm-admin-list-toolbar__auxiliary');
+  for (const [i,product] of products.entries()) {
+    if (i) await page.locator('.side-nav').getByText(product.title, { exact: true }).click();
+    const slab = product.kind === 'slab';
+    await expect(toolbar.getByRole('button')).toHaveText(['保存', '操作日志', '']);
+    await cell.click();
+    await page.keyboard.type('71.25');
+    await page.keyboard.press('Enter');
+    await main.getByRole('button', { name: '全屏显示' }).click();
+    await expect(toolbar.getByRole('button')).toHaveText(['保存', '操作日志', '']);
+    const count = queries.length;
+    await open.click();
+    await expect(drawer.getByText(product.title + '操作日志')).toBeVisible();
+    await expect(table.locator('thead th')).toHaveText(slab ?
+      ['大板信息','大板编号 / 尺寸','操作人','操作时间','操作'] : ['商品信息','规格信息','操作人','操作时间','操作']);
+    await expect(table.getByText('2026-12-26 00:01')).toBeVisible();
+    await expect(table.locator('img')).toHaveAttribute('src','/api/open/media/first-71');
+    expect(queries).toHaveLength(count + 1);
+    expect(queries.at(-1)?.pathname).toBe('/api/admin/purchase-costs/' + product.kind + '/logs');
+    const keyword = drawer.getByPlaceholder(slab ? /大板名称.*商品ID.*大板编号/ : /商品名称.*商品ID.*规格ID/);
+    const search = slab ? 'YDJ-101' : '101';
+    await keyword.fill(search);
+    await drawer.getByPlaceholder('请输入操作人').fill('采购甲');
+    await keyword.press('Enter');
+    await expect.poll(() => queries.at(-1)?.searchParams.get('keyword')).toBe(search);
+    expect(queries.at(-1)?.searchParams.get('operatorName')).toBe('采购甲');
+    await table.getByText('详情', { exact: true }).click();
+    await expect(dialog.getByText(product.title + '操作详情')).toBeVisible();
+    await expect(dialog.locator('.comparison tbody td')).toHaveText(['成本价', slab ? '0.00' : '未填写', slab ? '1,320.50' : '0.00']);
+    await expect(dialog).not.toContainText('系数');
+    await expect(dialog).not.toContainText('指导价');
+    await dialog.locator('.t-dialog__footer button').click();
+    await expect(keyword).toHaveValue(search);
+    await keyword.fill('无记录');
+    await drawer.getByRole('button', { name: '查询' }).click();
+    await expect(table).toContainText('暂无符合条件的操作日志');
+    await drawer.getByRole('button', { name: '重置' }).click();
+    await expect(table.getByText('详情', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(cell).toHaveText('71.25');
+    await main.getByRole('button', { name: '退出全屏' }).click();
+  }
+  expect(writes).toHaveLength(0);
+});
+
+test('成本价保存与日志查看分别授权，未授权品类不发起日志请求', async ({ page }) => {
+  await prepare(page, false, ['accessory']);
+  let queries = 0;
+  page.on('request', req => { if (req.url().includes('/logs')) queries++; });
+  await page.goto('/supply-chain/finished-stock-cost');
+  const main = page.getByRole('main');
+  await expect(main.locator('.cost-cell')).toHaveCount(3);
+  await expect(main.getByRole('button',{ name: '操作日志' })).toHaveCount(0);
+  await page.locator('.side-nav').getByText('配件成本价管理', {exact:true}).click();
+  await expect(main.getByRole('button',{ name: '操作日志' })).toBeVisible();
+  await page.locator('.side-nav').getByText('大板成本价管理', {exact:true}).click();
+  await expect(main.getByRole('button',{ name: '操作日志' })).toHaveCount(0);
+  expect(queries).toBe(0);
+});
+
+test('成本价主列表默认每页 10 条，翻页和切换条数会请求对应记录', async ({ page }) => {
+  await prepare(page);
+  const data = Array.from({ length: 56 }, (_, i) => ({
+    id: i + 1, productId: 71, name: '分页样品', label: '规格' + (i + 1), costPrice: null, revision: 0,
+  }));
+  await page.route('**/api/admin/purchase-costs/finished?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const current = Number(params.get('page')), size = Number(params.get('pageSize'));
+    const records = data.slice((current - 1) * size, current * size);
+    return route.fulfill({ json: { code: 0, data: { records, total: 56, missing: 56, page: current, photos: {} } } });
+  });
+  await page.goto('/supply-chain/finished-stock-cost');
+  const pager = page.locator('main .t-pagination');
+  const rows = page.locator('.cost-grid .spec-title');
+  await expect(pager.locator('.t-pagination__select input')).toHaveValue('10 条/页');
+  await expect(pager.locator('.t-pagination__total')).toHaveText('共 56 条数据');
+  await expect(rows).toHaveText(data.slice(0, 10).map(item => item.label));
+  await pager.locator('.t-pagination__btn-next').click();
+  await expect(rows).toHaveText(data.slice(10, 20).map(item => item.label));
+  await pager.locator('.t-pagination__select').click();
+  const options = page.locator('.t-select-option:visible');
+  await expect(options).toHaveText(['10 条/页', '20 条/页', '50 条/页']);
+  await options.filter({ hasText: '20 条/页' }).click();
+  await expect(pager.locator('.t-pagination__select input')).toHaveValue('20 条/页');
+  await expect(rows).toHaveText(data.slice(0, 20).map(item => item.label));
+});
+
+test('三类成本价输入框宽度与商品定价金额框一致，普通和全屏模式按视口切换', async ({ page }) => {
+  await prepare(page);
+  await page.setViewportSize({ width: 1745, height: 860 });
+  await page.goto('/supply-chain/finished-stock-cost');
+  const main = page.getByRole('main');
+  const cells = main.locator('.cost-grid .cost-cell .sheet-value');
+  const expectCentered = async () => {
+    await expect(cells).toHaveText(['', '0.00', '1,000.00']);
+    for (const cell of [cells.first(), cells.nth(1), cells.last()]) {
+      await expect(cell).toHaveCSS('height', '32px');
+      await expect(cell).toHaveCSS('padding-top', '6px');
+      await expect(cell).toHaveCSS('line-height', '20px');
+      await expect(cell).toHaveCSS('padding-bottom', '6px');
+    }
+    await expect(cells.last()).toHaveCSS('text-align', 'right');
+  };
+  for (const [i, product] of products.entries()) {
+    if (i) await page.locator('.side-nav').getByText(product.title, { exact: true }).click();
+    await expect(main.locator('.cost-board')).toHaveAttribute('aria-label', product.title);
+    await expect(cells.first()).toHaveCSS('width', '92px');
+    await expectCentered();
+    await expect(cells.nth(1)).toHaveCSS('width', '92px');
+    await main.getByRole('button', { name: '全屏显示' }).click();
+    await expect(cells.first()).toHaveCSS('width', '79px');
+    await expectCentered();
+    await expect(cells.nth(1)).toHaveCSS('width', '79px');
+    await page.setViewportSize({ width: 1880, height: 860 });
+    await expect(cells.nth(1)).toHaveCSS('width', '92px');
+    await page.setViewportSize({ width: 1879, height: 860 });
+    await expect(cells.nth(1)).toHaveCSS('width', '79px');
+    await main.getByRole('button', { name: '退出全屏' }).click();
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await expect(cells.nth(1)).toHaveCSS('width', '92px');
+    await page.setViewportSize({ width: 1745, height: 860 });
+  }
+});

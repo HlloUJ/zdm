@@ -98,10 +98,18 @@ for (const [client, path, resource] of surfaces) {
       const main = page.getByRole('main');
       const button = main.getByRole('button', { name: '批量删除', exact: true });
       if (client === 'admin') {
-        await expect(main.locator('tbody tr')).toHaveCount(3);
+        await expect(main.getByRole('columnheader', { name: '上架时间', exact: true })).toBeVisible();
+        await expect(main.locator('.t-tabs__nav-item')).toHaveCount(0);
+        if (state === 'selling') {
+          await expect(main.locator('tbody tr')).toHaveCount(3);
+        } else {
+          await expect(main.getByText('暂无数据', { exact: true })).toBeVisible();
+          await expect(main.getByText(/^删除商品/)).toHaveCount(0);
+        }
         await expect(button).toHaveCount(0);
         await expect(main.getByText('删除',{exact:true})).toHaveCount(0);
         await expect(main.locator('thead .t-checkbox')).toHaveCount(0);
+        expect(requests).toBe(0);
         return;
       }
       await expect(button).toBeDisabled();
@@ -189,7 +197,9 @@ for (const [client, path, resource] of surfaces) {
     await page.route(`**/api/admin/${resource}`, (route) => route.fulfill({ json: { code: 0, data: products } }));
     await page.goto(`${path}?tab=all`);
     const main = page.getByRole('main');
-    await expect(main.locator('tbody tr')).toHaveCount(2);
+    await expect(main.locator('tbody tr')).toHaveCount(client === 'admin' ? 1 : 2);
+    await expect(main.getByText('受限商品0', { exact: true })).toHaveCount(client === 'admin' ? 0 : 1);
+    await expect(main.getByText('受限商品1', { exact: true })).toBeVisible();
     await expect(main.getByRole('button', { name: '批量删除', exact: true })).toHaveCount(0);
     const deletion = main.locator('tbody tr').filter({ hasText: '受限商品0' }).getByText('删除', { exact: true });
     if (client === 'admin') await expect(deletion).toHaveCount(0);

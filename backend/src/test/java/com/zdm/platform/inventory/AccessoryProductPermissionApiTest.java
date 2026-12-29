@@ -67,14 +67,14 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
   @AfterEach void clear() { SecurityContextHolder.clearContext(); }
 
   @Test void listQueriesDoNotGrowWithProductCount() {
-    identity("all", "warehouse.view");
-    jdbc.update("INSERT INTO accessory_products (id,name,status,created_by_account_id) VALUES (99001,'商品一','warehouse',1)");
+    identity("all", "selling.view");
+    jdbc.update("INSERT INTO accessory_products (id,name,status,source_status,total_stock,created_by_account_id) VALUES (99001,'商品一','warehouse','selling',3,1)");
     long beforeSingle = selectCount();
     assertThat(products.listWithDetails()).extracting(AccessoryProduct::getId).contains(99001L);
     long singleQueries = selectCount() - beforeSingle;
 
-    jdbc.update("INSERT INTO accessory_products (id,name,status,created_by_account_id) VALUES "
-        + "(99002,'商品二','warehouse',1),(99003,'商品三','warehouse',1)");
+    jdbc.update("INSERT INTO accessory_products (id,name,status,source_status,total_stock,created_by_account_id) VALUES "
+        + "(99002,'商品二','warehouse','selling',3,1),(99003,'商品三','warehouse','selling',3,1)");
     sqlSession.clearCache();
     long beforeThree = selectCount();
     assertThat(products.listWithDetails()).extracting(AccessoryProduct::getId).contains(99001L, 99002L, 99003L);
@@ -151,7 +151,10 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     identity("all", "operation-log.view");
     mvc.perform(get("/api/admin/accessory-products")).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
     identity("all", "warehouse.view", "selling.view");
-    mvc.perform(get("/api/admin/accessory-products")).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(3));
+    mvc.perform(get("/api/admin/accessory-products")).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(2))
+        .andExpect(jsonPath("$.data[*].id", org.hamcrest.Matchers.containsInAnyOrder(99002,99003)));
+    identity("all", "warehouse.view", "sold-out.view", "all.view");
+    mvc.perform(get("/api/admin/accessory-products")).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
   }
 
   @Test void scopedUpdatesPersistOnlyAllowedFieldsAndKeepAccurateLogs() throws Exception {
@@ -185,7 +188,9 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     String storedDetail = jdbc.queryForObject("SELECT detail FROM accessory_products WHERE id=?", String.class, id);
     assertThat(storedDetail).contains("media:" + image, "media:" + video).doesNotContain("/api/open/media/");
     var mediaReferences = jdbc.queryForList("SELECT field_key,media_id FROM media_references WHERE business_domain='ACCESSORY_PRODUCT' AND business_id=? ORDER BY field_key", id);
-    ObjectNode request = (ObjectNode) operationRecord(id);
+    assertThat(operationRecord(id)).isNull();
+    fullIdentity("supply-chain");
+    ObjectNode request = (ObjectNode) data(mvc.perform(get("/api/admin/accessory-products/pricing/{id}", id)));
     request.put("name", "夹带名称").put("detail", "<p>夹带详情</p>").put("totalStock", 999);
     ((ObjectNode) request.path("variants").get(0)).put("stock", 999);
     ((ObjectNode) request.path("guidePrices").get(0)).put("priceCoefficient", 3).put("price", 30).put("priceSource", "manual");
@@ -287,6 +292,12 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
       identity("all", state[1] + ".view");
       mvc.perform(get("/api/admin/accessory-products/{id}", id)).andExpect(status().isForbidden());
       identity("all",state[1]+".detail",state[1]+".view");
+      if (!"selling".equals(state[0])) {
+        mvc.perform(get("/api/admin/accessory-products/{id}", id)).andExpect(status().isForbidden());
+        fullIdentity("admin");
+        mvc.perform(get("/api/admin/accessory-products/{id}", id)).andExpect(status().isForbidden());
+        continue;
+      }
       JsonNode detail = data(mvc.perform(get("/api/admin/accessory-products/{id}", id)));
       assertThat(detail.path("id").asLong()).isEqualTo(id);
       assertThat(detail.path("variants").size()).isEqualTo(1);
@@ -294,22 +305,22 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
       identity("all", "warehouse.view", "selling.detail");
       mvc.perform(get("/api/admin/accessory-products/{id}", id)).andExpect(status().isForbidden());
     }
-    jdbc.update("UPDATE accessory_products SET status='warehouse', source_status='warehouse' WHERE id=?", id);
+    jdbc.update("UPDATE accessory_products SET status='warehouse', source_status='selling' WHERE id=?", id);
     sqlSession.clearCache();
-    identity("self", "warehouse.view", "warehouse.detail");
+    identity("self", "selling.view", "selling.detail");
     mvc.perform(get("/api/admin/accessory-products/{id}", id)).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.sourceUnavailable").value(false));
     jdbc.update("UPDATE accessory_products SET source_status='purged' WHERE id=?", id);
     sqlSession.clearCache();
     mvc.perform(get("/api/admin/accessory-products/{id}", id)).andExpect(status().isBadRequest());
-    jdbc.update("UPDATE accessory_products SET source_status='warehouse',created_by_account_id=2 WHERE id=?", id);
+    jdbc.update("UPDATE accessory_products SET source_status='selling',created_by_account_id=2 WHERE id=?", id);
     sqlSession.clearCache();
     mvc.perform(get("/api/admin/accessory-products/{id}", id)).andExpect(status().isBadRequest());
     for (String client : List.of("supply-chain", "store", "supplier")) {
       fullIdentity(client);
       mvc.perform(get("/api/admin/accessory-products/{id}", id)).andExpect(status().isForbidden());
     }
-    identity("all", "warehouse.view", "warehouse.detail");
+    identity("all", "selling.view", "selling.detail");
     jdbc.update("UPDATE accessory_products SET operations_deleted=1 WHERE id=?", id);
     sqlSession.clearCache();
     mvc.perform(get("/api/admin/accessory-products/{id}", id)).andExpect(status().isOk());
@@ -622,6 +633,70 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject("SELECT source_status FROM accessory_products WHERE id=?",String.class,id)).isEqualTo("warehouse");
     data(mvc.perform(put("/api/admin/accessory-products/{id}", id).contentType("application/json").content("{\"name\":\"跨端商品\",\"status\":\"selling\"}")));
     assertThat(jdbc.queryForObject("SELECT source_status FROM accessory_products WHERE id=?",String.class,id)).isEqualTo("selling");
+  }
+
+  @Test
+  void pricingSheetOnlyReplacesSubmittedSkuLevelPairs() throws Exception {
+    var product = sourceFixture("平台发布", "warehouse", false, true);
+    long id = product.path("id").asLong(), sku = product.path("variants").get(0).path("id").asLong();
+    String url = "/api/admin/accessory-products/pricing/{id}";
+    var changes = json.createObjectNode().put("expectedSpecRevision", product.path("specRevision").asLong());
+    var price = json.createObjectNode().put("skuId", sku).put("costPrice", 10).put("priceCoefficient", 2)
+        .put("price", 20).put("priceSource", "manual");
+    changes.putArray("guidePrices").add(price);
+    identityFor("supply-chain", "all", "warehouse.view", "warehouse.edit");
+    mvc.perform(put(url, id).contentType("application/json").content(json.writeValueAsBytes(changes)))
+        .andExpect(status().isForbidden());
+    fullIdentity("supply-chain");
+    // A sheet snapshot must never silently set a missing cost. The original
+    // editor can supply the explicit expected cost and one tier to start.
+    mvc.perform(put(url, id).contentType("application/json").content(json.writeValueAsBytes(changes)))
+        .andExpect(status().isBadRequest());
+    var initial = changes.deepCopy();
+    initial.remove("guidePrices");
+    initial.putObject("expectedCosts").putNull(String.valueOf(sku));
+    initial.putArray("markupPrices").add(price.deepCopy().put("storeLevelId", 99549)
+        .put("priceCoefficient", 1.5).put("price", 15));
+    var started = data(mvc.perform(put(url, id).contentType("application/json").content(json.writeValueAsBytes(initial))));
+    assertThat(started.path("guidePrices").size()).isZero();
+    assertThat(started.path("pricingStatus").asText()).isEqualTo("pending");
+    JsonNode first = data(mvc.perform(put(url, id).contentType("application/json").content(json.writeValueAsBytes(changes))));
+    assertThat(first.path("pricingStatus").asText()).isEqualTo("pending");
+    assertThat(first.path("guidePrices").get(0).path("price").asInt()).isEqualTo(20);
+    assertThat(first.path("markupPrices").size()).isOne();
+    mvc.perform(get("/api/admin/accessory-products/{id}/source-shelf-check", id)).andExpect(status().isBadRequest());
+
+    jdbc.update("INSERT INTO accessory_product_variants(id,accessory_product_id,variant_label,stock,cost_price) VALUES(99553,?,'另一规格',2,10)", id);
+    jdbc.update("""
+        INSERT INTO accessory_product_prices
+          (accessory_product_id,sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source)
+          VALUES (?,99553,'另一规格',99552,'日志缺价级别',1.8,10,18,'manual')
+        """, id);
+    sqlSession.clearCache();
+    var stale = changes.deepCopy();
+    stale.withArray("guidePrices").removeAll().add(price.deepCopy().put("costPrice", 12).put("price", 24));
+    mvc.perform(put(url, id).contentType("application/json").content(json.writeValueAsBytes(stale)))
+        .andExpect(status().isBadRequest());
+    stale.putObject("expectedCosts").put(String.valueOf(sku), 10);
+    mvc.perform(put(url, id).contentType("application/json").content(json.writeValueAsBytes(stale)))
+        .andExpect(status().isBadRequest());
+    assertThat(jdbc.queryForObject("SELECT cost_price FROM accessory_product_variants WHERE id=?", Integer.class, sku)).isEqualTo(10);
+    changes.remove("guidePrices");
+    var tiers = changes.putArray("markupPrices");
+    tiers.add(price.deepCopy().put("storeLevelId", 99552));
+    tiers.add(price.deepCopy().put("skuId", 99553).put("storeLevelId", 99549).put("priceCoefficient", 0).put("price", 0));
+    for (int attempt = 0; attempt < 2; attempt++) {
+      var result = data(mvc.perform(put(url, id).contentType("application/json").content(json.writeValueAsBytes(changes))));
+      assertThat(result.path("markupPrices").size()).isEqualTo(4);
+      assertThat(result.path("guidePrices").size()).isOne();
+      assertThat(result.path("pricedCount").asInt()).isOne();
+      assertThat(result.path("pricingStatus").asText()).isEqualTo("pending");
+    }
+    assertThat(jdbc.queryForList("SELECT price FROM accessory_product_prices WHERE accessory_product_id=? ORDER BY price", Integer.class, id))
+        .containsExactly(0, 15, 18, 20);
+    tiers.add(tiers.get(0).deepCopy());
+    mvc.perform(put(url, id).contentType("application/json").content(json.writeValueAsBytes(changes)))
+        .andExpect(status().isBadRequest());
   }
 
   @Test
@@ -1200,11 +1275,13 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
   @Test void sourcePublicationAndCostStayVisibleAcrossSupervisionAndRepublication() throws Exception {
     var product = sourceFixture("平台发布","warehouse");
     long id = product.path("id").asLong(), sku = product.path("variants").get(0).path("id").asLong();
-    assertThat(operationRecord(id).path("effectiveStatus").asText()).isEqualTo("warehouse");
+    assertThat(operationRecord(id)).isNull();
+    assertThat(sourceRecord(id).path("effectiveStatus").asText()).isEqualTo("warehouse");
     sourceStatus(id,"selling");
     assertThat(operationRecord(id).path("effectiveStatus").asText()).isEqualTo("selling");
     sourceStatus(id,"offShelf");
-    assertThat(operationRecord(id).path("effectiveStatus").asText()).isEqualTo("warehouse");
+    assertThat(operationRecord(id)).isNull();
+    assertThat(sourceRecord(id).path("effectiveStatus").asText()).isEqualTo("warehouse");
     updateCostOutsideEditor(id,sku,30);
     sourceStatus(id,"recycle"); sourceStatus(id,"warehouse");
     sourceStatus(id,"selling");
@@ -1242,7 +1319,8 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
   @Test void importedProductsAlwaysEnterSourceWarehouseEvenWhenRequestAsksToPublish() throws Exception {
     ObjectNode created=sourceFixture("接口获取","selling");long id=created.path("id").asLong();
     assertThat(created.path("sourceStatus").asText()).isEqualTo("warehouse");
-    assertThat(operationRecord(id).path("effectiveStatus").asText()).isEqualTo("warehouse");
+    assertThat(operationRecord(id)).isNull();
+    assertThat(sourceRecord(id).path("effectiveStatus").asText()).isEqualTo("warehouse");
     sourceStatus(id,"selling");assertThat(operationRecord(id)).isNotNull();
   }
   @Test void soldOutEditingPreservesStatusStockAndOmittedSwitch() throws Exception {
@@ -1295,9 +1373,9 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
   }
 
   @Test void matchingIdsNeverMixCommodityRecordsOrGuideSettings() throws Exception {
-    identity("all", "warehouse.view");
-    jdbc.update("INSERT INTO finished_products (id,name,status,created_by_account_id) VALUES (99777,'成品隔离标记','warehouse',1)");
-    jdbc.update("INSERT INTO accessory_products (id,name,status,created_by_account_id) VALUES (99777,'配件隔离标记','warehouse',1)");
+    identity("all", "selling.view");
+    jdbc.update("INSERT INTO finished_products (id,name,status,source_status,total_stock,created_by_account_id) VALUES (99777,'成品隔离标记','warehouse','selling',2,1)");
+    jdbc.update("INSERT INTO accessory_products (id,name,status,source_status,total_stock,created_by_account_id) VALUES (99777,'配件隔离标记','warehouse','selling',2,1)");
     assertThat(products.listWithDetails()).extracting(AccessoryProduct::getName)
         .contains("配件隔离标记").doesNotContain("成品隔离标记");
     jdbc.update("INSERT INTO finished_guide_price_settings (id,price_coefficient) VALUES (1,1.23) ON DUPLICATE KEY UPDATE price_coefficient=1.23");

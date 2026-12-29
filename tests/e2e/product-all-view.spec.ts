@@ -109,16 +109,17 @@ for (const surface of surfaces) {
     await expect(page.locator('body')).toHaveAttribute('data-copied-id', id);
     await expect(page.getByText('复制成功', { exact: true })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(surface.path + '$'));
-    for (const [index, tab] of ['全部', '仓库中', '已上架', '已售完', ...(surface.client === 'admin' ? [] : ['回收站'])].entries()) {
+    const tabs = surface.client === 'admin' ? ['已上架'] : ['全部', '仓库中', '已上架', '已售完', '回收站'];
+    for (const [index, tab] of tabs.entries()) {
       await page.setViewportSize({ width: index % 2 ? 1024 : 1440, height: 900 });
-      await main.locator('.t-tabs__nav-item').filter({ hasText: tab }).click();
+      if (surface.client !== 'admin') await main.locator('.t-tabs__nav-item').filter({ hasText: tab }).click();
       await expect(header).toBeVisible();
-      await expect(main.locator('tbody tr')).toHaveCount(index === 0 ? 2 : 1);
+      await expect(main.locator('tbody tr')).toHaveCount(index === 0 && surface.client !== 'admin' ? 2 : 1);
       await expect(productName).toHaveText(/^【进口天然奢石】.*\.\.\.$/);
       await expect(productName).toHaveCSS('font-size', '12px');
       await expect(productName).toHaveCSS('white-space', 'nowrap');
       expect(await header.evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(344);
-      if (index === 0) {
+      if (index === 0 && surface.client !== 'admin') {
         await expect(localTag).toHaveCSS('font-size', '11px');
         const iconRight = await icon.evaluate(el => el.getBoundingClientRect().right);
         const tagLeft = await localTag.evaluate(el => el.getBoundingClientRect().left);
@@ -161,6 +162,45 @@ for (const surface of surfaces) {
     }
   });
 
+  if (surface.client === 'admin') {
+    for (const detail of [false, true]) {
+      test(`${surface.path} listed products show ${detail ? 'detail and withdrawal' : 'only withdrawal'} with standard cell spacing`, async ({ page }) => {
+        await page.setViewportSize({ width: 1184, height: 860 });
+        const p = prefix(surface);
+        await setup(page, surface, detail ? ['all'] : [
+          `${p}.all.view`, `${p}.warehouse.view`, `${p}.warehouse.detail`, `${p}.selling.view`, `${p}.selling.off-shelf`,
+        ]);
+        const main = page.getByRole('main');
+        const rows = main.locator('tbody tr');
+        await expect(rows).toHaveCount(1);
+        await expect(rows).toContainText('汇总商品-selling');
+        await expect(rows).toContainText('本次状态操作人');
+        await expect(main.locator('.t-tabs__nav-item')).toHaveCount(0);
+        for (const title of ['上架人', '上架时间']) {
+          await expect(main.getByRole('columnheader', { name: title, exact: true })).toBeVisible();
+        }
+        await expect(main.getByRole('columnheader', { name: /创建时间|入库类型|商品状态/ })).toHaveCount(0);
+        await expect(main.locator('thead').getByRole('checkbox')).toHaveCount(1);
+        await expect(main.getByRole('button', { name: '批量下架', exact: true })).toBeDisabled();
+        const operation = rows.locator('td').filter({ has: page.locator('.table-actions') });
+        await expect(operation.locator('.t-link')).toHaveText(detail ? ['详情', '下架'] : ['下架']);
+        for (const cell of [main.getByRole('columnheader', { name: '操作', exact: true }), operation]) {
+          await expect(cell).toHaveCSS('padding-left', '16px');
+          await expect(cell).toHaveCSS('padding-right', '16px');
+          await expect(cell).toHaveCSS('width', detail ? '96px' : '60px');
+        }
+        const gaps = await operation.evaluate(cell => {
+          const box = cell.getBoundingClientRect();
+          const links = [...cell.querySelectorAll('.t-link')].map(link => link.getBoundingClientRect());
+          return [links[0].left - box.left, box.right - links.at(-1)!.right];
+        });
+        expect(gaps[0]).toBeCloseTo(16, 0);
+        expect(gaps[1]).toBeCloseTo(16, 0);
+      });
+    }
+    continue;
+  }
+
   test(`${surface.path} defaults to All with real creation, ID tags and state-specific actions`, async ({ page }) => {
     await setup(page, surface);
     const main = page.getByRole('main');
@@ -169,7 +209,7 @@ for (const surface of surfaces) {
       '仓库中（1）',
       '已上架（1）',
       '已售完（1）',
-      ...(surface.client === 'admin' ? [] : ['回收站（1）']),
+      '回收站（1）',
     ]);
     await expect(main.locator('.t-tabs__nav-item').first()).toHaveClass(/t-is-active/);
     await expect(main.getByRole('columnheader', { name: '创建人', exact: true })).toHaveCount(surface.client === 'store' ? 0 : 1);
@@ -194,8 +234,8 @@ for (const surface of surfaces) {
     if (surface.client === 'store') await expect(rows.first()).not.toContainText('真实创建人');
     else await expect(rows.first()).toContainText('真实创建人');
     await expect(rows.first()).not.toContainText('本次状态操作人');
-    await expect(main.locator('thead').getByRole('checkbox')).toHaveCount(surface.client === 'admin' ? 0 : 1);
-    await expect(main.getByRole('button', { name: '批量上架', exact: true })).toHaveCount(surface.client === 'admin' ? 0 : 1);
+    await expect(main.locator('thead').getByRole('checkbox')).toHaveCount(1);
+    await expect(main.getByRole('button', { name: '批量上架', exact: true })).toHaveCount(1);
     await expect(main.getByRole('button', { name: '批量下架', exact: true })).toHaveCount(0);
     for (const [state, label, action] of [
       ['warehouse', '仓库中', '上架'],
@@ -207,15 +247,9 @@ for (const surface of surfaces) {
         .filter({ hasText: 'ID：' });
       await expect(product.locator('.t-tag')).toHaveText(label);
       await expect(product.locator('.t-tag')).toHaveClass(state === 'selling' ? /t-tag--success/ : /t-tag--default/);
-      if (surface.client === 'admin') {
-        await expect(row.getByText('详情', {exact:true})).toBeVisible();
-        await expect(row.getByText(/^(编辑|删除|上架)$/)).toHaveCount(0);
-        await expect(row.getByText('下架', {exact:true})).toHaveCount(state === 'selling' ? 1 : 0);
-      } else {
-        await expect(row.getByText(action, { exact: true })).toBeVisible();
-        await expect(row.getByText('编辑', { exact: true })).toBeVisible();
-        await expect(row.getByText('删除', { exact: true })).toBeVisible();
-      }
+      await expect(row.getByText(action, { exact: true })).toBeVisible();
+      await expect(row.getByText('编辑', { exact: true })).toBeVisible();
+      await expect(row.getByText('删除', { exact: true })).toBeVisible();
     }
     await expect(rows.last()).toContainText('价格调整');
     await expect(rows.first()).not.toContainText('下架入库');
@@ -233,13 +267,13 @@ for (const surface of surfaces) {
     await setup(page, surface, [
       `${prefix(surface)}.all.view`,
       `${prefix(surface)}.warehouse.view`,
-      `${prefix(surface)}.warehouse.${surface.client === 'admin' ? 'detail' : 'edit'}`,
+      `${prefix(surface)}.warehouse.edit`,
     ]);
     const main = page.getByRole('main');
     const rows = main.locator('tbody tr');
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText('汇总商品-warehouse');
-    await expect(rows.first().getByText(surface.client === 'admin' ? '详情' : '编辑', { exact: true })).toBeVisible();
+    await expect(rows.first().getByText('编辑', { exact: true })).toBeVisible();
     await expect(rows.first().getByText('上架', { exact: true })).toHaveCount(0);
     await expect(rows.first().getByText('删除', { exact: true })).toHaveCount(0);
     await expect(main.getByText('汇总商品-selling', { exact: true })).toHaveCount(0);
@@ -276,7 +310,8 @@ for (const surface of surfaces) {
     if (surface.client === 'admin') {
       await expect(main.getByText('删除', {exact:true})).toHaveCount(0);
       await expect(main.locator('tbody tr').filter({ hasText: '汇总商品-selling' }).getByText('下架', { exact: true })).toBeVisible();
-      await expect(main.locator('tbody tr')).toHaveCount(2);
+      await expect(main.locator('tbody tr')).toHaveCount(1);
+      expect(writes).toBe(0);
       return;
     }
     await main.locator('tbody tr').filter({ hasText: '汇总商品-selling' }).getByText('删除', { exact: true }).click();
@@ -365,7 +400,7 @@ for (const surface of surfaces.filter((s) => s.client === 'store')) {
 }
 
 for (const surface of surfaces) {
-  test(`${surface.path} creation time title and native triangles sort the full list before pagination`, async ({
+  test(`${surface.path} timestamp title and native triangles sort the full list before pagination`, async ({
     page,
   }) => {
     const initialFormOptions =
@@ -376,7 +411,8 @@ for (const surface of surfaces) {
         : Promise.resolve();
     const records = await setup(page, surface);
     await initialFormOptions;
-    const base = records[0];
+    const base = records[surface.client === 'admin' ? 1 : 0];
+    const timeTitle = surface.client === 'admin' ? '上架时间' : '创建时间';
     records.splice(
       0,
       records.length,
@@ -385,6 +421,7 @@ for (const surface of surfaces) {
         id: 950 + i,
         productId: 950 + i,
         name: `创建排序-${String(i).padStart(2, '0')}`,
+        stateOperatedAt: `2026-10-${String(i + 1).padStart(2, '0')}T09:00:00`,
         createdAt: `2026-10-${String(i + 1).padStart(2, '0')}T09:00:00`,
       })),
     );
@@ -394,16 +431,17 @@ for (const surface of surfaces) {
     await expect(rows.first()).toContainText('创建排序-14');
     await main.locator('.t-pagination__btn-next').click();
     await expect(main.locator('.t-pagination__number.t-is-current')).toHaveText('2');
-    await main.getByRole('button', { name: '创建时间', exact: true }).click();
+    await main.getByRole('button', { name: timeTitle, exact: true }).click();
     await expect(main.locator('.t-pagination__number.t-is-current')).toHaveText('1');
     await expect(rows.first()).toContainText('创建排序-00');
-    await main.getByRole('button', { name: '创建时间', exact: true }).click();
+    await main.getByRole('button', { name: timeTitle, exact: true }).click();
     await expect(rows.first()).toContainText('创建排序-14');
-    const header = main.getByRole('columnheader', { name: '创建时间', exact: true });
+    const header = main.getByRole('columnheader', { name: timeTitle, exact: true });
     await header.locator('.t-table__sort-icon').first().click();
     await expect(rows.first()).toContainText('创建排序-00');
     await header.locator('.t-table__sort-icon').last().click();
     await expect(rows.first()).toContainText('创建排序-14');
+    if (surface.client === 'admin') return;
     await main.locator('.t-tabs__nav-item').filter({ hasText: '仓库中' }).click();
     await expect(main.getByRole('columnheader', { name: '入库时间', exact: true })).toBeVisible();
   });

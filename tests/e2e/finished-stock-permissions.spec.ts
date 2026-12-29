@@ -31,7 +31,7 @@ async function setup(page: Page, permissions: string[], clientCode = 'admin') {
 }
 const prefix = 'admin.finished-stock-management.';
 test('hides finished stock menu without its permissions', async ({ page }) => {
-  await setup(page, ['admin.slab-management.warehouse.view']);
+  await setup(page, ['admin.slab-management.selling.view', prefix + 'warehouse.view', prefix + 'sold-out.view']);
   await page.goto(productWarehouseUrl('/slab-management'));
   await expect(page.locator('.admin-side-menu').getByText('成品现货管理', { exact: true })).toHaveCount(0);
 });
@@ -86,7 +86,7 @@ for (const canViewPrice of [true, false]) {
     await expect(main.locator('.table-actions').getByText('价格', { exact: true })).toHaveCount(0);
   });
 }
-test('multiple tabs exclude unauthorized default and fall back to selling', async ({ page }) => {
+test('retired state links resolve to the listed products without tabs', async ({ page }) => {
   await setup(page, [prefix + 'selling.view', prefix + 'sold-out.view']);
   const formOptionsLoaded = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/api/admin/finished-products/form-options' && response.ok(),
@@ -95,8 +95,8 @@ test('multiple tabs exclude unauthorized default and fall back to selling', asyn
   // The tab rail renders before its option request finishes; keep the mocked route alive until it settles.
   await (await formOptionsLoaded).finished();
   const main = page.getByRole('main');
-  await expect(main.locator('.status-tabs .t-tabs__nav-item')).toHaveText([/已上架/, /已售完/]);
-  await expect(main.locator('.status-tabs .t-tabs__nav-item.t-is-active')).toContainText('已上架');
+  await expect(main.locator('.status-tabs')).toHaveCount(0);
+  await expect(main.getByRole('columnheader', { name: '上架时间' })).toBeVisible();
   await expect(main.locator('.table-actions .t-link')).toHaveCount(0);
 });
 
@@ -119,13 +119,10 @@ test('log-only access does not expose unauthorized warehouse content', async ({ 
   expect(listRequested).toBe(false);
 });
 
-for (const [status, scope] of [
-  ['soldOut', 'sold-out'],
-  ['warehouse', 'warehouse'],
-  ['selling', 'selling'],
-]) {
-  test(`operations ${status} opens read-only complete details and preserves list`, async ({ page }, testInfo) => {
-    await setup(page, [prefix + scope + '.view', prefix + scope + '.detail']);
+for (const view of ['selling.view', 'view']) {
+  test(`operations ${view} opens read-only complete details and preserves list`, async ({ page }, testInfo) => {
+    const status = 'selling';
+    await setup(page, [prefix + view, prefix + 'selling.detail']);
     await page.route('**/api/admin/finished-products/price-level-options', (route) =>
       route.fulfill({ json: { code: 0, message: 'ok', data: [{ id: 1, name: '1级合伙人' }] } }),
     );
@@ -183,7 +180,7 @@ for (const [status, scope] of [
     await expect(drawer.getByText('岩板', { exact: true })).toBeVisible();
     await expect(drawer.getByText('操作信息', { exact: true })).toHaveCount(0);
     await expect(drawer.locator('input,textarea')).toHaveCount(0);
-    if (status === 'warehouse') {
+    {
       const idRow = drawer.locator('.t-descriptions tr').filter({ has: page.getByText('ID', { exact: true }) });
       await expect(idRow.locator('td').last()).toHaveAttribute('colspan', '5');
       await drawer.getByRole('button', { name: '全屏显示', exact: true }).click();
@@ -229,7 +226,7 @@ for (const [status, scope] of [
   });
 }
 
-test('operations role catalog exposes detail permission for the three supervised states', async ({ page }) => {
+test('operations page retains listed grants without adding log access', async ({ page }) => {
   await setup(page, ['all']);
   await page.route(/\/api\/admin\/roles(?:\?.*)?$/, (route) =>
     route.fulfill({
@@ -257,16 +254,9 @@ test('operations role catalog exposes detail permission for the three supervised
   await dialog.locator('.permission-module-list').getByText('商品管理', { exact: true }).click();
   const rows = dialog.locator('.permission-matrix tbody tr');
   const first = rows.filter({ hasText: '成品现货管理页' }).first();
-  const firstIndex = await first.evaluate((el) => Array.from(el.parentElement!.children).indexOf(el));
-  await expect(rows.nth(firstIndex + 1).locator('.permission-tab-text')).toHaveText('全部');
-  await expect(rows.nth(firstIndex + 1).getByRole('checkbox', { name: '查看', exact: true })).not.toBeChecked();
-  const statusNames = ['仓库中', '已上架', '已售完'];
-  for (const [index, label] of statusNames.entries()) {
-    const statusRow = rows.nth(firstIndex + index + 2);
-    await expect(statusRow.locator('.permission-tab-text')).toHaveText(label);
-    await expect(statusRow.getByText('详情', { exact: true })).toBeVisible();
-  }
-  const listed = rows.nth(firstIndex + 3);
+  const listed = first;
+  await expect(listed.locator('.permission-tab-text')).toHaveCount(0);
+  await expect(listed.getByRole('checkbox', { name: '操作日志', exact: true })).not.toBeChecked();
   await expect(listed.getByRole('checkbox', { name: '查看', exact: true })).toBeChecked();
   await expect(listed.getByRole('checkbox', { name: '编辑', exact: true })).toHaveCount(0);
   await expect(listed.getByRole('checkbox', { name: '详情', exact: true })).toBeChecked();
@@ -276,7 +266,7 @@ test('operations role catalog exposes detail permission for the three supervised
 for (const sourceStatus of ['selling', 'warehouse', 'soldOut', 'recycle']) {
   test(`supervision follows the source status ${sourceStatus} without edit or purge`, async ({ page }) => {
     const scope = sourceStatus === 'soldOut' ? 'sold-out' : sourceStatus;
-    await setup(page, [prefix + 'warehouse.view', prefix + scope + '.view', prefix + scope + '.detail',
+    await setup(page, [prefix + 'selling.view', prefix + scope + '.view', prefix + scope + '.detail',
       prefix + 'selling.edit', prefix + 'recycle.purge']);
     const product = { id: 72, name: '来源状态验收商品', status: 'warehouse', sourceStatus,
       effectiveStatus: sourceStatus, totalStock: sourceStatus === 'soldOut' ? 0 : 6,
@@ -291,7 +281,8 @@ for (const sourceStatus of ['selling', 'warehouse', 'soldOut', 'recycle']) {
     await expect(main.getByText('回收站', {exact:true})).toHaveCount(0);
     await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
     await expect(main.locator('.table-actions').getByText(/^(编辑|上架|彻底删除|删除)$/)).toHaveCount(0);
-    if (sourceStatus === 'recycle') {
+    await expect(main.locator('.status-tabs')).toHaveCount(0);
+    if (sourceStatus !== 'selling') {
       await expect(main.getByText(product.name)).toHaveCount(0);
     } else {
       await main.getByText('详情', {exact:true}).click();
@@ -319,6 +310,7 @@ test('operations purge logs display actual previous state to permanently deleted
     operatorName: '测试人员',
     operatedAt: '2026-09-21T10:00:00',
     operationSource: 'MANUAL',
+    operatorClientCode: index % 2 === 0 ? 'supply-chain' : 'admin',
     changeDetails: '{}',
   }));
   await page.route('**/api/admin/finished-products/operation-logs?*', (route) =>
@@ -334,6 +326,7 @@ test('operations purge logs display actual previous state to permanently deleted
     await page.getByRole('row').filter({ hasText: record.productName }).getByText('详情', { exact: true }).click();
     const detail = page.locator('.t-dialog:visible').filter({ hasText: '操作详情' });
     await expect(detail.getByText(`${states[index][1]} → 已彻底删除`, { exact: true })).toBeVisible();
+    await expect(detail.getByText(index % 2 === 0 ? '供应链协同系统' : '运营管理平台', { exact: true })).toBeVisible();
     await detail.getByRole('button', { name: '关闭', exact: true }).click();
     await expect(detail).toBeHidden();
   }
@@ -523,8 +516,8 @@ for (const client of ['supply-chain', 'admin']) {
         page,
         [
           prefix + 'operation-log.view',
-          ...(mode === 'log-only' ? [] : [prefix + 'warehouse.view']),
-          ...(mode === 'tabs' ? [prefix + 'selling.view'] : []),
+          ...(mode === 'log-only' ? [] : [prefix + (client === 'admin' ? 'selling.view' : 'warehouse.view')]),
+          ...(mode === 'tabs' ? [prefix + (client === 'admin' ? 'warehouse.view' : 'selling.view')] : []),
         ],
         client,
       );
@@ -552,7 +545,7 @@ for (const client of ['supply-chain', 'admin']) {
         expect(logBox.x + logBox.width).toBeCloseTo(toolbarBox.x + toolbarBox.width, 0);
         expect(logBox.y + logBox.height / 2).toBeCloseTo(toolbarBox.y + toolbarBox.height / 2, 0);
         expect(toolbarBox.y - formBox.y - formBox.height).toBeCloseTo(24, 0);
-        if (mode === 'tabs') {
+        if (mode === 'tabs' && client !== 'admin') {
           await expect(main.locator('.status-tabs .t-tabs__bar')).toBeVisible();
           await expect(main.locator('.status-tabs').getByRole('button', { name: '操作日志', exact: true })).toHaveCount(
             0,
@@ -613,7 +606,11 @@ for (const client of ['admin', 'supply-chain']) {
         client === 'admin' ? '/finished-stock-management' : '/supply-chain/finished-stock-management',
       ),
     );
-    await page.locator('.status-tabs .t-tabs__nav-item').filter({ hasText: '已上架' }).click();
+    if (client === 'supply-chain') {
+      await page.locator('.status-tabs .t-tabs__nav-item').filter({ hasText: '已上架' }).click();
+    } else {
+      await expect(page.locator('.status-tabs .t-tabs__nav-item')).toHaveCount(0);
+    }
     await page.getByRole('row').filter({ hasText: '下架校验商品' }).getByText('下架', { exact: true }).click();
     const dialog = page.locator('.t-dialog:visible').filter({ hasText: '下架原因' });
     const field = dialog

@@ -36,10 +36,20 @@ export function initialProductListTab(value: unknown): 'all' | 'warehouse' | 'se
     : 'all';
 }
 
-export const productAllViewPages: ReadonlySet<string> = new Set([
+// TDesign table cells have 16px on both sides. Product links use two characters and an 8px gap.
+export const supervisionActionWidth = (count: number) => 32 + 28 + Math.max(0, count - 1) * (28 + 8);
+
+export const supervisedProductPages: ReadonlySet<string> = new Set([
   'admin.finished-stock-management',
   'admin.accessory-management',
   'admin.slab-management',
+]);
+
+// Supervisors retain the same selling grants. The operation log is independently assignable.
+export const isSupervisionLog = (value: string) =>
+  value.endsWith('.operation-log.view') && supervisedProductPages.has(value.slice(0, -'.operation-log.view'.length));
+
+export const productAllViewPages: ReadonlySet<string> = new Set([
   'supply-chain.finished-stock-management',
   'supply-chain.accessory-management',
   'supply-chain.slab-management',

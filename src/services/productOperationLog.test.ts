@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   productOperationSummary,
+  productOperationSourceLabel,
   productLogFilterOptions,
   productOperationTypeLabel,
   productOperationTypeOptions,
@@ -69,4 +70,22 @@ it('offers local actions and only the operations warehouse receipt as an inbound
 it.each(['supply-chain', 'admin', 'store'] as const)('omits sold out from the %s operation type filter', (client) => {
   const options = productLogFilterOptions(client).map(({ value }) => value);
   expect(options).not.toContain('SOLD_OUT');
+});
+
+it.each([
+  ['MANUAL', 'admin', '运营管理平台'],
+  ['MANUAL', 'supply-chain', '供应链协同系统'],
+  ['MANUAL', null, '—'],
+  ['MANUAL', 'unknown', '—'],
+  ['SUPPLY_CHAIN', 'admin', '供应链协同系统'],
+  ['SYSTEM', 'admin', '系统任务'],
+  ['EXTERNAL_API', 'supply-chain', '外部接口'],
+])('resolves source from the event %s and actual actor %s', (operationSource, operatorClientCode, label) => {
+  expect(productOperationSourceLabel({ operationSource: operationSource!, operatorClientCode })).toBe(label);
+});
+
+it('includes supply publications alongside historical arrivals in the operations audit', () => {
+  expect(productLogFilterOptions('admin').map(({ value }) => value)).toEqual([
+    'CREATE', 'UPDATE', 'SHELF', 'OFF_SHELF', 'RESTORE', 'DELETE_TO_RECYCLE', 'PURGE', 'SOURCE_SHELF',
+  ]);
 });

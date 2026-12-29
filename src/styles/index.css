@@ -379,6 +379,35 @@ p {
   }
 }
 
+/* Give auto layout the same width hints on every page. Once the table has
+   distributed space, fill each cell without letting long labels widen it. */
+.sheet-board .sheet-reference .identity {
+  width: clamp(11em, 11vw, 15em);
+  min-width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sheet-board .sheet-reference .identity[data-spec] {
+  width: clamp(14em, 15vw, 21em);
+}
+.sheet-board .sheet-reference .identity[data-slab] {
+  width: 20em;
+}
+.sheet-board .sheet-reference .identity[data-slab] > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet-board[data-slab-look] .sheet-reference .identity > :first-child {
+  min-width: 100%;
+}
+
+/* Reserve the same space for a formatted cost and a missing cost. */
+.sheet-board .sheet-reference :is(.cost-line, .cost-value, .cost-missing) {
+  min-width: 15ch;
+}
+.sheet-board .sheet-reference .cost-missing {
+  display: inline-block;
+}
+
 /* TDesign adds a margin to the prefix wrapper even when its loading slot is empty. */
 .t-link .t-link__prefix-icon:has(> .row-loading-slot):not(:has(.t-loading)) {
   display: none;

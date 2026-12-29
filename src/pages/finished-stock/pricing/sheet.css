@@ -1,0 +1,83 @@
+/* 07, scoped to the pricing sheet including its teleported fullscreen board. */
+.sheet-board[data-look="07"] .grid-box {
+  --paper: var(--td-bg-color-container);
+  --mist: color-mix(in srgb, var(--td-brand-color-light) 32%, var(--td-bg-color-secondarycontainer));
+  --ice: color-mix(in srgb, var(--mist) 55%, var(--paper));
+  --rule: color-mix(in srgb, var(--mist) 50%, var(--td-component-stroke));
+  --slate: color-mix(in srgb, var(--td-gray-color-9) 85%, var(--td-brand-color-9));
+  --amber: var(--td-warning-color-7);
+  --hint: color-mix(in srgb, var(--td-warning-color-light) 75%, var(--paper));
+  --field: var(--ice);
+  --head: var(--ice);
+  --pending: var(--slate);
+  --emphasis: var(--td-font-body-small);
+  --amount: var(--td-text-color-primary);
+  --height: var(--td-comp-size-m);
+  --rounding: var(--td-radius-medium);
+}
+
+.sheet-board[data-look="07"] .grid-box :is(th, td).sheet-text {
+  border-color: var(--rule);
+}
+.sheet-board[data-look="07"] .grid-box th.sheet-text { color: var(--slate); }
+.sheet-board[data-look="07"] .grid-box th.sheet-text:not([data-active-column]) { background: var(--head); }
+.sheet-board[data-look="07"] .grid-box thead tr th.sheet-text {
+  height: var(--td-comp-size-xl);
+}
+.sheet-board[data-look="07"] .grid-box thead tr th.sheet-text:first-child {
+  border-start-start-radius: var(--rounding);
+}
+.sheet-board[data-look="07"] .grid-box thead tr th.sheet-text:last-child {
+  border-start-end-radius: var(--rounding);
+}
+.sheet-board[data-look="07"] .grid-box :is(.thumb, .sheet-value) {
+  border-radius: var(--rounding);
+}
+.sheet-board[data-look="07"] .grid-box .identity {
+  gap: var(--td-size-2);
+}
+.sheet-board[data-look="07"] .grid-box .identity > span {
+  color: var(--td-text-color-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.sheet-board[data-look="07"] .grid-box .price-pair .sheet-value {
+  height: var(--height);
+  padding-block: calc((var(--height) - var(--td-line-height-body-small)) / 2);
+}
+.sheet-board[data-look="07"] .grid-box .sheet-value:not(.dirty, :focus, :hover) { background: var(--field); }
+.sheet-board[data-look="07"] .grid-box .price-pair .sheet-value:first-child:not(.dirty, :focus) {
+  color: var(--slate);
+}
+.sheet-board[data-look="07"] .grid-box .price-pair .sheet-value:nth-child(2):not(.blank) {
+  font: var(--emphasis);
+}
+.sheet-board[data-look="07"] .grid-box .price-pair .sheet-value:nth-child(2):not(.blank, .dirty, :focus) {
+  color: var(--amount);
+}
+.sheet-board[data-look="07"] .grid-box .sheet-value.blank:not(:focus)::before {
+  color: var(--pending);
+}
+.sheet-board[data-look="07"] .grid-box .sheet-value:focus {
+  background: var(--paper);
+}
+.sheet-board[data-look="07"] .grid-box .sheet-value:not(.dirty, :focus):hover {
+  background: var(--td-brand-color-light);
+}
+.sheet-board[data-look="07"] .grid-box .price-source-badge.is-auto:not(:hover, :focus-visible) {
+  color: color-mix(in srgb, var(--td-brand-color) 34%, var(--td-gray-color-9));
+  background: transparent;
+  font: var(--td-font-body-small);
+}
+.sheet-board[data-look="07"] .grid-box .price-source-badge.is-manual:not(:hover) {
+  color: var(--td-warning-color-7);
+  background: var(--hint);
+}
+
+/* 07 keeps its light rules and editable fields, with the same empty state as 08. */
+.sheet-board[data-look="07"] .grid-box {
+  --head: var(--mist);
+}
+.sheet-board[data-look="07"] .grid-box { --pending: var(--amber); }
+.sheet-board[data-look="07"] .grid-box .sheet-value.blank:not(.dirty, :hover, :focus) {
+  background: var(--hint);
+}

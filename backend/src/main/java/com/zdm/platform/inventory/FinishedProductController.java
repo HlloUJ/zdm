@@ -52,16 +52,16 @@ public class FinishedProductController extends AdminCrudController<FinishedProdu
     if (!"admin".equals(permissionGuard.identity().clientCode())) {
       throw new org.springframework.security.access.AccessDeniedException("无权访问当前功能");
     }
-    permissionGuard.requireView(PERMISSION_PREFIX);
-    permissionGuard.requireAnyPermission(permission("warehouse", "detail"), permission("selling", "detail"),
-        permission("sold-out", "detail"), permission("recycle", "detail"));
+    permissionGuard.requireAnyPermission(PERMISSION_PREFIX + ".view", permission("selling", "view"));
+    permissionGuard.requirePermission(permission("selling", "detail"));
     permissionGuard.requireDataPermission();
     FinishedProduct product = service.visibleDetail(id);
     if (product == null) { throw new IllegalArgumentException("成品现货不存在或不可访问"); }
-    String status = scope(product.effectiveState(false));
-    permissionGuard.requireAnyPermission(PERMISSION_PREFIX + ".view", permission(status, "view"));
-    permissionGuard.requirePermission(permission(status, "detail"));
-    return ApiResponse.ok(service.withDetails(product));
+    var detail = service.withDetails(product);
+    if (!"selling".equals(detail.effectiveState(false))) {
+      throw new org.springframework.security.access.AccessDeniedException("无权访问当前商品");
+    }
+    return ApiResponse.ok(detail);
   }
 
   @GetMapping("/operation-logs")
@@ -119,7 +119,7 @@ public class FinishedProductController extends AdminCrudController<FinishedProdu
     permissionGuard.requireView(prefix());
     permissionGuard.requireDataPermission();
     return ApiResponse.ok(permissionGuard.filterData(service.listWithDetails()).stream()
-        .filter(product -> isSupplyChain() || !"recycle".equals(product.getSourceStatus()))
+        .filter(product -> isSupplyChain() || "selling".equals(product.effectiveState(false)))
         .filter(product -> permissionGuard.hasPermission(prefix() + ".view")
             || permissionGuard.hasPermission(permission(scope(product.effectiveState(isSupplyChain())), "view")))
         .map(this::visiblePrices)

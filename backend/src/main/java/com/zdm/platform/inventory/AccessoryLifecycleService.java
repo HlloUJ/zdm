@@ -34,17 +34,15 @@ public class AccessoryLifecycleService {
   }
   @org.springframework.beans.factory.annotation.Autowired
   private AccessoryStateActivityService stateActivities;
-  private final AccessoryProductArrivalLogService arrivalLogs;
   private final SlabOperationLogService slabLogs;
   private final JdbcTemplate jdbc;
   private final CurrentIdentityProvider identities;
   private final ObjectMapper json;
   private final org.mybatis.spring.SqlSessionTemplate sqlSession;
   public AccessoryLifecycleService(JdbcTemplate jdbc, CurrentIdentityProvider identities, ObjectMapper json,
-      org.mybatis.spring.SqlSessionTemplate sqlSession, AccessoryProductArrivalLogService arrivalLogs,
+      org.mybatis.spring.SqlSessionTemplate sqlSession,
       SlabOperationLogService slabLogs) {
     this.slabLogs=slabLogs;
-    this.arrivalLogs=arrivalLogs;
     this.sqlSession=sqlSession;
     this.jdbc=jdbc; this.identities=identities; this.json=json;
   }

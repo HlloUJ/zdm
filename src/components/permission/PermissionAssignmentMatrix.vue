@@ -134,6 +134,7 @@
 </template>
 
 <script setup lang="ts">
+import { isSupervisionLog } from '@/services/productAllView';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import { computed } from 'vue';
 import {
@@ -193,8 +194,12 @@ const isModuleIndeterminate = (module?: FunctionModule) => isIndeterminate(getMo
 const togglePermission = (row: FunctionCatalogRow, value: string, checked: unknown) => {
   const isChecked = getCheckedValue(checked);
   const viewPermission = getRowViewPermissionValue(row);
+  if (isSupervisionLog(value)) {
+    setPermissionRange([value], isChecked);
+    return;
+  }
   if (!isChecked && value === viewPermission) {
-    setPermissionRange(getRowActionValues(row), false);
+    setPermissionRange(getRowActionValues(row).filter((action) => !isSupervisionLog(action)), false);
     return;
   }
   setPermissionRange(isChecked && viewPermission ? [viewPermission, value] : [value], isChecked);

@@ -33,6 +33,7 @@ const props = withDefaults(
     decimalPlaces?: number;
     plain?: boolean;
     allowNegative?: boolean;
+    pasteRule?: { normalize: (text: string) => string; validate: (value: string) => boolean };
     status?: 'default' | 'success' | 'warning' | 'error';
     tips?: string;
   }>(),
@@ -133,8 +134,10 @@ const handlePaste = (event: ClipboardEvent) => {
   const input = inputTarget(event);
   if (!input) return;
   event.preventDefault();
-  const text = (event.clipboardData?.getData('text/plain') ?? '').trim();
-  if (!accepts(replacement(input, text))) return;
+  const raw = event.clipboardData?.getData('text/plain') ?? '';
+  const text = props.pasteRule ? props.pasteRule.normalize(raw) : raw.trim();
+  const next = replacement(input, text);
+  if (!accepts(next) || (props.pasteRule && (!text || !props.pasteRule.validate(next)))) return;
   input.setRangeText(text, input.selectionStart ?? 0, input.selectionEnd ?? 0, 'end');
   publish(input.value, { type: 'input', e: event });
 };
@@ -180,6 +183,10 @@ const handleNativeFocus = (event: FocusEvent) => {
 };
 const handleDecimalKeydown = (event: KeyboardEvent) => {
   rememberSelection(event);
+  if (props.pasteRule && !event.isComposing && (event.key === ' ' || event.key === '\u3000')) {
+    event.preventDefault();
+    return;
+  }
   if (event.code !== 'NumpadDecimal' || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
   const input = inputTarget(event);
   if (!input || input.selectionStart === null) return;

@@ -446,28 +446,27 @@ test('大板隐藏已删除级别历史价格，启用级别缺失价格不预�
   await page.route('**/api/admin/slabs/pricing', (route) =>
     route.fulfill({json: {code: 0, data: [slabFixture]}}));
 
-  await page.route('**/api/admin/slabs/pricing/901', async (route) => {
-    await route.fulfill({json: {code: 0, data: slabFixture}});
-  });
   await page.goto('/supply-chain/slab-pricing');
-  const row = page.getByRole('row', { name: /独立价格大板/ });
-  await row.getByText('定价', { exact: true }).click();
-  const drawer = page.locator('.slab-publish-page');
-  await expect(drawer.getByText('历史门店级别', { exact: false })).toHaveCount(0);
-  await expect(drawer.getByText('当前发布模板', { exact: true })).toHaveCount(0);
-  await expect(drawer.locator('input[value="175.00"]')).toHaveCount(0);
+  const board = page.locator('.sheet-board');
+  const row = board.getByRole('row', { name: /独立价格大板/ });
+  await expect(row).toBeVisible();
+  await expect(board).not.toContainText('历史门店级别');
+  await expect(board).not.toContainText('当前发布模板');
+  await expect(row).not.toContainText('175.00');
 
   await page.reload();
-  await row.getByText('定价', { exact: true }).click();
-  await expect(drawer).toBeVisible();
-  const historicalRow = drawer.locator('.price-editor__row').filter({ hasText: '历史门店级别' });
-  await expect(historicalRow).toHaveCount(0);
-  const configuredCurrentLevel = drawer.locator('.price-editor__row').filter({ hasText: '1级' });
-  await expect(configuredCurrentLevel.getByRole('textbox').first()).toHaveValue('1.20');
-  await expect(configuredCurrentLevel.getByRole('textbox').last()).toHaveValue('');
-  const unconfiguredCurrentLevel = drawer.locator('.price-editor__row').filter({ hasText: '2级' });
-  await expect(unconfiguredCurrentLevel.getByRole('textbox').first()).toHaveValue('');
-  await expect(unconfiguredCurrentLevel.getByRole('textbox').last()).toHaveValue('');
+  await expect(row).toBeVisible();
+  await expect(board).not.toContainText('历史门店级别');
+  for (const level of ['1级', '2级']) {
+    await expect(row.getByLabel('901 ' + level + '，系数')).toBeEmpty();
+    await expect(row.getByLabel('901 ' + level + '，门店拿货价')).toBeEmpty();
+  }
+  // 未保存的价格保持空白，确认跟随后才使用当前配置。
+  await row.locator('[data-price="level_1"]').getByRole('button').click();
+  await page.locator('.t-dialog:visible').getByRole('button', { name: /确认/ }).click();
+  await expect(row.getByLabel('901 1级，系数')).toHaveText('1.20');
+  await expect(row.getByLabel('901 1级，门店拿货价')).toHaveText('120.00');
+  await expect(row.getByLabel('901 2级，门店拿货价')).toBeEmpty();
 });
 
 test('大板缺少中间级别价格时仍按门店级别顺序展示', async ({ page }) => {
@@ -542,20 +541,14 @@ test('大板缺少中间级别价格时仍按门店级别顺序展示', async ({
   await page.route('**/api/admin/slabs/pricing', (route) =>
     route.fulfill({json: {code: 0, data: [slabFixture]}}));
 
-  await page.route('**/api/admin/slabs/pricing/902', async (route) => {
-    await route.fulfill({json: {code: 0, data: slabFixture}});
-  });
   await page.goto('/supply-chain/slab-pricing');
-  await page
-    .getByRole('row', { name: /缺失中间级别价格大板/ })
-    .getByText('定价', { exact: true })
-    .click();
-  const drawer = page.locator('.slab-publish-page');
-  const rows = drawer.locator('.price-editor__row');
-  await expect(rows).toHaveCount(5);
-  await expect(rows.nth(2)).toContainText('1级');
-  await expect(rows.nth(3)).toContainText('2级');
-  await expect(rows.nth(4)).toContainText('3级');
+  const board = page.locator('.sheet-board');
+  const row = board.getByRole('row', { name: /缺失中间级别价格大板/ });
+  await expect(board.getByRole('columnheader').filter({ hasText: /^[123]级$/ })).toHaveText(['1级', '2级', '3级']);
+  await expect(row.locator('[data-price^="level_"]')).toHaveCount(3);
+  await expect(row.getByLabel('902 1级，门店拿货价')).toHaveText('110.00');
+  await expect(row.getByLabel('902 2级，门店拿货价')).toBeEmpty();
+  await expect(row.getByLabel('902 3级，门店拿货价')).toHaveText('130.00');
 });
 
 for (const scope of ['finished', 'accessory', 'slab'] as const) {

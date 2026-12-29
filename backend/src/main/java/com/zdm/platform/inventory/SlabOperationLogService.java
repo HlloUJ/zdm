@@ -299,6 +299,7 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
       if (visibleChanges.isEmpty()) { return; }
     }
     log.setOperationSummary(operationSummary(operationType, beforeStatus, visibleChanges));
+    if ("PRICE_UPDATE".equals(operationType)) CatalogPriceChanges.captureSlab(visibleChanges, slab);
     log.setChangeDetails(serializeChanges(visibleChanges));
     log.setOperationSource(operationSource);
     log.setOperatorName(externalOperation ? "外部系统" : identity.displayName());
