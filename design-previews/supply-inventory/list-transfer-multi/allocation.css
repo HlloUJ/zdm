@@ -35,8 +35,6 @@
 .alloc-split { grid-template-columns:minmax(228px,25%) minmax(0,1fr); height:min(506px, 100dvh - 367px); gap:26px }
 .alloc-split .entry-panel { display:flex; flex-direction:column; container-type:inline-size }
 .alloc-split .entry-heading { flex:none }
-.alloc-balances { display:flex; flex:none; gap:var(--td-comp-margin-xl) }
-.alloc-balances .local-stock { max-width:none }
 .alloc-stock {
   flex:none; margin:var(--td-comp-margin-l) 0 var(--space);
   padding:var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-l);
@@ -60,7 +58,6 @@
   .alloc-stock .stock-figure { width:22% }
   .alloc-stock .purchase-info .detail-secondary { display:block }
   .alloc-stock .purchase-info .provider-separator { display:none }
-  .alloc-balances { flex-wrap:wrap; gap:8px 12px }
 }
 .alloc-split .site-browser { padding-right:20px }
 .alloc-split .option-title { flex:auto }

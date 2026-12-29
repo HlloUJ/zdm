@@ -71,7 +71,7 @@ async function views() {
   await open('finished')
   await shot('list',null)
   await open()
-  await shot('08-v4')
+  await shot('08-v5')
   console.log(id, await summary(), JSON.stringify(await layout()))
   assert.deepEqual(await summary(),[2,2,5,5,10])
   await go()
@@ -117,8 +117,10 @@ async function expectOrigin(name,address,values,empty) {
   const totals=[0,1,2].map(i=>rows.reduce((n,r)=>n+r.amounts[i],0))
   const byStatus=['已购买','未购买'].map(kind=>rows.reduce((n,r)=>n+(r.kind===kind?r.amounts[2]:0),0))
   assert.deepEqual([...totals,...byStatus],values)
-  assert.deepEqual((await ui('.alloc-balances .stock span').allInnerTexts()).map(Number),
-    rows.length>1 ? totals : [values[0]])
+  const heading = ui('.entry-heading')
+  assert.deepEqual(await heading.locator('.local-stock > span').allInnerTexts(),['当前库存'])
+  assert.deepEqual(await heading.locator('.stock').allTextContents(),[values[0]+'张'])
+  assert.doesNotMatch(await heading.innerText(),/锁定库存|可售库存/)
   assert.ok((await origin(name).innerText()).includes('可调拨库存 '+values[2]+' 张'))
   assert.equal(await ui('.entry-panel [data-add-target]').count(),1)
   assert.equal(await ui('.entry-panel .t-empty').count(),empty?1:0)
@@ -350,6 +352,7 @@ async function checkStockPresentation(){
   }
   assert.deepEqual(await stock.locator('tbody td').allInnerTexts(),['5','1','4','20','2','18'])
   assert.equal(await stock.locator('.provider').innerText(),'福建石材厂')
+  await shot('factory')
   // Transfer all sellable unpurchased inventory. The two reserved units still belong here.
   await add(target)
   await qtyAt(1,3).fill('18')
@@ -387,6 +390,8 @@ async function checkTenant(){
   assert.deepEqual(await summary(),[2,2,3,5,8])
   assert.deepEqual(await ui('.alloc-stock [data-purchase-status]').allInnerTexts(),['未购买'])
   assert.deepEqual(await ui('.alloc-stock tbody td').allInnerTexts(),['50','8','42'])
+  assert.deepEqual(await ui('.entry-heading .local-stock > span').allInnerTexts(),['当前库存'])
+  assert.deepEqual(await ui('.entry-heading .stock').allTextContents(),['50套'])
   await shot('parts')
   await open('parts')
   await el('[data-actions="P200406"] [data-list-transfer]').click()

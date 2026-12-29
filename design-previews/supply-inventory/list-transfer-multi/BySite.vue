@@ -33,21 +33,9 @@ const site=computed(()=>b.current)
           <div class="entry-name"><h3>{{site.name}}</h3></div>
           <div class="site-address"><LocationIcon/><span>{{site.address || '暂未登记地址'}}</span></div>
         </div>
-        <div class="alloc-balances">
-          <div class="local-stock">
-            <span>当前库存</span>
-            <div class="stock"><span>{{site.total}}</span>{{b.unit}}</div>
-          </div>
-          <template v-if="site.lines.length > 1">
-            <div class="local-stock">
-              <span>锁定库存</span>
-              <div class="stock"><span>{{site.locked}}</span>{{b.unit}}</div>
-            </div>
-            <div class="local-stock">
-              <span>可售库存</span>
-              <div class="stock"><span>{{site.available}}</span>{{b.unit}}</div>
-            </div>
-          </template>
+        <div class="local-stock">
+          <span>当前库存</span>
+          <div class="stock"><span>{{site.total}}</span>{{b.unit}}</div>
         </div>
       </div>
       <div class="alloc-stock">
