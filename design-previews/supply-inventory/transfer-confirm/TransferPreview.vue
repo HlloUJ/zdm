@@ -7,6 +7,7 @@ import TabbedReview from './Review.vue'
 import IncomingReview from './IncomingReview.vue'
 
 const Review = import.meta.env.INCOMING_REVIEW ? IncomingReview : TabbedReview
+const reviewWidth = import.meta.env.INCOMING_REVIEW ? 'min(1104px,94vw)' : undefined
 
 const props=defineProps<{product:Sku;example:boolean}>()
 const sample = new URLSearchParams(location.search).get('sample')
@@ -44,7 +45,7 @@ if (showExchange) {
 </script>
 
 <template>
-  <AllocationDialog v-bind="props" :draft="draft">
+  <AllocationDialog v-bind="props" :draft="draft" :review-width="reviewWidth">
     <template #review><Review/></template>
   </AllocationDialog>
 </template>

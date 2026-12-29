@@ -17,7 +17,7 @@
 | [出库](review/index.html#finished/issue-mixed) | 按存储地点填写可售范围内的数量，备注分别保留。 | [多地点出库](review/issue.png) |
 | [调拨](review/index.html#finished/transfer-mixed) | 左侧选调出位置，中间核对库存，右侧添加调入地点和数量。每处调出位置独立保存备注，新添加的调入位置排在最上面。 | [单个调入位置](review/transfer-single.png) · [多个调入位置](review/transfer.png) |
 | [调拨超限示例](review/overflow.html) | 中心仓可调拨 6 张，泉州旗舰店已填 4 张，再给厦门湖里店填 3 张。只有后填的框标红，改成 2 张即可继续。 | [累计超限](review/transfer-overflow.png) |
-| [调拨确认](review/index.html?sample=confirm-incoming#finished/transfer-mixed) · [进出相抵](review/index.html?sample=confirm-origin#finished/transfer-mixed) · [长明细](review/index.html?sample=confirm-scroll#finished/transfer-mixed) | 单表按调入地点汇总。点击地点展开各来源的调出明细。组内短虚线，悬停整组浅灰。长明细上下滚动，隐藏滚动条。 | [确认调拨](review/confirm.png) · [双向调拨](review/confirm-available.png) |
+| [调拨确认](review/index.html?sample=confirm-incoming#finished/transfer-mixed) · [进出相抵](review/index.html?sample=confirm-origin#finished/transfer-mixed) · [长明细](review/index.html?sample=confirm-scroll#finished/transfer-mixed) | 单表按调入地点汇总，直接列出各来源的调出明细。组内短虚线，悬停整组浅灰。长明细上下滚动，隐藏滚动条。 | [确认调拨](review/confirm.png) · [双向调拨](review/confirm-available.png) |
 
 ## 表单校验
 
@@ -35,16 +35,13 @@
 
 ## 确认调拨
 
-每个调入地点占一行。「调入」和「调出」带正负号，未调出时显示「—」。第五列「实际入库」用蓝色粗体显示本批收到的总量，不带正负号。最后一列「最终库存」等于原库存加上调入量，再减去调出量。合计调拨和表内数量均不带商品单位。
+单表按调入地点分组，依次展示调入地点、调出地点、购买状态 / 供货方、调出数量、调入地库存变化。同一调入地点的地址、调入小计和库存变化各显示一次。每个调出地点占一行，「调出数量」只计算该来源发往这里的数量。混合库存按已购买和未购买拆分，未购买的部分显示供货方。合计调拨和表内数量不带商品单位。
 
-[打开两地互调示例](review/index.html?sample=confirm-exchange#finished/transfer-mixed) · [查看效果图](review/confirm-exchange.png)
+最右侧「调入地库存变化」内依次展示原库存、调入、调出、实际入库、最终库存。调入和调出带正负号，未调出时显示「—」。「实际入库」用蓝色粗体显示该地点本批收到的总量。「最终库存」等于原库存加上调入量，再减去调出量。
 
-| 地点 | 原库存 | 调入 | 调出 | 实际入库 | 最终库存 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 泉州旗舰店 | 2 | +1 | −1 | **1** | 2 |
-| 装点猫中心仓 | 8 | +1 | −1 | **1** | 8 |
+[两地互调示例](review/index.html?sample=confirm-exchange#finished/transfer-mixed)中，泉州旗舰店和装点猫中心仓各调入 1、调出 1，实际入库均为 1，最终库存分别为 2 和 8。[查看互调效果图](review/confirm-exchange.png)
 
-点击地点名称可展开或收起来源明细。每个调出地点占一行，「调出数量」只计算该来源发往这里的数量。混合库存按已购买和未购买拆分，未购买的部分显示供货方。[多地点示例](review/confirm.png)中，3 处调出、4 处调入，合计调拨 26。厦门周转仓收到中心仓 3、福建石材厂仓库 7，实际入库 10。
+[多地点示例](review/confirm.png)中，3 处调出、4 处调入，合计调拨 26。厦门周转仓收到中心仓 3、福建石材厂仓库 7，实际入库 10。
 
 可调拨数量只取调拨前的可售库存。[双向调拨示例](review/confirm-available.png)中，中心仓原有 8，调入 2、调出 6，实际入库 2，最终库存 4。其中锁定 2，下次可调拨 2。
 
@@ -52,7 +49,7 @@
 
 - [库存列表与详情 01](../simple/StockList.vue)和[分栏入库 16](../receipt-split/ReceiptDialog.vue)沿用原有库存稿。[购买变更 02](../purchase-change/PurchaseDialog.vue)沿用 `6d5a9b79` 的双向交互。
 - [列表出库](../list-issue/IssueDialog.vue)沿用 `375e547a` 的确认稿，保留 `33bc7743` 的地点数量文案调整。
-- [列表调拨 08-B](../list-transfer-multi/AllocationDialog.vue)保留三栏录入和累计校验，确认时复用[按调入地点汇总的六列单表](../transfer-confirm/IncomingReview.vue)。
+- [列表调拨 08-B](../list-transfer-multi/AllocationDialog.vue)保留三栏录入和累计校验，确认时复用[按调入地点汇总的单表](../transfer-confirm/IncomingReview.vue)。
 - [Vue 入口](../transfer-confirm/main.ts)复用同一份模拟库存。[独立构建](../simple/build.mjs)锁定入库与调拨选版，历史对比稿仍可单独查看。
 
 在任务工作区根目录生成离线文件及预览图。
