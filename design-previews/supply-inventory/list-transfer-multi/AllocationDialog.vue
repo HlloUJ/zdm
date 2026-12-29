@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, provide, ref } from 'vue'
+import { computed, nextTick, provide, ref } from 'vue'
 import { AdminConfirmDialog, AdminFormDialog, adminFeedback } from '@/components/foundation'
 import type buttons from '@/components/foundation/actions/button-functions.json'
 import Product from '../simple/Product.vue'
@@ -14,6 +14,7 @@ const emit=defineEmits<{close:[]}>()
 const b=props.draft ?? useDraft(props.product,props.example)
 provide(draftKey,b)
 const unit=props.product.unit
+const reviewDisabled=computed(()=>b.overflow || (import.meta.env.COMPLETE_INVENTORY && b.attempted && !!b.invalid))
 // The first button opens the review. Only the second dialog confirms the transfer.
 const action={kind:'navigation',action:'review-transfer' as keyof typeof buttons.confirmationNavigation} as const
 const element=ref<HTMLElement>()
@@ -44,7 +45,7 @@ function finish(){
   <AdminFormDialog v-else-if="!b.checking" visible header="调拨库存" :data="b"
     width="var(--alloc-width, fit-content)" :dialog-style="{ display:'var(--alloc-display, flex)', flexDirection:'column', maxWidth:'var(--alloc-max-width)', maxHeight:'calc(100dvh - 72px)' }"
     dialog-class-name="split-dialog allocation-dialog" form-layout="custom" confirm-function="submit" :confirmation="action"
-    :confirm-btn="{disabled:b.overflow}" close-on-overlay-click
+    :confirm-btn="{disabled:reviewDisabled}" close-on-overlay-click
     @close="emit('close')" @confirm="next">
     <section class="direct split-receipt alloc" :data-plan="plan">
       <header>

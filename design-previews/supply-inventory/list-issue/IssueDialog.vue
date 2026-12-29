@@ -34,6 +34,8 @@ const excess = computed(() => sites.value.some(hasExcess))
 const showAfter = computed(() => total.value > 0 && !excess.value)
 const missing = computed(() => sites.value.findIndex(needsQuantity))
 const empty = computed(() => attempted.value && !total.value && missing.value < 0 && !excess.value)
+const complete = import.meta.env.COMPLETE_INVENTORY
+const confirmDisabled = computed(() => excess.value || (complete && (missing.value >= 0 || empty.value)))
 const firstUsable = computed(() => current.value.lines.find(row => row.available > 0))
 function message(row: Source) {
   const error = lineError(row)
@@ -114,7 +116,7 @@ async function submit() {
 
 <template>
   <AdminFormDialog :visible="true" header="出库" :data="{ sites }" confirm-function="submit"
-    :confirmation="operationConfirmation('出库')" :confirm-btn="{ disabled: excess }" close-on-overlay-click
+    :confirmation="operationConfirmation('出库')" :confirm-btn="{ disabled: confirmDisabled }" close-on-overlay-click
     width="min(1016px,94vw)" :dialog-style="{ display: 'flex', flexDirection: 'column', maxHeight: 'calc(100dvh - 96px)' }"
     dialog-class-name="split-dialog list-issue-dialog" form-layout="custom"
     @close="emit('close')" @confirm="submit">
@@ -149,7 +151,7 @@ async function submit() {
               <span class="option-meta">
                 <span>可出库 {{ site.limit }}</span>
                 <span v-if="hasExcess(site)" class="pending invalid"><ErrorTriangleFilledIcon/>数量超限</span>
-                <span v-else-if="needsQuantity(site)" class="pending" :class="{ invalid: attempted }">
+                <span v-else-if="needsQuantity(site)" class="pending" :class="{ invalid: attempted || complete }">
                   <ErrorTriangleFilledIcon/>待填出库数量
                 </span>
               </span>

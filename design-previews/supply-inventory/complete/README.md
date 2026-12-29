@@ -19,6 +19,12 @@
 | [调拨超限示例](review/overflow.html) | 中心仓可调拨 6 张，泉州旗舰店已填 4 张，再给厦门湖里店填 3 张。只有后填的框标红，改成 2 张即可继续。 | [累计超限](review/transfer-overflow.png) |
 | [调拨确认](review/index.html?sample=confirm-incoming#finished/transfer-mixed) · [进出相抵](review/index.html?sample=confirm-origin#finished/transfer-mixed) · [长明细](review/index.html?sample=confirm-scroll#finished/transfer-mixed) | 单表按调入地点汇总，列出各来源的调出数量和调入地点的库存变化。组内短虚线，悬停整组浅灰。长明细上下滚动，隐藏滚动条。 | [确认调拨](review/confirm.png) · [双向调拨](review/confirm-available.png) |
 
+## 表单校验
+
+入库、出库和调拨出现校验错误时，对应的「确认保存」「确认出库」或「调拨」按钮会禁用。切换地点后，未处理的错误仍会阻止整批提交。修正全部错误后按钮恢复，取消和关闭始终可用。
+
+例如[只填入库备注](review/receipt-error.png)会立即提示补填数量。填写有效数量或清空这条备注即可解除该提示。空白表单仍可首次点击主按钮触发校验。
+
 ## 调出位置与数量校验
 
 [调出位置](review/transfer-origin.png)始终显示全名，悬停时不再弹出仓库地址。地址仍在中栏展示。弹框随位置名称和数量框所需宽度调整，桌面端左右各留至少 48 像素，窗口宽度不超过 991 像素时各留至少 16 像素。达到宽度上限后，长名称可换行，「数量超限」保持单行。

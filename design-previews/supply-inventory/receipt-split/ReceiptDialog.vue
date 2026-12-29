@@ -43,10 +43,10 @@ function needsQuantity(row: ReceiptRow) {
     return value == null || value === ''
   })
 }
-function problem(row: ReceiptRow) {
+function problem(row: ReceiptRow, checkProvider = true) {
   if (needsQuantity(row)) return '待填入库数量'
   if (invalid(row.paid) || invalid(row.unpaid)) return '请核对数量'
-  if (needsProvider(row)) return '待选供应商'
+  if (checkProvider && needsProvider(row)) return '待选供应商'
   return ''
 }
 const firstProblem = computed(() => locations.value.find(row => problem(row)))
@@ -58,6 +58,16 @@ const quantityError = computed(() => {
   if (attempted.value && !used.value.length && !firstProblem.value) return '请至少填写一处入库数量'
   return ''
 })
+
+// A missing supplier is a reminder until the first save attempt. Check every location.
+const complete = import.meta.env.COMPLETE_INVENTORY
+const hasSiteError = (row: ReceiptRow) => complete
+  ? !!problem(row, attempted.value)
+  : attempted.value || invalid(row.paid) || invalid(row.unpaid)
+const saveDisabled = computed(() => complete && (
+  overflow.value || (attempted.value && !used.value.length) ||
+  locations.value.some(hasSiteError)
+))
 
 function activeButton() {
   return list.value?.querySelector<HTMLButtonElement>('[aria-current="true"]')
@@ -128,7 +138,7 @@ async function submit() {
 <template>
   <NewSite v-if="adding" :product="product" :rows="rows" :example="exampleAddress" @add="finishAdd" @close="closeAdd"/>
   <AdminFormDialog v-else :visible="true" header="入库" :data="notes" confirm-function="save"
-    :confirmation="{kind:'form',mode:'edit'}" close-on-overlay-click
+    :confirmation="{kind:'form',mode:'edit'}" :confirm-btn="{disabled:saveDisabled}" close-on-overlay-click
     width="min(1016px,94vw)" :dialog-style="{display:'flex',flexDirection:'column',maxHeight:'calc(100dvh - 96px)'}"
     dialog-class-name="receipt-dialog split-dialog" form-layout="custom"
     @close="emit('close')" @confirm="submit">
@@ -162,7 +172,7 @@ async function submit() {
               </span>
               <span class="option-meta">
                 <span>当前库存 {{ row.total }}</span>
-                <span v-if="problem(row)" class="pending" :class="{invalid: attempted || invalid(row.paid) || invalid(row.unpaid)}">
+                <span v-if="problem(row)" class="pending" :class="{invalid: hasSiteError(row)}">
                   <ErrorTriangleFilledIcon/>{{ problem(row) }}
                 </span>
               </span>

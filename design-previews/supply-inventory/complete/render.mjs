@@ -84,6 +84,69 @@ async function add(site) {
   assert.equal(await incoming.locator('[data-target]').first().getAttribute('data-target'), site)
 }
 
+async function checkErrorButtons() {
+  await open('#finished',1745,860)
+  const row = actions(table)
+  for (const [action,panel,button,field] of [
+    ['入库',receipt,'确认保存','[data-qty="paid"] input'],
+    ['出库',issue,'确认出库','[data-source] input'],
+  ]) {
+    await click(row,action)
+    const confirm = panel.getByRole('button',{name:button,exact:true})
+    const note = panel.locator('textarea')
+    const quantity = panel.locator(field).first()
+    const select = name => panel.locator('[data-location="'+name+'"]').click()
+    await note.fill('111')
+    await panel.getByText('请至少填写一项'+action+'数量',{exact:true}).waitFor()
+    assert.ok(await confirm.isDisabled(),action+'只填备注后出现提示，应禁用主按钮')
+    assert.ok(await panel.getByRole('button',{name:'取消',exact:true}).isEnabled())
+    if (action==='入库') await shot('receipt-error')
+    await note.fill('   ')
+    assert.ok(await confirm.isEnabled())
+    await note.fill('111')
+    await select('泉州旗舰店')
+    await quantity.fill('1')
+    assert.ok(await confirm.isDisabled(),action+'其他地点有错时不能提交')
+    await select(home)
+    await quantity.fill('1')
+    assert.ok(await confirm.isEnabled())
+    await quantity.fill('')
+    assert.ok(await confirm.isDisabled())
+    await close(panel,'取消')
+
+    await click(row,action)
+    await submit(panel,button)
+    await panel.getByText('请至少填写一处'+action+'数量',{exact:true}).waitFor()
+    assert.ok(await confirm.isDisabled())
+    await quantity.fill('1')
+    assert.ok(await confirm.isEnabled())
+    if (action==='入库') {
+      const unpaid = receipt.locator('[data-qty="unpaid"] input')
+      await unpaid.fill('2')
+      await receipt.locator('.provider-feedback .error').waitFor()
+      assert.ok(await confirm.isDisabled())
+      await unpaid.fill('')
+      assert.ok(await confirm.isEnabled())
+    }
+    await close(panel,'取消')
+  }
+
+  await click(row,'调拨')
+  const move = transfer.getByRole('button',{name:'调拨',exact:true})
+  await move.click()
+  await el('.t-message:visible').filter({hasText:'请添加调入地点'}).waitFor()
+  assert.ok(await move.isDisabled())
+  await add(warehouse)
+  await move.click()
+  await transfer.getByText('请至少填写一项数量',{exact:true}).waitFor()
+  assert.ok(await move.isDisabled())
+  await newest.first().fill('1')
+  assert.ok(await move.isEnabled())
+  await close(transfer,'取消')
+  assert.deepEqual(await totals(table),[35,5,30])
+  console.log('仅填备注、切换地点、空单、缺供应商和缺调拨数量时禁用主按钮，纠正恢复，取消不改库存')
+}
+
 // Exercise the same specification across list actions and detail tabs, without reloading.
 async function integrated() {
   await open()
@@ -483,6 +546,7 @@ async function allocationLimits() {
 }
 
 try {
+  await checkErrorButtons()
   await singleDestination()
   await allocationLimits()
   await checkAvailableTransfer()
