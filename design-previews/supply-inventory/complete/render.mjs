@@ -260,9 +260,7 @@ async function checkCards(...values) {
   assert.doesNotMatch(await transfer.locator('.alloc-destinations').innerText(),/（可调拨数）/)
   assert.ok(await incoming.locator('[data-balance] input').evaluateAll(inputs=>inputs.every(input=>{
     const description = document.getElementById(input.getAttribute('aria-describedby'))
-    return input.getAttribute('aria-invalid')==='true'
-      ? description?.getAttribute('role')==='alert'
-      : description?.dataset.assigned===input.closest('[data-balance]').dataset.balance
+    return description?.dataset.assigned===input.closest('[data-balance]').dataset.balance
   })))
 }
 
@@ -293,24 +291,46 @@ async function singleDestination() {
   console.log('未添加、单个位置、切换与移除后每块库存始终显示累计调拨，数量框无后缀')
 }
 
+async function checkOrigins(singleLine) {
+  const width=page.viewportSize().width
+  const gap=width<=991?16:48
+  const box=await transfer.boundingBox()
+  assert.ok(box.x>=gap-1 && box.x+box.width<=width-gap+1,JSON.stringify({width,box}))
+  assert.equal(await transfer.locator('[data-origin][title], [data-origin] [title]').count(),0)
+  const rows=await transfer.locator('[data-origin]').evaluateAll(nodes=>nodes.map(button=>{
+    const name=button.querySelector('.option-title > span')
+    const status=button.querySelector('.alloc-status')
+    const lines=el=>Math.round(el.getBoundingClientRect().height/parseFloat(getComputedStyle(el).lineHeight))
+    return {
+      name:name.textContent, complete:name.textContent===button.dataset.origin && getComputedStyle(name).textOverflow!=='ellipsis' &&
+        name.scrollWidth<=name.clientWidth+1 && button.scrollWidth<=button.clientWidth+1,
+      lines:lines(name), statusLines:lines(status),
+      separate:name.getBoundingClientRect().right<=status.getBoundingClientRect().left
+    }
+  }))
+  assert.ok(rows.length && rows.every(r=>r.complete && r.separate && r.statusLines<=1 && (!singleLine || r.lines===1)),
+    JSON.stringify({width,rows}))
+}
+
 // The last increase, not the order of the destination cards, identifies the field to correct.
 async function allocationLimits() {
   const move = transfer.getByRole('button',{name:'调拨',exact:true})
   const origin = name => transfer.locator('[data-origin="'+name+'"]').click()
   const drops = incoming.locator('[data-drop]')
   const field = (index,line='0') => drops.nth(index).locator('[data-balance="'+line+'"] input')
-  const message = incoming.locator('.alloc-amount .error')
+  const message = incoming.locator('.alloc-amount .error,.alloc-amount [role="alert"]')
   const invalid = incoming.locator('input[aria-invalid="true"]')
   const used = key => transfer.locator('[data-assigned="'+key+'"] b').innerText()
   async function checkError(input, amount, limit) {
     assert.equal(await invalid.count(),1)
     assert.equal(await input.getAttribute('aria-invalid'),'true')
-    assert.equal(await message.innerText(),'合计调拨 '+amount+'，可调拨 '+limit+'，超出 '+(amount-limit))
-    assert.ok((await input.getAttribute('aria-describedby')).includes(await message.getAttribute('id')))
+    assert.equal(await message.count(),0)
+    assert.doesNotMatch(await incoming.innerText(),/合计调拨|超出/)
+    const assigned = transfer.locator('#'+await input.getAttribute('aria-describedby'))
+    assert.equal(await assigned.locator('> span:last-child').innerText(),amount+' / '+limit)
+    assert.equal(await assigned.locator('.over-limit').innerText(),String(amount))
+    assert.equal(await transfer.locator('[data-origin][aria-current] .alloc-error').innerText(),'数量超限')
     assert.ok(await move.isDisabled())
-    const hint = await message.boundingBox()
-    const box = await input.boundingBox()
-    assert.ok(hint.y >= box.y + box.height && hint.x <= box.x && hint.x+hint.width >= box.x)
   }
   await page.setViewportSize({width:1440,height:860})
   await page.goto(new URL('overflow.html',output).href)
@@ -354,13 +374,21 @@ async function allocationLimits() {
   await review.waitFor()
   assert.deepEqual(await numbers(review.locator('.sums b,.sums strong')),[1,1,6])
 
-  await open('#finished/transfer-mixed',1184,808)
+  await open('#finished/transfer-mixed',1745,860)
+  const width = (await transfer.boundingBox()).width
   await field(0,'2').fill('3')
   await checkError(field(0,'2'),5,4)
+  await transfer.locator('[data-origin="'+factory+'"] .option-title').hover()
+  assert.equal((await transfer.boundingBox()).width,width)
+  await checkOrigins(true)
+  await shot('transfer-origin')
+  await page.setViewportSize({width:1184,height:808})
   assert.equal(await used(3),'5')
   await field(1,'3').fill('16')
   assert.equal(await invalid.count(),2)
-  assert.deepEqual(await message.allInnerTexts(),['合计调拨 5，可调拨 4，超出 1','合计调拨 19，可调拨 18，超出 1'])
+  assert.equal(await message.count(),0)
+  await checkCards('5 / 4','19 / 18')
+  await checkOrigins(true)
   await field(0,'2').fill('2')
   await checkError(field(1,'3'),19,18)
   await field(0,'3').fill('2')
@@ -368,6 +396,14 @@ async function allocationLimits() {
   assert.equal(await invalid.count(),0)
   assert.ok(await move.isEnabled())
   console.log('多处共用上限、正反输入、超限定位、减少、清空、切换、移除和已购未购独立校验通过')
+  await open('?sample=entry-origin#finished/transfer-mixed',1745,860)
+  await checkOrigins(true)
+  assert.ok((await transfer.boundingBox()).width>width,'有更长的调出位置名称时弹框应随内容加宽')
+  for(const w of [1184,1024,991]){
+    await page.setViewportSize({width:w,height:860})
+    await checkOrigins(false)
+  }
+  console.log('调出位置显示全名、悬停不显示地址、警示不换行、弹框自适应与左右边距通过')
 }
 
 try {

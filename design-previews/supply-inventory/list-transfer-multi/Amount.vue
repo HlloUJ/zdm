@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, watchEffect } from 'vue'
+import { computed, nextTick, ref, watchEffect } from 'vue'
 import { guardQuantity } from '../simple/positiveQuantity'
 import { purchaseLabel } from '../simple/distribution'
 import { useAllocation, type Line, type Drop } from './draft'
@@ -11,7 +11,6 @@ const model=computed({
   set:(s:string)=>b.setAmount(props.drop,props.line,s),
 })
 const disabled=computed(()=>b.blocked(props.drop,props.line))
-const total=computed(()=>b.assigned(props.line))
 const invalid=computed(()=>b.causesOverflow(props.drop,props.line))
 const field=ref<{inputRef?:HTMLInputElement}>()
 const key=ref(0)
@@ -24,11 +23,7 @@ watchEffect(()=>{
   const label=[props.line.warehouse,purchaseLabel(props.line.stockType),props.line.provider,b.name(props.drop),'调拨数量']
   input.setAttribute('aria-label',label.filter(Boolean).join(' · '))
   input.setAttribute('aria-invalid',String(invalid.value))
-  input.setAttribute('aria-describedby',invalid.value ? id.value+'-error' : 'alloc-assigned-'+props.line.key)
-},{flush:'post'})
-watch(invalid, value=>{
-  const input=field.value?.inputRef
-  if(value && input===document.activeElement) input.closest('.alloc-amount')?.scrollIntoView({block:'nearest'})
+  input.setAttribute('aria-describedby','alloc-assigned-'+props.line.key)
 },{flush:'post'})
 function inputEvent(event:Event) {
   if(!disabled.value && event.target instanceof HTMLInputElement && event.target.value!==model.value) model.value=event.target.value
@@ -46,6 +41,5 @@ async function clear(){
       <t-input ref="field" :key="key" clearable v-model="model" :disabled="disabled" @clear="clear"
         :status="invalid?'error':undefined" :placeholder="disabled?'不可调拨':'请输入调拨数量'"/>
     </div>
-    <span v-if="invalid" class="error" :id="id+'-error'" role="alert">合计调拨 {{total}}，可调拨 {{line.limit}}，超出 {{total-line.limit}}</span>
   </div>
 </template>

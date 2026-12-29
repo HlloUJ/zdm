@@ -23,12 +23,14 @@ const stockGroups=computed(()=>stockTypes.map(type=>({
       <div class="browser-heading"><h3>调出位置<span class="site-count">{{b.sites.length}} 处</span></h3></div>
       <div class="site-options">
         <button v-for="s of b.sites" :key="s.name" type="button" class="site-option" :data-origin="s.name"
-          :title="s.address" :aria-current="s.name===site.name?'true':undefined" :disabled="!s.limit"
+          :aria-current="s.name===site.name?'true':undefined" :disabled="!s.limit"
           @click="b.origin=s.name">
           <span class="option-main">
             <span class="option-title"><span>{{s.name}}</span></span>
-            <span v-if="b.sourceOverflow(s)" class="alloc-error">数量超限</span>
-            <span v-else-if="b.atSource(s)" class="option-amount">-{{b.atSource(s)}}</span>
+            <span class="alloc-status">
+              <span v-if="b.sourceOverflow(s)" class="alloc-error">数量超限</span>
+              <span v-else-if="b.atSource(s)" class="option-amount">-{{b.atSource(s)}}</span>
+            </span>
           </span>
           <span class="option-meta">可调拨 {{s.available}}</span>
         </button>

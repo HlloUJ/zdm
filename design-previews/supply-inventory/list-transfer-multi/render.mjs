@@ -226,14 +226,16 @@ async function checkAllocation() {
   assert.equal(await note.inputValue(),'')
   await note.fill(homeNote)
   await qtyAt(1,0).fill('6')
-  await ui('.error').first().waitFor()
+  await ui('[data-invalid]').waitFor()
   assert.ok(await btn('调拨').isDisabled())
   await shot('overflow')
   for (const height of [desktop.height,808]) {
     await page.setViewportSize({...desktop,height})
     await ready()
     assert.ok(await ui('.alloc-destinations, .alloc-scroll').evaluateAll(nodes=>nodes.every(e=>e.scrollHeight<=e.clientHeight+1)),'超限时两处调入和备注应完整显示 '+height)
-    assert.deepEqual(await ui('.alloc-amount .error').allInnerTexts(),['合计调拨 7，可调拨 6，超出 1'])
+    assert.equal(await ui('.alloc-amount .error,.alloc-amount [role="alert"]').count(),0)
+    await assertAssigned('7 / 6')
+    assert.equal(await origin(home).locator('.alloc-error').innerText(),'数量超限')
     assert.equal(await qtyAt(1,0).getAttribute('aria-invalid'),'true')
     assert.equal(await qtyAt(4,0).getAttribute('aria-invalid'),'false')
     assert.equal(await ui('.batch .alloc-error').count(),0)
@@ -878,7 +880,12 @@ async function checkColumns(modal) {
   const [list,detail,targets]=layout.widths
   const paired=await modal.locator('.alloc-destinations.alloc-paired').count()>0
   assert.ok(detail/(list+detail+targets)<0.30 && targets>detail*(paired?2:1.8)-12,JSON.stringify(layout.widths))
-  assert.ok(targets<=(paired?600:536) && list+detail+targets<=1080,'三栏应按实际输入区域收宽 '+JSON.stringify(layout.widths))
+  assert.ok(targets<=(paired?600:536),'按数量框限制调入区域宽度 '+JSON.stringify(layout.widths))
+  assert.ok(await modal.evaluate(d=>{
+    const box=d.getBoundingClientRect()
+    const gap=innerWidth<=991?16:48
+    return box.left>=gap-1 && box.right<=innerWidth-gap+1
+  }),'调拨弹窗左右需留出标准边距')
   assert.doesNotMatch(await modal.innerText(),/本处调出|购买状态\s*\/\s*供货方/)
   assert.equal(await modal.locator('.alloc-place-info svg:not(button svg), .alloc-place-icon').count(),0)
   const dimensions=await modal.locator('[data-drop]').evaluateAll(drops=>drops.map((drop,index)=>{
@@ -966,7 +973,9 @@ async function compareLayouts(move) {
     assert.equal(await qty.inputValue(),'5')
     assert.deepEqual(await visibleTargets(move),[second,target])
     assert.equal(await move.locator('[data-drop="2"] .alloc-subtotal b').innerText(),'7')
-    assert.equal(await move.locator('[data-amount="alloc-2-2"] .error').innerText(),'合计调拨 5，可调拨 4，超出 1')
+    assert.equal(await move.locator('.alloc-amount .error').count(),0)
+    assert.equal(await qty.getAttribute('aria-invalid'),'true')
+    assert.equal(await move.locator('[data-assigned="2"] .over-limit').innerText(),'5')
   }
   await switchLayout(move,'pair')
   await qty.fill('2')
@@ -1034,7 +1043,7 @@ async function checkEntry() {
     const box=await move.boundingBox()
     await checkColumns(move)
     assert.ok(box.x>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1)
-    assert.ok(box.width<=Math.min(width*0.96+1,1160),'按内容和可用宽度限制弹窗 '+box.width)
+    assert.ok(box.width<=width-96+1,'按内容和可用宽度限制桌面弹窗 '+box.width)
     if(width===1024) {
       for(const mode of ['stack','table','pair']) {
         await switchLayout(move,mode)

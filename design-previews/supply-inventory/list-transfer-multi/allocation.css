@@ -1,3 +1,7 @@
+.allocation-dialog { --alloc-max-width:calc(100vw - 96px) }
+@media(max-width:991px) {
+  .allocation-dialog { --alloc-max-width:calc(100vw - 32px) }
+}
 .allocation-dialog .t-dialog__body > .t-space > .t-space-item:empty { display:none }
 .alloc h3 { display:flex; align-items:center; gap:8px }
 .alloc :is(.alloc-title, .batch) { flex:none }
@@ -11,17 +15,19 @@
 .alloc-sub, .alloc .detail-secondary, .alloc-review .detail-secondary { color:var(--muted); font:var(--small) }
 .alloc-error { color:var(--td-error-color); font:var(--small) }
 .alloc-amount { min-width:0 }
-.alloc-amount .error { display:block; white-space:normal; overflow-wrap:anywhere }
 .alloc-note { flex:none; margin-top:28px }
 .alloc .batch { gap:10px; flex-wrap:wrap }
 .alloc-body { display:flex; flex-direction:column }
 .alloc-split {
   --gutter:clamp(14px, 1.45vw, 22px);
-  grid-template-columns:clamp(168px,15.5vw,188px) clamp(252px,24vw,292px) minmax(0,1fr);
+  --detail-width:clamp(226px, calc(18vw + 44px), 292px);
+  /* Size the first track by the longest name, leaving room for both quantity fields. */
+  --source-cap:max(198px, 100% - var(--detail-width) - 520px);
+  grid-template-columns:fit-content(var(--source-cap)) var(--detail-width) minmax(0,1fr);
   gap:0;
   height:492px
 }
-.alloc-split .site-browser { padding-right:var(--gutter) }
+.alloc-split .site-browser { padding-right:var(--gutter); min-width:clamp(168px,15.5vw,188px) }
 .alloc-split .entry-panel {
   display:flex; flex-direction:column; padding-left:var(--gutter); container-type:inline-size;
   scrollbar-width:thin; scrollbar-color:var(--td-component-border) transparent
@@ -29,7 +35,12 @@
 .alloc-origin { border-right:1px solid var(--rule); padding-right:var(--gutter) }
 .alloc-split .entry-heading { flex:none }
 .alloc-origin .site-address { text-wrap:balance }
-.alloc-split .option-main { gap:6px }
+.alloc-split .option-main { gap:8px }
+.alloc-split .option-title > span:first-child {
+  white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere
+}
+/* Keep the column stable when a number is replaced by the four-character warning. */
+.alloc-status { flex:none; min-width:4em; font:var(--small); text-align:right; white-space:nowrap }
 .alloc-stock {
   flex:none; margin-top:var(--td-comp-margin-l);
   padding:var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-l);
@@ -257,17 +268,17 @@
   .alloc-incoming[data-layout="pair"] .alloc-quantities { margin-top:10px; row-gap:10px }
 }
 @media(max-width:1150px){
-  .alloc-split { --gutter:12px; grid-template-columns:max(154px,16%) 252px minmax(0,1fr) }
+  .alloc-split { --gutter:12px }
   .alloc .site-option { padding-inline:8px }
   .alloc .option-main { gap:4px }
   .alloc .sums { gap:4px 14px }
 }
 @media(max-width:970px){
-  .allocation-dialog { --alloc-width:96vw }
+  .allocation-dialog { --alloc-width:var(--alloc-max-width) }
   .alloc-split { height:auto; display:block }
   .alloc .site-browser { border:0; padding-right:0; margin-bottom:16px }
   .alloc .site-options { display:flex; gap:8px; overflow-x:auto }
-  .alloc .site-option { width:auto; flex:none }
+  .alloc .site-option { width:auto; max-width:100%; flex:none }
   .alloc .site-option + .site-option { margin-top:0 }
   .alloc .alloc-split .entry-panel { overflow:visible; padding-inline:0; border:0 }
   .alloc .alloc-title { flex-wrap:wrap; margin-top:20px }
