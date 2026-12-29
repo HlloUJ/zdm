@@ -7,13 +7,14 @@ import TabbedReview from './Review.vue'
 import IncomingReview from './IncomingReview.vue'
 
 const Review = import.meta.env.INCOMING_REVIEW ? IncomingReview : TabbedReview
-const reviewWidth = import.meta.env.INCOMING_REVIEW ? 'min(1200px,94vw)' : undefined
 
 const props=defineProps<{product:Sku;example:boolean}>()
 const sample = new URLSearchParams(location.search).get('sample')
-const showIncomingExample = props.example && props.product.id==='C100826' &&
+const exampleTable = props.example && props.product.id==='C100826'
+const showIncomingExample = exampleTable &&
   (sample==='confirm-incoming' || (import.meta.env.CONFIRM_PREVIEW && sample===null))
-const draft = useDraft(props.product, props.example && !showIncomingExample)
+const showExchange = exampleTable && import.meta.env.INCOMING_REVIEW && sample==='confirm-exchange'
+const draft = useDraft(props.product, props.example && !showIncomingExample && !showExchange)
 
 function send(from:string,site:string,paid:number,unpaid=0) {
   draft.origin=from
@@ -26,7 +27,11 @@ function send(from:string,site:string,paid:number,unpaid=0) {
     if(n) draft.setAmount(drop,line,String(n))
   }
 }
-if (showIncomingExample) {
+if (showExchange) {
+  send('装点猫中心仓','泉州旗舰店',1)
+  send('泉州旗舰店','装点猫中心仓',1)
+  draft.review()
+} else if (showIncomingExample) {
   send('装点猫中心仓','厦门周转仓',3)
   send('装点猫中心仓','泉州旗舰店',1)
   send('装点猫中心仓','厦门湖里店',1)
@@ -39,7 +44,7 @@ if (showIncomingExample) {
 </script>
 
 <template>
-  <AllocationDialog v-bind="props" :draft="draft" :review-width="reviewWidth">
+  <AllocationDialog v-bind="props" :draft="draft">
     <template #review><Review/></template>
   </AllocationDialog>
 </template>
