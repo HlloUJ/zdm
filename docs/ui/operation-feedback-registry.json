@@ -1598,7 +1598,7 @@
       }
     },
     "src/pages/warehouse/index.vue": {
-      "script": "b9501bc6fe10f88a0e83d9e00fde171fa964d14bdeb57e168cff6f9ed149b103",
+      "script": "a1f01788a32defc31aa002f8866a3844f5b9630ba6acec65232b035a6ac6d1a0",
       "actions": {
         "action → openEditor()": "form",
         "click → checkDelete(row)": "single",

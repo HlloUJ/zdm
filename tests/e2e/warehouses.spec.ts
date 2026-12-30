@@ -594,14 +594,52 @@ test('partner warehouses link tenant and store and remove all address whitespace
   await expect(row).toContainText('园区4号');
   expect(writes[1]).toEqual({ ...writes[0], detailAddress: '园区4号' });
   await row.getByText('停用', { exact: true }).click();
-  await expect(form).toContainText('乙租户 · 乙门店 · 广东省广州市番禺区园区4号');
+  await expect(form.locator('.t-dialog__body')).toHaveText('是否停用仓库“广东省广州市番禺区园区4号”？');
   await form.getByRole('button', { name: '确认停用' }).click();
   await expect(row.locator('.t-tag')).toHaveText('停用');
   await row.getByText('删除', { exact: true }).click();
-  await expect(form).toContainText('乙租户 · 乙门店 · 广东省广州市番禺区园区4号');
+  await expect(form.locator('.t-dialog__body')).toHaveText('是否删除仓库“广东省广州市番禺区园区4号”？');
   await form.getByRole('button', { name: '确认删除' }).click();
   await expect(form).toHaveCount(0);
   await expect(main.locator('tbody')).not.toContainText('乙门店');
+});
+
+test('partner warehouse confirmations display only the name, code or full address in that order', async ({ page }) => {
+  await login(page, partnerGrants);
+  const owner = { tenantId: 11, tenantName: '甲租户', storeId: 81, storeName: '甲门店' };
+  const records = [
+    { ...warehouse, ...owner, id: 1, name: '南仓', code: 'A1' },
+    { ...warehouse, ...owner, id: 2, name: '', code: '11' },
+    { ...warehouse, ...owner, id: 3, name: '', code: '' },
+  ];
+  await page.route('**/api/admin/partner-store-warehouses**', route => {
+    const request = route.request();
+    const id = new URL(request.url()).pathname.split('/')[4];
+    const record = records.find(item => item.id === Number(id));
+    if (record && request.method() === 'PATCH') record.status = request.postDataJSON().status;
+    return route.fulfill({ json: { code: 0, data: record ?? records } });
+  });
+  await page.goto(path);
+  const rows = page.getByRole('main').locator('tbody tr');
+  await expect(rows).toHaveCount(3);
+  const dialog = page.locator('.t-dialog:visible');
+  for (const [index, identifier] of ['南仓', '11', warehouse.address].entries()) {
+    const row = rows.nth(index);
+    for (const action of ['停用', '启用', '删除']) {
+      await row.getByRole('cell').last().getByText(action, { exact: true }).click();
+      await expect(dialog.locator('.t-dialog__header')).toHaveText('是否' + action + '仓库？');
+      await expect(dialog.locator('.t-dialog__body')).toHaveText('是否' + action + '仓库“' + identifier + '”？');
+      const confirm = dialog.getByRole('button', { name: '确认' + action, exact: true });
+      await expect(confirm).toBeVisible();
+      if (action === '删除') {
+        await dialog.getByRole('button', { name: '取消' }).click();
+      } else {
+        await confirm.click();
+        await expect(row.locator('.t-tag')).toHaveText(action);
+      }
+      await expect(dialog).toHaveCount(0);
+    }
+  }
 });
 
 test('partner-only access defaults to its own list without loading privileged directories', async ({ page }) => {

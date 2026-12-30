@@ -169,7 +169,7 @@
       :action="target.status === 'enabled' ? '停用' : '启用'"
       :function="target.status === 'enabled' ? 'disable' : 'enable'"
       object-type="仓库"
-      :object-name="warehouseLabel(target)"
+      :object-name="confirmationName(target)"
       :loading="saving"
       @update:visible="closeStatus"
       @confirm="confirmStatus"
@@ -180,7 +180,7 @@
       action="删除"
       function="delete"
       object-type="仓库"
-      :object-name="warehouseLabel(deleting)"
+      :object-name="confirmationName(deleting)"
       :loading="saving"
       :close-on-overlay-click="!saving"
       :close-on-esc-keydown="!saving"
@@ -480,6 +480,10 @@ async function save() {
   } finally {
     finishSaving();
   }
+}
+
+function confirmationName(row: Warehouse) {
+  return kind.value === 'partner-store' ? row.name || row.code || row.address : warehouseLabel(row);
 }
 
 const target = ref<Warehouse>();
