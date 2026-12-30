@@ -4,6 +4,7 @@ import Product from '../../simple/Product.vue'
 import type { Sku } from '../../simple/stock'
 import StorageName from '../../list-transfer-multi/StorageName.vue'
 import { usePlan } from '../plans'
+import ShipmentList from './ShipmentList.vue'
 import { groups, incoming, total, maximum, matrix } from './summary'
 import './review.css'
 
@@ -29,20 +30,7 @@ function confirm(){
         </div>
       </div>
       <div :key="plan.id" class="alloc-review-scroll" role="region" aria-label="调拨明细" tabindex="0">
-        <div v-if="plan.id==='01'" class="shipment-list">
-          <div class="shipment-head" aria-hidden="true"><span>调出地点</span><span>调入地点及数量</span></div>
-          <section v-for="g in groups" :key="g.storage.site" :data-source="g.storage.site">
-            <div class="shipment-origin">
-              <StorageName :storage="g.storage"/>
-              <span>调出 <b data-out>{{g.total}}</b></span>
-            </div>
-            <div class="shipment-grid">
-              <div v-for="r in g.receivers" :key="r.storage.site" :data-in="r.storage.site">
-                <StorageName :storage="r.storage"/><b data-amount>{{r.amount}}</b>
-              </div>
-            </div>
-          </section>
-        </div>
+        <ShipmentList v-if="plan.id==='01'" :groups="groups"/>
 
         <table v-else-if="plan.id==='02'" class="flow-matrix" aria-label="各调出地点向各调入地点分配的数量">
           <colgroup><col><col v-for="d in incoming" :key="d.storage.site"><col></colgroup>

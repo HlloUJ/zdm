@@ -1,7 +1,8 @@
 import type { StorageName } from '../../list-transfer-multi/draft'
 
-export type Route = { storage:StorageName; amount:number }
-export type Group = { storage:StorageName; total:number; receivers:Route[] }
+export const allocationList = { id:'01', label:'分配清单', width:864 }
+export type Route = { name?:string; storage:StorageName; amount:number }
+export type Group = { name?:string; storage:StorageName; total:number; receivers:Route[] }
 
 // The review only has the per-route amounts from the design sample.
 const home={site:'装点猫中心仓'}

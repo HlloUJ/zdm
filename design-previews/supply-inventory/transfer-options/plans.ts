@@ -1,4 +1,5 @@
 import { onBeforeUnmount, ref } from 'vue'
+import { allocationList } from './confirm/summary'
 
 export const picker=document.body.dataset.dialog==='picker'
 export const heading=picker?'添加调入地点':'确认调拨'
@@ -9,7 +10,7 @@ export const layouts=picker ? [
   { id:'04', label:'地址明细', width:1020 },
   { id:'05', label:'已选清单', width:1040 },
 ] : [
-  { id:'01', label:'分配清单', width:864 },
+  allocationList,
   { id:'02', label:'收发矩阵', width:1008 },
   { id:'03', label:'分仓并排', width:960 },
   { id:'04', label:'数量分布', width:996 },

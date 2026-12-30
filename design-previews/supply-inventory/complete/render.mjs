@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
-import { checkGroups, exampleGroups, transitGroups, exchangeGroups } from '../transfer-confirm/checkGroups.mjs'
+import { checkTotals, exampleGroups, transitGroups, exchangeGroups } from '../transfer-confirm/checkGroups.mjs'
 
 // Only the offline composition is opened. All requests to real services are blocked.
 const output = new URL('review/', import.meta.url)
@@ -45,7 +45,7 @@ const receipt = el('.receipt-dialog:visible')
 const issue = el('.list-issue-dialog:visible')
 const transfer = el('.allocation-dialog:visible')
 const review = el('.zdm-admin-confirm-dialog:visible').filter({ has: el('[data-review]') })
-const sourceGroup = name => review.locator('tbody[data-source="'+name+'"]')
+const sourceGroup = name => review.locator('.shipment-list [data-source="'+name+'"]')
 const change = el('.purchase-dialog:visible')
 const actions = id => el('[data-actions="' + id + '"]')
 const click = (root, name) => root.getByText(name, {exact:true}).click()
@@ -72,6 +72,20 @@ async function shot(name) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.screenshot({path:fileURLToPath(new URL(name+'.png', output)), animations:'disabled', caret:'hide'})
 }
+async function checkGroups(dialog,expected) {
+  const list=dialog.locator('.shipment-list')
+  await list.waitFor()
+  assert.equal(await dialog.locator('table').count(),0)
+  assert.deepEqual(await list.locator('.shipment-head span').allInnerTexts(),['调出地点','调入地点及数量'])
+  assert.doesNotMatch(await list.innerText(),/库存变化|原库存|调入后|最终库存|购买状态|已购买|未购买|供货方|备注|张|套/)
+  assert.equal(await list.locator('button').count(),0)
+  const groups=await list.locator('[data-source]').evaluateAll(nodes=>nodes.map(node=>({
+    name:node.dataset.source, total:Number(node.querySelector('[data-out]').innerText),
+    receivers:[...node.querySelectorAll('[data-in]')].map(dest=>[dest.dataset.in,Number(dest.querySelector('[data-amount]').innerText)]),
+  })))
+  await checkTotals(dialog,groups,expected)
+}
+
 async function checkStorage(root,organisation,site) {
   const fields=root.locator('.alloc-storage')
   assert.deepEqual(await fields.locator(':scope > span').allInnerTexts(),[site,organisation])
@@ -154,9 +168,9 @@ async function supplierLocations() {
   for (const width of [1024,1745]) {
     await page.setViewportSize({width,height:860})
     await ready()
-    await checkStorage(sourceGroup(home).locator('.receiver'),supplier,factory)
-    await checkStorage(sourceGroup(factory).locator('.receiver'),supplier,other)
-    await checkStorage(sourceGroup(factory).locator('th'),supplier,factory)
+    await checkStorage(sourceGroup(home).locator('[data-in]'),supplier,factory)
+    await checkStorage(sourceGroup(factory).locator('[data-in]'),supplier,other)
+    await checkStorage(sourceGroup(factory).locator('.shipment-origin'),supplier,factory)
     assert.ok(await review.locator('.alloc-review-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
   }
   await shot('confirm-supplier')
@@ -474,14 +488,40 @@ async function integrated() {
 }
 
 // Compare the complete preview and the standalone dialog at the same viewport.
-async function compare(panel, file, padding) {
+async function compare(panel, file, padding, edge=12) {
   const box = await panel.boundingBox()
-  const clip = {x:Math.floor(box.x)-12, y:Math.floor(box.y)-12,
+  const clip = {x:Math.floor(box.x)-edge, y:Math.floor(box.y)-edge,
     width:Math.ceil(box.width)+padding, height:Math.ceil(box.height)+padding}
   const current = await page.screenshot({clip, animations:'disabled', caret:'hide'})
   const standalone = await readFile(new URL(file, import.meta.url))
   assert.ok(current.equals(standalone),file+' 与完整稿的弹框不一致')
   console.log(file, '与完整稿的弹框一致')
+}
+
+async function selectedExample() {
+  const selected=[
+    ['装点猫中心仓',4,[['厦门周转仓',1],['泉州旗舰店',1],['厦门湖里店',1],['福建石材厂仓库',1]]],
+    ['泉州旗舰店',2,[['厦门湖里店',1],['装点猫中心仓',1]]],
+    ['福建石材厂仓库',4,[['泉州旗舰店',2],['装点猫中心仓',2]]],
+  ]
+  await open('?sample=confirm-01#finished/transfer-mixed',1745,860)
+  await review.waitFor()
+  await ready()
+  await checkGroups(review,selected)
+  await shot('confirm-01')
+  await compare(review,'../transfer-options/review/confirm-01.png',32,16)
+  await close(review,'取消')
+  assert.equal(await newest.first().inputValue(),'1')
+  await newest.first().fill('2')
+  await submit(transfer,'调拨')
+  await checkGroups(review,[
+    [home,5,[[warehouse,1],['泉州旗舰店',1],[store,1],[factory,2]]],
+    ...selected.slice(1),
+  ])
+  assert.deepEqual(await numbers(review.locator('.sums b,.sums strong')),[3,5,11])
+  await close(review,'确认调拨')
+  assert.deepEqual(await totals(table),[35,5,30])
+  console.log('分配清单 01 的 8 条路线、取消改量 10 → 11、确认后总库存及锁定数通过')
 }
 
 async function views() {
@@ -531,13 +571,12 @@ async function views() {
   await ready()
   await checkGroups(review,exampleGroups)
   assert.deepEqual(await review.locator('.sums > span').allInnerTexts(),['调出 3 处','调入 4 处','合计调拨 26'])
-  await compare(review,'../transfer-confirm/review/incoming.png',24)
   await shot('confirm')
   const group = sourceGroup(home)
-  await group.locator('.route-amount').last().hover()
-  assert.ok(await group.locator('th,td').evaluateAll(cells =>
-    cells.length > 1 && cells.every(cell => getComputedStyle(cell).backgroundColor === 'rgb(238, 238, 238)')))
-  assert.ok(await review.locator('tbody tr+tr td').evaluateAll(cells =>
+  await group.locator('[data-amount]').last().hover()
+  assert.equal(await group.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(238, 238, 238)')
+  assert.notEqual(await sourceGroup(factory).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(238, 238, 238)')
+  assert.ok(await group.locator('.shipment-grid [data-in]:nth-child(n+3)').evaluateAll(cells =>
     cells.length > 0 && cells.every(cell => getComputedStyle(cell).borderTopStyle === 'dashed')))
   await open('?sample=confirm-scroll#finished/transfer-mixed',1184,680)
   const area = review.locator('.alloc-review-scroll')
@@ -546,8 +585,8 @@ async function views() {
   assert.equal(frame.height,680-96)
   await checkGroups(review)
   assert.deepEqual(await numbers(review.locator('.sums b,.sums strong')),[3,7,20])
-  assert.deepEqual(await numbers(review.locator('tbody .source-amount')),[6,2,12])
-  assert.equal(await review.locator('tbody tr[data-receiver]').count(),14)
+  assert.deepEqual(await numbers(review.locator('.shipment-origin [data-out]')),[6,2,12])
+  assert.equal(await review.locator('.shipment-grid [data-in]').count(),14)
   assert.ok(await area.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
   assert.equal(await review.locator('.t-pagination').count(),0)
   assert.ok(await area.evaluate(e=>getComputedStyle(e).scrollbarWidth==='none' && e.scrollHeight>e.clientHeight))
@@ -768,6 +807,7 @@ async function allocationLimits() {
 }
 
 try {
+  await selectedExample()
   await checkErrorButtons()
   await supplierLocations()
   await allocationExample()

@@ -3,11 +3,14 @@ import Product from '../simple/Product.vue'
 import { useAllocation } from '../list-transfer-multi/draft'
 import StorageName from '../list-transfer-multi/StorageName.vue'
 
+import ShipmentList from '../transfer-options/confirm/ShipmentList.vue'
+
+defineProps<{allocationList?:boolean}>()
 const b=useAllocation()
 // A destination may receive from several sources. Sum only this source's
 // purchase lines in each row, keeping its outbound total once per group.
 const groups=b.out.map(source=>({
-  source, total:b.atSource(source),
+  name:source.name, storage:source.storage, total:b.atSource(source),
   receivers:b.incoming.flatMap(dest=>{
     const amount=dest.rows.reduce((sum,{d,n})=>d.from===source.name ? sum+n : sum,0)
     return amount ? [{name:dest.name,storage:dest.storage,amount}] : []
@@ -16,7 +19,7 @@ const groups=b.out.map(source=>({
 </script>
 
 <template>
-  <section class="direct alloc-review" data-review>
+  <section class="direct alloc-review" :class="{'transfer-review':allocationList}" data-review>
     <div class="alloc-review-summary">
       <Product :p="b.product" details/>
       <div class="sums">
@@ -26,7 +29,8 @@ const groups=b.out.map(source=>({
       </div>
     </div>
     <div class="alloc-review-scroll" role="region" aria-label="按调出地点汇总的调拨明细" tabindex="0">
-      <table class="alloc-table incoming-review" aria-label="调拨明细">
+      <ShipmentList v-if="allocationList" :groups="groups"/>
+      <table v-else class="alloc-table incoming-review" aria-label="调拨明细">
         <colgroup><col><col><col><col></colgroup>
         <thead>
           <tr>
@@ -36,10 +40,10 @@ const groups=b.out.map(source=>({
             <th scope="col" class="num">调入数量</th>
           </tr>
         </thead>
-        <tbody v-for="{source,total,receivers} in groups" :key="source.name" :data-source="source.name">
+        <tbody v-for="{name,storage,total,receivers} in groups" :key="name" :data-source="name">
           <tr v-for="(dest,i) in receivers" :key="dest.name" :data-receiver="dest.name">
             <th v-if="i===0" scope="rowgroup" :rowspan="receivers.length">
-              <div class="alloc-review-source"><StorageName :storage="source.storage"/></div>
+              <div class="alloc-review-source"><StorageName :storage="storage"/></div>
             </th>
             <td v-if="i===0" class="num source-amount" :rowspan="receivers.length">
               <div class="alloc-review-source">{{total}}</div>

@@ -14,7 +14,7 @@ export const exchangeGroups = [
   ['泉州旗舰店',1,[['装点猫中心仓',1]]],
 ]
 
-// Check the same four-column table in the standalone and integrated previews.
+// The standalone table retains its merged source and quantity cells.
 export async function checkGroups(dialog,expected) {
   const table=dialog.locator('.incoming-review')
   await table.waitFor()
@@ -27,13 +27,20 @@ export async function checkGroups(dialog,expected) {
     spans:[...body.querySelectorAll('[rowspan]')].map(cell=>cell.rowSpan),
     receivers:[...body.rows].map(row=>[row.dataset.receiver,Number(row.querySelector('.route-amount').innerText)]),
   })))
+  for (const {name,spans,receivers} of groups) {
+    assert.deepEqual(spans,[receivers.length,receivers.length],name)
+  }
+  await checkTotals(dialog,groups,expected)
+}
+
+// Check the same per-source breakdown and batch totals across the table and allocation list.
+export async function checkTotals(dialog,groups,expected) {
   if (expected) assert.deepEqual(groups.map(g=>[g.name,g.total,g.receivers]),expected)
   const destinations=new Set()
   let total=0
   assert.ok(groups.length>0)
   assert.equal(new Set(groups.map(g=>g.name)).size,groups.length)
-  for (const {name,total:out,spans,receivers} of groups) {
-    assert.deepEqual(spans,[receivers.length,receivers.length],name)
+  for (const {name,total:out,receivers} of groups) {
     assert.equal(new Set(receivers.map(([site])=>site)).size,receivers.length,name)
     assert.equal(out,receivers.reduce((sum,[,n])=>sum+n,0),name)
     for (const [site,n] of receivers) {
