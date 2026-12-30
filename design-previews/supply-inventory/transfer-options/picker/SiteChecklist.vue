@@ -3,15 +3,15 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Tabs as TTabs, TabPanel as TTabPanel } from 'tdesign-vue-next'
 import { CloseIcon, SearchIcon } from 'tdesign-icons-vue-next'
 import { matches, type Choice } from './directory'
+import { siteTypes, siteType } from './catalog'
 import AddressText from './AddressText.vue'
 
 const props=defineProps<{locations:Choice[]; picked:Choice[]; selected:Set<string>; query:string}>()
 const emit=defineEmits<{toggle:[item:Choice];edit:[item:Choice];clear:[];'update:query':[value:string]}>()
-const types=['仓库','门店','租户','供应商'] as const
-const tabs=['全部',...types] as const
+const tabs=['全部',...siteTypes] as const
 const active=ref<typeof tabs[number]>('全部')
-const groups=computed(()=>types.map(category=>({
-  category,items:props.locations.filter(item=>item.category===category && matches(item,props.query))
+const groups=computed(()=>siteTypes.map(category=>({
+  category,items:props.locations.filter(item=>siteType(item)===category && matches(item,props.query))
 })))
 const shown=computed(()=>groups.value.filter(group=>active.value==='全部'||group.category===active.value))
 const count=(tab:string)=>groups.value.reduce((n,g)=>n+(tab==='全部'||g.category===tab?g.items.length:0),0)
@@ -53,7 +53,7 @@ async function moveTab(event:KeyboardEvent) {
           </TTabs>
         </div>
         <div class="site-search" @keydown.enter.prevent>
-          <t-input :value="query" clearable aria-label="搜索调入地点" placeholder="请输入地点名称/供应商/租户/地址"
+          <t-input :value="query" clearable aria-label="搜索调入地点" placeholder="请输入地点名称/所属单位/地址"
             @change="emit('update:query',String($event ?? ''))">
             <template #prefix-icon><SearchIcon/></template>
           </t-input>
@@ -65,11 +65,11 @@ async function moveTab(event:KeyboardEvent) {
             <div v-for="item in group.items" :key="item.id" class="target-option"
               :data-site="item.target.site" :data-owner="item.owner">
               <button type="button" class="option-site" :aria-pressed="selected.has(item.id)"
-                :aria-label="[item.target.site,active==='全部'?item.category:'',item.owner,item.target.address || '点击补充详细地址'].filter(Boolean).join(' ')"
+                :aria-label="[item.target.site,active==='全部'?group.category:'',item.owner,item.target.address || '点击补充详细地址'].filter(Boolean).join(' ')"
                 :aria-haspopup="item.target.address?.trim()?undefined:'dialog'" @click="emit('toggle',item)">
                 {{item.target.site}}
               </button>
-              <span v-if="active==='全部'" class="option-category">{{item.category}}</span>
+              <span v-if="active==='全部'" class="option-category">{{group.category}}</span>
               <span v-if="item.owner" class="option-unit">{{item.owner}}</span>
               <AddressText v-if="item.target.address?.trim()" class="option-address" :item="item" @edit="emit('edit',item)"/>
               <span v-else class="option-address needs-address">点击补充详细地址</span>

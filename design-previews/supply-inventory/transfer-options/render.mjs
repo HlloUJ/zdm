@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { classify } from './picker/catalog.ts'
+
+// Eligibility is applied before rendering, searching and counting the catalog.
+function checkEligibility() {
+  const warehouse={kind:'supplyWarehouse',status:'enabled'}
+  const city={kind:'store',type:'cityPartner',status:'enabled',tenantStatus:'enabled'}
+  const finished={...city,type:'finishedSupplier'}
+  const supplier={kind:'supplier',ownerScope:'platform',status:'enabled'}
+  const active=[warehouse,city,finished,supplier]
+  assert.deepEqual(active.map(classify),['平台仓库','合伙人门店','内部供应商','外部供应商'])
+  for(const source of active) assert.equal(classify({...source,status:'disabled'}),undefined)
+  for(const excluded of [undefined,{...city,tenantStatus:'disabled'},{...city,type:'slabSupplier'},
+    {...city,type:'factory'},{...supplier,ownerScope:'store'},{...supplier,status:undefined}]) {
+    assert.equal(classify(excluded),undefined)
+  }
+}
 
 // Render just the two local design previews. The background is the shared offline fixture.
 const out=new URL('./review/',import.meta.url)
@@ -84,8 +100,8 @@ async function checkConfirm(root,id){
   assert.equal(colors[1],colors[2])
 }
 async function checkPicker(root,id){
-  const groups=id==='05' ? [['仓库',2],['门店',2],['租户',8],['供应商',6]] : [['仓库',1],['门店',2],['供应商',6],['租户',8]]
-  assert.equal(await root.locator('[data-site]').count(),id==='05'?18:17)
+  const groups=id==='05' ? [['平台仓库',2],['合伙人门店',6],['内部供应商',2],['外部供应商',6]] : [['仓库',1],['门店',2],['供应商',6],['租户',8]]
+  assert.equal(await root.locator('[data-site]').count(),id==='05'?16:17)
   assert.deepEqual(await root.locator('[data-section]').evaluateAll(els=>els.map(el=>[el.dataset.section,el.querySelectorAll('[data-site]').length])),groups)
   assert.equal(await site(root,'装点猫中心仓').count(),0)
   assert.equal(await chosen(root).count(),3)
@@ -145,7 +161,12 @@ async function compare(name){
     await frame.locator('[data-plan="'+id+'"]').waitFor()
     if(name==='picker'){
       assert.equal(await chosen(frame).count(),1)
+      if(id==='04') await site(frame,'水头一号仓').click()
       if(id==='05') {
+        assert.equal(await frame.locator('[data-picked="水头一号仓"]').count(),0)
+        // Four rows fit at full height. Keep checking scrolling in a shorter window.
+        await page.setViewportSize({width:1440,height:720})
+        await ready()
         const results=frame.locator('.target-scroll')
         assert.ok(await results.evaluate(el=>el.scrollWidth<=el.clientWidth && getComputedStyle(el).scrollbarWidth==='none'))
         await site(frame,'安溪组装车间').scrollIntoViewIfNeeded()
@@ -287,8 +308,21 @@ async function checklist(){
   await checkTileFeedback()
   assert.equal(await selected.count(),0)
   assert.deepEqual(await form.locator('[role="tab"]').evaluateAll(tabs=>tabs.map(el=>el.firstChild.textContent.trim())),
-    ['全部','仓库','门店','租户','供应商'])
-  assert.equal(await form.locator('.option-address:not(.needs-address)').count(),17)
+    ['全部','平台仓库','合伙人门店','内部供应商','外部供应商'])
+  const groups=await form.locator('[data-section]').evaluateAll(nodes=>nodes.map(group=>[
+    group.dataset.section,[...group.querySelectorAll('[data-site]')].map(tile=>tile.dataset.site),
+  ]))
+  assert.deepEqual(groups,[
+    ['平台仓库',['厦门周转仓','泉州备货仓']],
+    ['合伙人门店',['泉州旗舰店','厦门湖里店','晋江万达店','泉州东海店','福州鼓楼店','厦门集美店']],
+    ['内部供应商',['南安成品仓','晋江配件库']],
+    ['外部供应商',['福建石材厂仓库','水头成品库','泉州五金厂仓库','洛江配件库','安溪家具厂仓库','安溪组装车间']],
+  ])
+  for(const [type,sites] of groups) {
+    const labels=await form.locator('[data-section="'+type+'"] .option-category').allInnerTexts()
+    assert.deepEqual(labels,sites.map(()=>type))
+  }
+  assert.equal(await form.locator('.option-address:not(.needs-address)').count(),15)
   assert.equal(await form.locator('.needs-address').count(),1)
   assert.ok(await button(form,'确认添加').isDisabled())
   const additions=['厦门湖里店','晋江配件库','厦门集美店','洛江配件库']
@@ -302,7 +336,7 @@ async function checklist(){
   await site(form,'晋江配件库').click()
   assert.deepEqual(await order(),['晋江配件库','洛江配件库','厦门集美店','厦门湖里店'])
   await form.getByText('清空',{exact:true}).click()
-  for(const [type,n,siteName] of [['门店',2,'泉州旗舰店'],['租户',8,'晋江万达店'],['供应商',6,'水头成品库']]){
+  for(const [type,n,siteName] of [['合伙人门店',6,'晋江万达店'],['内部供应商',2,'南安成品仓'],['外部供应商',6,'水头成品库']]){
     await tab(type).click()
     assert.equal(await tab(type).getAttribute('aria-selected'),'true')
     assert.equal(await form.locator('[data-site]').count(),n)
@@ -312,11 +346,11 @@ async function checklist(){
     await record.click()
     assert.equal(await selected.first().locator('.picked-address').innerText(),await record.locator('.option-address').innerText())
   }
-  await tab('仓库').click()
+  await tab('平台仓库').click()
   const warehouse=await bounds(1745,860)
   await checkTiles(2)
   assert.deepEqual(warehouse.slice(0,4),initial.slice(0,4))
-  assert.deepEqual(await order(),['水头成品库','晋江万达店','泉州旗舰店'])
+  assert.deepEqual(await order(),['水头成品库','南安成品仓','晋江万达店'])
   assert.equal(await form.locator('[data-site]').count(),2)
   assert.equal(await form.locator('.edit-site-address').count(),0)
   await pending.click()
@@ -396,6 +430,11 @@ async function checklist(){
   assert.equal(await addressDialog.count(),0)
   await tab('全部').click()
   const search=form.locator('.site-search input')
+  await search.fill('南安石业')
+  assert.equal(await form.locator('[data-site]').count(),0)
+  assert.deepEqual(await form.locator('[role="tab"] span').allInnerTexts(),['0','0','0','0','0'])
+  await search.fill('森木家具')
+  assert.deepEqual(await form.locator('[role="tab"] span').allInnerTexts(),['2','0','0','2','0'])
   await search.fill('无匹配地点')
   await form.getByText('未找到匹配的调入地点',{exact:true}).waitFor()
   assert.deepEqual((await sizes()).slice(0,4),initial.slice(0,4))
@@ -406,8 +445,8 @@ async function checklist(){
   assert.equal(await pending.locator('.option-address').innerText(),revised)
   await search.fill('')
   await tab('全部').press('ArrowRight')
-  assert.equal(await tab('仓库').getAttribute('aria-selected'),'true')
-  await tab('仓库').press('Home')
+  assert.equal(await tab('平台仓库').getAttribute('aria-selected'),'true')
+  await tab('平台仓库').press('Home')
   assert.equal(await tab('全部').getAttribute('aria-selected'),'true')
   for(const name of ['厦门周转仓','泉州旗舰店','厦门湖里店','晋江万达店','南安成品仓','水头成品库']) await site(form,name).click()
   assert.deepEqual((await sizes()).slice(0,4),initial.slice(0,4))
@@ -448,6 +487,7 @@ async function manualAddress(){
   await page.getByText('已添加 1 处调入地点',{exact:true}).waitFor()
 }
 try {
+  checkEligibility()
   const capture=process.argv.includes('--capture')
   const only05=process.argv.includes('--picker-05')
   for(const name of ['confirm','picker']){

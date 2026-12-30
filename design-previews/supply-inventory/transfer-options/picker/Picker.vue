@@ -26,6 +26,7 @@ import OrganisationSelect from '../../receipt/OrganisationSelect.vue'
 import { checklistPlan, usePlan } from '../plans'
 import { categories, directory, matches, choice, type AddressParts } from './directory'
 import LocationOption from './LocationOption.vue'
+import { siteType } from './catalog'
 import SiteChecklist from './SiteChecklist.vue'
 import SiteAddress from './SiteAddress.vue'
 import './picker.css'
@@ -46,9 +47,11 @@ const completed=completedSites.get(draft) ?? reactive(choice('仓库','',{
 // Keep edits separate until the picker is confirmed.
 const unlisted=reactive({...completed,target:{...completed.target}})
 const pending=ref<Choice>()
+const checklist=computed(()=>plan.value.id==='05')
+const eligible=(item:Choice)=>!checklist.value || !!siteType(item)
 const preset=!props.allocation && new URLSearchParams(location.search).get('sample')==='selected'
 const picked=ref<Choice[]>(preset?locations.filter(item=>
-  ['泉州旗舰店','水头成品库','晋江万达店'].includes(item.target.site)):[])
+  eligible(item) && ['泉州旗舰店','水头成品库','晋江万达店'].includes(item.target.site)):[])
 const ids=computed(()=>new Set(picked.value.map(item=>item.id)))
 const query=ref('')
 const only=ref(false)
@@ -67,7 +70,6 @@ const conflict=computed(()=>{
   return draft.conflict(dest,from)
 })
 const disabled=computed(()=>!!pending.value || (manual.value ? !extra.value || !!conflict.value : !picked.value.length))
-const checklist=computed(()=>plan.value.id==='05')
 const choices=computed(()=>{
   if((!checklist.value && !ids.value.has(unlisted.id)) || draft.conflict(unlisted.target,from)) return locations
   return [...locations,unlisted]
@@ -116,6 +118,8 @@ watch([plan,query,only,manual],async()=>{
 },{immediate:true})
 watch(plan,next=>{
   if(next.id==='05') {
+    // A location chosen in a historical comparison must also qualify for the new catalog.
+    picked.value=picked.value.filter(eligible)
     only.value=false
     manual.value=false
   }

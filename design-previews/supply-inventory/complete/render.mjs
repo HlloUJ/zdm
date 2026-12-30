@@ -111,9 +111,8 @@ const candidate=site=>editor.locator('[data-site="'+site+'"]')
 const tab=name=>editor.getByRole('tab',{name,exact:true})
 const openPicker=()=>transfer.locator('[data-add-target]').click()
 
-async function add(site,organisation,directory='供应商') {
+async function add(site,organisation,category=organisation ? '外部供应商' : [warehouse,home].includes(site) ? '平台仓库' : '合伙人门店') {
   await openPicker()
-  const category=organisation ? directory : [warehouse,home].includes(site) ? '仓库' : '门店'
   await tab(category).click()
   const option=candidate(site)
   if(organisation) assert.equal(await option.locator('.option-unit').innerText(),organisation)
@@ -127,7 +126,7 @@ async function add(site,organisation,directory='供应商') {
   assert.equal(await card.locator('.site-address').innerText(),address)
   if (organisation) {
     await checkStorage(card.locator('.alloc-strong'),organisation,site)
-    const label=directory==='租户' ? organisation+' · '+site : '供应商 '+organisation+'，货物存放地 '+site
+    const label=category==='外部供应商' ? '供应商 '+organisation+'，货物存放地 '+site : organisation+' · '+site
     assert.equal(await card.getAttribute('aria-label'),label)
   } else {
     assert.equal(await card.locator('.alloc-strong').innerText(),site)
@@ -204,7 +203,7 @@ async function allocationExample() {
   await transfer.locator('[data-origin="'+flagship+'"]').click()
   await add('水头成品库',supplier)
   await newest.first().fill('1')
-  await add('泉州东海店',tenant,'租户')
+  await add('泉州东海店',tenant,'合伙人门店')
   assert.deepEqual(await incoming.locator('.storage-site').allInnerTexts(),['泉州东海店','水头成品库'])
   assert.deepEqual(await incoming.locator('.storage-supplier').allInnerTexts(),[tenant,supplier])
   assert.equal(await incoming.locator('.alloc-strong[title]').count(),0)
@@ -257,7 +256,7 @@ async function checkTransferReady() {
   await newest.first().fill('1')
   await add(factory,'福建石材厂')
   await newest.first().fill('1')
-  await add('晋江万达店','悦居家居','租户')
+  await add('晋江万达店','悦居家居','合伙人门店')
   await move.click()
   assert.ok(await move.isDisabled())
   await newest.first().fill('1')
@@ -272,7 +271,7 @@ async function checkTransferReady() {
 
   // A different source can still have a pending destination with no quantity.
   await origin(flagship).click()
-  await add('泉州东海店','悦居家居','租户')
+  await add('泉州东海店','悦居家居','合伙人门店')
   await origin(home).click()
   await move.click()
   await transfer.locator('[data-empty]').waitFor()
@@ -502,22 +501,25 @@ async function compare(panel, file, padding, edge=12) {
 }
 
 async function selectedPicker() {
-  const sites=['泉州旗舰店','水头成品库','晋江万达店']
+  const sites=['泉州旗舰店','水头成品库','南安成品仓']
   // Compare the same interactive state, including the order of the three clicks.
   async function selectAcrossTabs(link) {
     await page.goto(new URL(link,output).href)
     await editor.locator('[data-plan="05"]').waitFor()
     await ready()
-    assert.equal(await editor.locator('[data-site]').count(),18)
+    assert.equal(await editor.locator('[data-site]').count(),16)
+    assert.deepEqual(await editor.locator('[role="tab"]').allTextContents(),
+      ['全部16','平台仓库2','合伙人门店6','内部供应商2','外部供应商6'])
+    assert.equal(await editor.locator('[data-owner="南安石业"]').count(),0)
     assert.equal(await candidate(home).count(),0)
     assert.ok(await editor.getByRole('button',{name:'确认添加'}).isDisabled())
     const initial=await page.screenshot({clip:await editor.boundingBox(),animations:'disabled',caret:'hide'})
-    for(const [i,category] of ['门店','供应商','租户'].entries()) {
+    for(const [i,category] of ['合伙人门店','外部供应商','内部供应商'].entries()) {
       await tab(category).click()
       await candidate(sites[i]).click()
     }
     assert.deepEqual(await editor.locator('[data-picked] strong').allInnerTexts(),sites.slice().reverse())
-    await tab('仓库').click()
+    await tab('平台仓库').click()
     await ready()
     await tab('全部').click()
     await ready()
@@ -529,7 +531,7 @@ async function selectedPicker() {
   await shot('picker-05')
   assert.ok(standalone[0].equals(integrated[0]),'05 弹框初始状态应与独立稿一致')
   assert.ok(standalone[1].equals(integrated[1]),'跨分类多选后的 05 弹框应与独立稿一致')
-  await tab('仓库').click()
+  await tab('平台仓库').click()
   await page.setViewportSize({width:1024,height:680})
   await ready()
   assert.equal(await editor.locator('[data-picked]').count(),3)
@@ -539,19 +541,21 @@ async function selectedPicker() {
   await close(editor,'确认添加')
   await incoming.waitFor()
   const targets=()=>incoming.locator('[data-target]').evaluateAll(rows=>rows.map(row=>row.dataset.target))
-  const labels=['泉州旗舰店','福建石材厂 · 水头成品库','悦居家居 · 晋江万达店']
+  const labels=['泉州旗舰店','福建石材厂 · 水头成品库','森木家具 · 南安成品仓']
   assert.deepEqual(await targets(),labels.slice().reverse())
   for(const field of await incoming.locator('input').all()) await field.fill('1')
   const note=transfer.locator('textarea')
   await note.fill('分批到货')
   await openPicker()
-  assert.equal(await editor.locator('[data-site]').count(),15)
+  assert.equal(await editor.locator('[data-site]').count(),13)
+  assert.deepEqual(await editor.locator('[role="tab"]').allTextContents(),
+    ['全部13','平台仓库2','合伙人门店5','内部供应商1','外部供应商5'])
   for(const name of sites) assert.equal(await candidate(name).count(),0)
   await candidate(warehouse).click()
   await close(editor,'取消')
   assert.deepEqual(await targets(),labels.slice().reverse())
   await openPicker()
-  await tab('仓库').click()
+  await tab('平台仓库').click()
   const missing='泉州备货仓'
   await candidate(missing).click()
   const form=el('.site-address-dialog:visible')

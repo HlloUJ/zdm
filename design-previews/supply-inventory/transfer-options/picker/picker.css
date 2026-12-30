@@ -155,11 +155,14 @@
 }
 .edit-site-address:is(:hover,:focus-visible) {color:var(--brand);background:var(--td-bg-color-container-hover)}
 .edit-site-address:focus-visible {outline:2px solid var(--td-brand-color-hover)}
-@container catalog (max-width:700px) {
+@container catalog (max-width:868px) {
   .site-toolbar {flex-direction:column;align-items:stretch;gap:8px}
   .site-search {width:auto}
 }
-@container catalog (max-width:420px) {
+@container catalog (max-width:590px) {
+  .site-tabs .t-tabs__nav-item-wrapper {margin-inline:0 4px}
+}
+@container catalog (max-width:520px) {
   .site-tabs [role="tab"] span {display:none}
 }
 .target-picked {
