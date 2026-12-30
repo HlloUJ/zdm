@@ -1,6 +1,6 @@
 # 074 · 供应链库存管理设计预览
 
-**[打开完整库存设计稿](complete/review/index.html)**　[操作示例、效果图及源码](complete/README.md)
+**[打开完整库存设计稿](complete/review/index.html)**　[添加调入地点 05](complete/review/picker-05.html)　[确认调拨 01](complete/review/confirm-01.html)　[操作示例、效果图及源码](complete/README.md)
 
 完整稿整合成品现货和配件的库存列表、详情、入库、出库、调拨与购买变更。以下为早期方案对比。
 

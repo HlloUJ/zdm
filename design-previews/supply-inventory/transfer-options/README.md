@@ -1,6 +1,6 @@
 # 074 调拨弹框选稿
 
-[确认调拨](review/confirm.html)和[添加调入地点](review/picker.html)各有一个入口。[完整设计稿](../complete/review/index.html)已采用[确认调拨 01 分配清单](../complete/review/confirm-01.html)。添加调入地点选用 [05 已选清单调整稿](review/picker-05.html)，调整稿确认前，完整稿沿用原有选择流程。使用顶部的编号切换方案，可重置或独立打开。页面只使用本地示例，关闭弹框后可以点击其他方案或重置重新查看。
+[确认调拨](review/confirm.html)和[添加调入地点](review/picker.html)各有一个入口。[完整设计稿](../complete/review/index.html)已采用[添加调入地点 05 已选清单](../complete/review/picker-05.html)和[确认调拨 01 分配清单](../complete/review/confirm-01.html)。独立选稿页使用顶部的编号切换方案，可重置或独立打开。页面只使用本地示例，关闭弹框后可以点击其他方案或重置重新查看。
 
 ## 确认调拨
 

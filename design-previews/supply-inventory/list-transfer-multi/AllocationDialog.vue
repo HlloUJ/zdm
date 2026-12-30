@@ -18,6 +18,17 @@ const reviewDisabled=computed(()=>b.overflow || (import.meta.env.COMPLETE_INVENT
 // The first button opens the review. Only the second dialog confirms the transfer.
 const action={kind:'navigation',action:'review-transfer' as keyof typeof buttons.confirmationNavigation} as const
 const element=ref<HTMLElement>()
+async function finishTarget(id?:number) {
+  b.addingFrom=undefined
+  if (!id) return
+  await nextTick()
+  const row=document.querySelector('.allocation-dialog [data-drop="'+id+'"]')
+  row?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus({preventScroll:true})
+  // Only defer scrolling for the autosizing note. A later focus could steal the next keystroke.
+  requestAnimationFrame(()=>{
+    if (row?.isConnected) row.scrollIntoView({block:'nearest'})
+  })
+}
 async function revealIssue() {
   await nextTick()
   const issue = element.value?.querySelector<HTMLElement>('[data-invalid], [data-empty]')
@@ -48,7 +59,9 @@ function finish(){
 </script>
 
 <template>
-  <TargetEditor v-if="b.addingFrom"/>
+  <slot v-if="b.addingFrom" name="target" :finish="finishTarget">
+    <TargetEditor @close="finishTarget"/>
+  </slot>
   <AdminFormDialog v-else-if="!b.checking" visible header="调拨库存" :data="b"
     width="var(--alloc-width, fit-content)" :dialog-style="{ display:'var(--alloc-display, flex)', flexDirection:'column', maxWidth:'var(--alloc-max-width)', maxHeight:'calc(100dvh - 72px)' }"
     dialog-class-name="split-dialog allocation-dialog" form-layout="custom" confirm-function="submit" :confirmation="action"

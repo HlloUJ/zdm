@@ -1,6 +1,10 @@
 <script lang="ts">
 import { useDraft, sameAddress } from '../../list-transfer-multi/draft'
 import type { Sku } from '../../simple/stock'
+import type { Choice } from './directory'
+
+// A manually completed site belongs to the open transfer, not the global directory.
+const completedSites=new WeakMap<ReturnType<typeof useDraft>,Choice>()
 
 // Remember additions only for the current SKU during this offline preview.
 const drafts=new WeakMap<Sku,ReturnType<typeof useDraft>>()
@@ -19,26 +23,30 @@ import { operationConfirmation } from '@/components/foundation/actions/confirmat
 import { chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel } from '@/utils/chinaRegions'
 import { lookup } from '../../receipt/locations'
 import OrganisationSelect from '../../receipt/OrganisationSelect.vue'
-import { usePlan } from '../plans'
-import { categories, directory, matches, choice, type AddressParts, type Choice } from './directory'
+import { checklistPlan, usePlan } from '../plans'
+import { categories, directory, matches, choice, type AddressParts } from './directory'
 import LocationOption from './LocationOption.vue'
 import SiteChecklist from './SiteChecklist.vue'
 import SiteAddress from './SiteAddress.vue'
 import './picker.css'
 
-const props=defineProps<{product:Sku; example:boolean}>()
-const emit=defineEmits<{close:[]}>()
-const draft=forProduct(props.product)
-const from=draft.current.name
-const plan=usePlan()
+const props=defineProps<{product:Sku; example?:boolean; allocation?:ReturnType<typeof useDraft>}>()
+const emit=defineEmits<{close:[addedId?:number]}>()
+const draft=props.allocation ?? forProduct(props.product)
+const from=draft.addingFrom ?? draft.current.name
+const plan=props.allocation ? ref(checklistPlan) : usePlan()
 const action=operationConfirmation('添加')
 // Keep address edits in this draft. Never write to the shared location directory.
 const locations=reactive(directory.filter(item=>!draft.conflict(item.target,from))
   .map(item=>({...item,target:{...item.target}})))
 // The original directory has no missing addresses. Only 05 includes this example.
-const unlisted=reactive(choice('仓库','',{place:'装点猫仓库',site:'泉州备货仓',organisation:'',address:''}))
+const completed=completedSites.get(draft) ?? reactive(choice('仓库','',{
+  place:'装点猫仓库',site:'泉州备货仓',organisation:'',address:'',
+}))
+// Keep edits separate until the picker is confirmed.
+const unlisted=reactive({...completed,target:{...completed.target}})
 const pending=ref<Choice>()
-const preset=new URLSearchParams(location.search).get('sample')==='selected'
+const preset=!props.allocation && new URLSearchParams(location.search).get('sample')==='selected'
 const picked=ref<Choice[]>(preset?locations.filter(item=>
   ['泉州旗舰店','水头成品库','晋江万达店'].includes(item.target.site)):[])
 const ids=computed(()=>new Set(picked.value.map(item=>item.id)))
@@ -137,9 +145,20 @@ function confirm(){
   if(disabled.value) return
   const selected=picked.value.slice()
   if(manual.value && extra.value) selected.push(extra.value)
+  let addedId:number|undefined
   for(const item of selected) {
+    const manualSite=props.allocation && item.id===unlisted.id
+    if(manualSite) {
+      completed.manualAddress=item.manualAddress
+      completed.target.address=item.target.address
+      completedSites.set(draft,completed)
+    }
     draft.openTarget()
-    draft.destination(item.target)
+    addedId=draft.destination(manualSite ? completed.target : item.target)
+  }
+  if(props.allocation) {
+    emit('close',addedId)
+    return
   }
   emit('close')
   adminFeedback.success('已添加 '+selected.length+' 处调入地点')

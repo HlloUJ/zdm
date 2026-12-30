@@ -4,10 +4,11 @@ import { useDraft } from '../list-transfer-multi/draft'
 import { own, type Sku } from '../simple/stock'
 import { ownSites, lookup, providerKey } from '../receipt/locations'
 import { allocationList, groups as sampleGroups } from '../transfer-options/confirm/summary'
+import Picker from '../transfer-options/picker/Picker.vue'
 import TabbedReview from './Review.vue'
 import IncomingReview from './IncomingReview.vue'
 
-// Preserve the earlier comparison pages. Only the complete design uses confirmation 01.
+// Keep the selected dialogs and their bookmarks exclusive to the complete design.
 const bySource = import.meta.env.INCOMING_REVIEW
 const integrated = import.meta.env.COMPLETE_INVENTORY && !import.meta.env.CONFIRM_PREVIEW
 const reviewWidth = integrated ? 'min('+allocationList.width+'px, 94vw)' : bySource ? 'min(800px,94vw)' : undefined
@@ -19,7 +20,8 @@ const showIncomingExample = exampleTable &&
   (sample==='confirm-incoming' || (import.meta.env.CONFIRM_PREVIEW && sample===null))
 const showExchange = exampleTable && import.meta.env.INCOMING_REVIEW && sample==='confirm-exchange'
 const showSelected = integrated && exampleTable && sample==='confirm-01'
-const draft = useDraft(props.product, props.example && !showIncomingExample && !showExchange && !showSelected)
+const showPicker = integrated && exampleTable && sample==='picker-05'
+const draft = useDraft(props.product, props.example && !showIncomingExample && !showExchange && !showSelected && !showPicker)
 
 function send(from:string,site:string,paid:number,unpaid=0,supplier?:string) {
   draft.origin=from
@@ -35,7 +37,9 @@ function send(from:string,site:string,paid:number,unpaid=0,supplier?:string) {
     if(n) draft.setAmount(drop,line,String(n))
   }
 }
-if (showSelected) {
+if (showPicker) {
+  draft.openTarget()
+} else if (showSelected) {
   // Only the explicit bookmark seeds the sample. Reopening the review reads the edited draft.
   for(const group of sampleGroups) {
     for(const {storage,amount} of group.receivers) send(group.storage.site,storage.site,amount,0,storage.supplier)
@@ -60,6 +64,9 @@ if (showSelected) {
 
 <template>
   <AllocationDialog v-bind="props" :draft="draft" :review-width="reviewWidth">
+    <template v-if="integrated" #target="{finish}">
+      <Picker :product="product" :allocation="draft" @close="finish"/>
+    </template>
     <template #review>
       <IncomingReview v-if="bySource" :allocation-list="integrated"/>
       <TabbedReview v-else/>

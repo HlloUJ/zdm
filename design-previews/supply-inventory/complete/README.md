@@ -2,7 +2,7 @@
 
 [打开出库与调拨完整设计稿](review/index.html)
 
-从同一行选择「出库」或「调拨」。两个入口共享这一规格的模拟库存，出库会扣减库存，调拨只改变库存分布。想直接查看填好的示例，可打开同一文件中的[多地点出库](review/index.html#finished/issue-mixed)、[调拨录入](review/index.html#finished/transfer-mixed)和[确认调拨 01 · 分配清单](review/confirm-01.html)。
+从同一行选择「出库」或「调拨」。两个入口共享这一规格的模拟库存，出库会扣减库存，调拨只改变库存分布。想直接试用各个步骤，可打开同一文件中的[多地点出库](review/index.html#finished/issue-mixed)、[调拨录入](review/index.html#finished/transfer-mixed)、[添加调入地点 05](review/picker-05.html)和[确认调拨 01 · 分配清单](review/confirm-01.html)。
 
 只需打开一个 HTML 文件。默认显示成品现货，左侧「库存管理」可切换至配件。列表第一行的「岩板圆餐桌」包含三处库存，选择「福建石材厂仓库」可同时体验已购买和未购买两种库存。模拟操作在同一页面内联动，刷新即可还原。页面不连接业务接口。
 
@@ -16,6 +16,7 @@
 | [入库](review/index.html?sample=mixed#finished) | 可选择或新增存储地点，按购买状态分别填写。 | [分栏入库](review/receipt.png) |
 | [出库](review/index.html#finished/issue-mixed) | 按存储地点填写可售范围内的数量，备注分别保留。 | [多地点出库](review/issue.png) |
 | [调拨](review/index.html#finished/transfer-mixed) | 左侧选调出位置，中间核对库存，右侧添加调入地点和数量。每处调出位置独立保存备注，新添加的调入位置排在最上面。 | [单个调入位置](review/transfer-single.png) · [多个调入位置](review/transfer.png) |
+| [添加调入地点 05](review/picker-05.html) | 可跨分类搜索、多选，右侧按添加时间倒序显示。确认后一次带回当前调出位置。 | [跨分类选择三处地点](review/picker-05.png) |
 | [调拨超限示例](review/overflow.html) | 中心仓可调拨 6 张，泉州旗舰店已填 4 张，再给厦门湖里店填 3 张。只有后填的框标红，改成 2 张即可继续。 | [累计超限](review/transfer-overflow.png) |
 | [确认调拨 01](review/confirm-01.html) · [多地点调拨](review/index.html?sample=confirm-incoming#finished/transfer-mixed) · [进出相抵](review/index.html?sample=confirm-origin#finished/transfer-mixed) · [长明细](review/index.html?sample=confirm-scroll#finished/transfer-mixed) | 按调出地点分组，左侧显示调出总数，右侧分两列展示调入地点和数量。组内使用短虚线，悬停整组浅灰。长明细上下滚动，隐藏滚动条。 | [分配清单](review/confirm-01.png) · [多地点调拨](review/confirm.png) · [双向调拨](review/confirm-available.png) |
 
@@ -37,11 +38,15 @@
 
 超限时，左栏显示「数量超限」，中栏累计值变红，最后增加数量的输入框显示红色边框。框下不再显示错误文案。减少其他位置的数量不会把错误移到该位置。切换调出位置会保留已填数量和超限状态。各处小计和整批合计显示实际填写量。所有超限项修正后才能进入确认。
 
+## 添加调入地点
+
+在列表点「调拨」，选好调出位置后点「添加调入地点」，即可使用 [05 已选清单](review/picker-05.html)。左侧可切换全部、仓库、门店、租户和供应商，支持按地点、单位或地址搜索。切换分类保留已选项。当前调出位置及其已添加的地点不重复列出。右侧可逐项移除或清空。
+
+试选「泉州备货仓」可补充省市区和详细地址。保存后自动选中，点击地址后的铅笔可以修改。点击「确认添加」将选中地点和地址带回调拨录入，已有数量和备注保留。取消选择不会新增地点。填写数量后点「调拨」，即可按调出地点核对分配清单。
+
 ## 确认调拨
 
 完整稿采用 [01 分配清单](review/confirm-01.html)。每组左侧列出调出地点和调出总数，右侧列出各调入地点与收到的数量。窄屏下调入地点排成一列。相同调出地发往同一地点的已购买和未购买数量合并显示。商品旁的调出和调入地点分别去重，合计调拨为所有组的调出数量之和。合计和明细数量均省略商品单位。
-
-「添加调入地点」继续使用原有的地点类型和详细位置选择流程。[五版添加弹框](../transfer-options/review/picker.html)独立预览，待选定后再整合。
 
 - [选定稿示例](review/confirm-01.png)中，装点猫中心仓、泉州旗舰店、福建石材厂仓库分别调出 4、2、4，共 8 条路线，调入 5 处，合计 10。示例按已购买库存预填。点「取消」可回到同一份录入内容，改量后点「调拨」重新核对。
 - [单个调入地点](review/confirm-single.png)中，福建石材厂仓库调出已购买 1、未购买 1。清单合并为一笔，调出 2，泉州旗舰店调入 2。
@@ -54,6 +59,7 @@
 - [库存列表与详情 01](../simple/StockList.vue)和[分栏入库 16](../receipt-split/ReceiptDialog.vue)沿用原有库存稿。[购买变更 02](../purchase-change/PurchaseDialog.vue)沿用 `6d5a9b79` 的双向交互。
 - [列表出库](../list-issue/IssueDialog.vue)沿用 `375e547a` 的确认稿，保留 `33bc7743` 的地点数量文案调整。
 - [列表调拨 08-B](../list-transfer-multi/AllocationDialog.vue)保留三栏录入和累计校验，由[调拨确认](../transfer-confirm/IncomingReview.vue)按当前录入数量生成分组，复用选定的 [01 分配清单](../transfer-options/confirm/ShipmentList.vue)。
+- [完整稿的调拨流程](../transfer-confirm/TransferPreview.vue)使用选定的 [05 弹框](../transfer-options/picker/Picker.vue)与[已选清单](../transfer-options/picker/SiteChecklist.vue)，同一次调拨共用一份录入数据。
 - [Vue 入口](../transfer-confirm/main.ts)复用同一份模拟库存。[独立构建](../simple/build.mjs)锁定入库与调拨选版，历史对比稿仍可单独查看。
 
 在任务工作区根目录生成离线文件及预览图。

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Cascader as TCascader } from 'tdesign-vue-next'
 import { LocationIcon } from 'tdesign-icons-vue-next'
 import { AdminFormDialog } from '@/components/foundation'
@@ -13,6 +13,7 @@ import { places } from '../receipt/locations'
 import { useTransferLocation } from '../simple/transferLocation'
 import { useAllocation } from './draft'
 
+const emit=defineEmits<{close:[addedId?:number]}>()
 const b=useAllocation()
 const from=b.addingFrom!
 const { draft, partner, custodian, siteTitle, manual, knownAddress, options:allOptions, destination, errors } = useTransferLocation(b.product)
@@ -37,14 +38,7 @@ async function submit() {
     return
   }
   const id=b.destination(destination.value)
-  if (!id) return
-  await nextTick()
-  const row=document.querySelector('.allocation-dialog [data-drop="'+id+'"]')
-  row?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus({preventScroll:true})
-  // Only defer scrolling for the autosizing note. A later focus could steal the next keystroke.
-  requestAnimationFrame(()=>{
-    if (row?.isConnected) row.scrollIntoView({block:'nearest'})
-  })
+  if (id) emit('close',id)
 }
 </script>
 
@@ -52,7 +46,7 @@ async function submit() {
   <AdminFormDialog ref="form" visible header="添加调入地点" :data="draft"
     :confirmation="action" confirm-function="submit" width="min(644px,94vw)" form-layout="custom"
     dialog-class-name="stock-dialog alloc-editor" :dialog-style="{maxHeight:'calc(100dvh - 48px)',display:'flex',flexDirection:'column'}"
-    close-on-overlay-click @close="b.addingFrom=undefined" @confirm="submit">
+    close-on-overlay-click @close="emit('close')" @confirm="submit">
     <div class="alloc-from">调出位置<span>{{from}}</span></div>
     <t-form-item label="调入地点" name="place" required-mark v-bind="feedback('place')">
       <t-radio-group v-model="draft.place" aria-label="调入地点" data-place>
