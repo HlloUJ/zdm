@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import { Tag as TTag, Textarea as TTextarea } from 'tdesign-vue-next'
 import { AddIcon, ArrowRightIcon, DeleteIcon, ErrorTriangleFilledIcon, LocationIcon } from 'tdesign-icons-vue-next'
 import { AdminFormDialog } from '@/components/foundation'
@@ -10,7 +10,8 @@ import NewSite from '../simple/inbound/NewSite.vue'
 import OrganisationSelect from '../receipt/OrganisationSelect.vue'
 import { lookup } from '../receipt/locations'
 import type { Sku } from '../simple/stock'
-import type { Destination, Inbound } from '../simple/receive'
+import { siteName, type Destination, type Inbound } from '../simple/receive'
+import { receiptPickerKey, type ReceiptPickerScope } from './registry'
 import type { ReceiptRow } from '../simple/receiptBatch'
 import { fields, fill, increase, invalid, quantity, useDirectReceipt } from '../receipt-direct/draft'
 
@@ -23,6 +24,13 @@ if (props.sample === 'many') {
   for (const row of rows.value) {
     if (!row.added && !['装点猫中心仓', '福建石材厂仓库'].includes(row.name)) fill(row, 'paid', undefined)
   }
+}
+const SitePicker = inject(receiptPickerKey, null)
+const receiptScope: ReceiptPickerScope = {
+  conflict(target) {
+    const name = siteName(props.product, target)
+    return rows.value.some(row => row.name === name) ? '此地点已在入库单中' : ''
+  },
 }
 const exampleAddress = ref(props.sample === 'address')
 const adding = ref(exampleAddress.value || !rows.value.length)
@@ -43,10 +51,10 @@ function needsQuantity(row: ReceiptRow) {
     return value == null || value === ''
   })
 }
-function problem(row: ReceiptRow) {
+function problem(row: ReceiptRow, checkProvider = true) {
   if (needsQuantity(row)) return '待填入库数量'
   if (invalid(row.paid) || invalid(row.unpaid)) return '请核对数量'
-  if (needsProvider(row)) return '待选供应商'
+  if (checkProvider && needsProvider(row)) return '待选供应商'
   return ''
 }
 const firstProblem = computed(() => locations.value.find(row => problem(row)))
@@ -58,6 +66,16 @@ const quantityError = computed(() => {
   if (attempted.value && !used.value.length && !firstProblem.value) return '请至少填写一处入库数量'
   return ''
 })
+
+// A missing supplier is a reminder until the first save attempt. Check every location.
+const complete = import.meta.env.COMPLETE_INVENTORY
+const hasSiteError = (row: ReceiptRow) => complete
+  ? !!problem(row, attempted.value)
+  : attempted.value || invalid(row.paid) || invalid(row.unpaid)
+const saveDisabled = computed(() => complete && (
+  overflow.value || (attempted.value && !used.value.length) ||
+  locations.value.some(hasSiteError)
+))
 
 function activeButton() {
   return list.value?.querySelector<HTMLButtonElement>('[aria-current="true"]')
@@ -86,8 +104,9 @@ function move(event: KeyboardEvent, row: ReceiptRow) {
   const next = locations.value[index + (event.key === 'ArrowDown' ? 1 : -1)]
   if (next) select(next).then(() => activeButton()?.focus())
 }
-function finishAdd(destination: Destination) {
-  add(destination)
+function finishAdd(destinations: Destination | Destination[]) {
+  // Append in click order so the newest place is selected and shown at the top.
+  for (const destination of Array.isArray(destinations) ? destinations : [destinations]) add(destination)
   adding.value = false
   exampleAddress.value = false
   attempted.value = false
@@ -126,9 +145,10 @@ async function submit() {
 </script>
 
 <template>
-  <NewSite v-if="adding" :product="product" :rows="rows" :example="exampleAddress" @add="finishAdd" @close="closeAdd"/>
+  <SitePicker v-if="adding && SitePicker" :receipt="receiptScope" @add="finishAdd" @close="closeAdd"/>
+  <NewSite v-else-if="adding" :product="product" :rows="rows" :example="exampleAddress" @add="finishAdd" @close="closeAdd"/>
   <AdminFormDialog v-else :visible="true" header="入库" :data="notes" confirm-function="save"
-    :confirmation="{kind:'form',mode:'edit'}" close-on-overlay-click
+    :confirmation="{kind:'form',mode:'edit'}" :confirm-btn="{disabled:saveDisabled}" close-on-overlay-click
     width="min(1016px,94vw)" :dialog-style="{display:'flex',flexDirection:'column',maxHeight:'calc(100dvh - 96px)'}"
     dialog-class-name="receipt-dialog split-dialog" form-layout="custom"
     @close="emit('close')" @confirm="submit">
@@ -146,7 +166,7 @@ async function submit() {
           <div class="browser-heading">
             <h3>存储地点<span class="site-count">{{ rows.length }} 处</span></h3>
             <t-link theme="primary" hover="color" data-add-site href="#" @click.prevent="adding = true">
-              <template #prefix-icon><AddIcon/></template>新增地点
+              <template #prefix-icon><AddIcon/></template>{{ SitePicker ? '添加存储地点' : '新增地点' }}
             </t-link>
           </div>
           <div ref="list" class="site-options" role="group" aria-label="选择存储地点">
@@ -161,8 +181,8 @@ async function submit() {
                 <span v-if="increase(row)" class="option-amount" data-increase>+{{ increase(row) }}</span>
               </span>
               <span class="option-meta">
-                <span>当前库存 {{ row.total }} {{ product.unit }}</span>
-                <span v-if="problem(row)" class="pending" :class="{invalid: attempted || invalid(row.paid) || invalid(row.unpaid)}">
+                <span>当前库存 {{ row.total }}</span>
+                <span v-if="problem(row)" class="pending" :class="{invalid: hasSiteError(row)}">
                   <ErrorTriangleFilledIcon/>{{ problem(row) }}
                 </span>
               </span>
@@ -183,7 +203,7 @@ async function submit() {
                     </t-button>
                   </t-tooltip>
                 </div>
-                <div class="site-address"><LocationIcon/><span>{{ current.address }}</span></div>
+                <div class="site-address"><LocationIcon/><span>{{ current.address || '暂未登记地址' }}</span></div>
               </div>
               <div class="local-stock">
                 <span>{{ increase(current) && !overflow ? '入库前后库存' : '当前库存' }}</span>

@@ -6,7 +6,9 @@ export const external = '非装点猫自有'
 export const stockTypes = [own, external] as const
 export type StockType = typeof stockTypes[number]
 export type Operation = '入库' | '出库' | '盘点' | '购买变更'
+export type Reservation = { origin: number; part: number; quantity: number }
 export type Bin = {
+  reservations?: Reservation[]
   warehouse:string; stockType:StockType; provider:string; quantity:number; locked:number
 }
 export type StorageSite = Pick<Receipt,'place'> & Partial<Pick<Receipt,'organisation'|'site'|'address'>>
@@ -72,12 +74,15 @@ export function breakdown(p:Sku,field:'total'|'locked'|'available') {
 export const positions = (p:Sku) =>
   p.warehouses.flatMap(place=>p.bins.filter(bin=>bin.warehouse===place && (bin.quantity>0 || bin.locked>0)))
 
-export type Request = {action:Operation; source:Bin; amount:number; toProvider?:string}
-export function preview(p:Sku, {action,source,amount,toProvider}:Request):Movement|null {
+export type Request = {action:Operation; source:Bin; amount:number; toProvider?:string; includeLocked?:boolean}
+export function preview(p:Sku, {action,source,amount,toProvider,includeLocked}:Request):Movement|null {
   if (!p.bins.includes(source) || !Number.isSafeInteger(amount)) return null
   if (action==='盘点') {
     if (amount<0) return null
-  } else if (amount<=0 || (action!=='入库' && unheld(source)<amount)) return null
+  } else {
+    const limit = action==='购买变更' && includeLocked ? source.quantity : unheld(source)
+    if (amount<=0 || (action!=='入库' && amount>limit)) return null
+  }
   const warehouse=source.warehouse
   const line=(b:Bin,delta:number)=>({
     stockType:b.stockType,provider:b.provider,before:b.quantity,after:b.quantity+delta,delta,

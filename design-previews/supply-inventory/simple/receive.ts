@@ -1,9 +1,13 @@
-import { lookup, type Receipt } from '../receipt/locations'
+import { lookup, sourceAddress, type Receipt } from '../receipt/locations'
 import { count, external, own, save, type Sku } from './stock'
 
 // The supply party and the place holding the goods are independent. Reuse the
 // original warehouse names so subsequent receipts join the opening balances.
 export type Destination=Pick<Receipt,'place'|'organisation'|'site'|'address'>
+// A registered site can receive stock before its address is entered at the source.
+export function validDestination(target:Destination) {
+  return !!target.site && (!!target.address || sourceAddress(target)!==undefined)
+}
 export function siteName(p:Sku, receipt:Destination) {
   const unit=lookup(receipt.organisation)
   const {site,address}=receipt
@@ -21,7 +25,10 @@ export function siteName(p:Sku, receipt:Destination) {
 export function ensureSite(p:Sku, destination:Destination) {
   const warehouse=siteName(p,destination)
   const {place,organisation,site,address}=destination
-  p.sites[warehouse]={place,organisation,site,address}
+  // Catalogued sites keep only their identity. Historical free-form sites carry their address.
+  p.sites[warehouse]=sourceAddress(destination)===undefined
+    ? {place,organisation,site,address}
+    : {place,organisation,site}
   if (!p.warehouses.includes(warehouse)) {
     p.warehouses.push(warehouse)
     p.bins.push({warehouse,stockType:own,provider:'',quantity:0,locked:0})
@@ -30,6 +37,16 @@ export function ensureSite(p:Sku, destination:Destination) {
     }
   }
   return warehouse
+}
+
+// A newly selected supplier or tenant is available for both receipts and purchase changes.
+export function ensureProvider(p:Sku, provider:string, key:string) {
+  p.providerKeys[provider]=key
+  if (p.providers.includes(provider)) return
+  p.providers.push(provider)
+  for (const place of p.warehouses) {
+    p.bins.push({warehouse:place,stockType:external,provider,quantity:0,locked:0})
+  }
 }
 
 export type LocationReceipt=Pick<Receipt,'purchase'|'provider'|'quantity'|'note'> & {warehouse:string}
@@ -64,16 +81,10 @@ export function saveReceipt(p:Sku, receipt:Inbound) {
     if (!p.warehouses.includes(receipt.warehouse)) return
     warehouse=receipt.warehouse
   } else {
-    if (!receipt.site || !receipt.address || (receipt.place==='供应商' && !lookup(receipt.organisation))) return
+    if (!validDestination(receipt) || (receipt.place==='供应商' && !lookup(receipt.organisation))) return
     warehouse=ensureSite(p,receipt)
   }
-  if (provider) p.providerKeys[provider]=receipt.provider
-  if (provider && !p.providers.includes(provider)) {
-    p.providers.push(provider)
-    for (const place of p.warehouses) {
-      p.bins.push({warehouse:place,stockType:external,provider,quantity:0,locked:0})
-    }
-  }
+  if (provider) ensureProvider(p, provider, receipt.provider)
   const source=p.bins.find(b=>b.warehouse===warehouse && b.provider===provider)!
   return save(p,{action:'入库',source,amount:quantity},note)
 }

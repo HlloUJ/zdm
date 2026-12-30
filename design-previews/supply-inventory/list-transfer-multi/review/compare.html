@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>多地点调拨 · 08 按调出位置分配</title>
+<style>
+  * { box-sizing:border-box }
+  html, body { height:100%; margin:0 }
+  body { display:flex; flex-direction:column; color:rgba(0,0,0,.9); background:#f3f3f3; font:14px/22px "PingFang SC","Microsoft YaHei",system-ui,sans-serif }
+  header, .actions, a, button { display:flex; align-items:center }
+  header { min-height:52px; background:white; border-bottom:1px solid #ddd; padding:0 22px; gap:22px; white-space:nowrap }
+  h1 { font-size:16px; font-weight:600; line-height:24px; margin:0; padding-right:21px; border-right:1px solid #e7e7e7 }
+  .plan { font-weight:600 }
+  nav { display:flex; gap:20px; align-self:stretch }
+  nav a { color:rgba(0,0,0,.65); line-height:24px; padding-top:2px; border-bottom:2px solid transparent }
+  nav a[aria-current] { color:#0052d9; border-color:currentColor; font-weight:600 }
+  a { color:inherit; text-decoration:none; gap:6px }
+  .actions { margin-left:auto; gap:12px }
+  button, select { font:inherit; color:inherit; border-radius:3px; cursor:pointer; background:white; height:32px }
+  select { padding:0 8px; border:1px solid #dcdcdc }
+  button { padding:0 5px; border:0; justify-content:center; color:rgba(0,0,0,.65) }
+  button:hover { background:#f3f3f3 }
+  a:hover, button:hover { color:#0052d9 }
+  :focus-visible { outline:2px solid #266fe8; outline-offset:-2px }
+  .open { color:#0052d9; gap:4px }
+  iframe { flex:1 1 0; min-height:0; border:0; width:100%; display:block }
+  @media(max-width:910px) {
+    header { gap:16px; padding:0 12px }
+    h1 { display:none }
+    nav { gap:16px }
+    .actions { gap:8px }
+  }
+  @media(max-width:740px) { .plan,.open span { display:none } }
+  @media(max-width:565px) {
+    header { flex-wrap:wrap; gap:0 12px; padding-top:6px }
+    nav { order:1; width:100%; min-height:40px; justify-content:space-between }
+    .plan { display:block; max-width:calc(100vw - 240px); overflow:hidden; text-overflow:ellipsis }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>多地点调拨</h1>
+  <span class="plan">08 按调出位置分配</span>
+  <nav aria-label="调入位置排版">
+    <a href="#08" data-layout="pair">A 并排对照</a>
+    <a href="#08-B" data-layout="stack">B 上下分组</a>
+    <a href="#08-C" data-layout="table">C 明细表格</a>
+  </nav>
+  <div class="actions">
+    <select aria-label="预览场景">
+      <option value="finished/transfer-mixed">多对多示例</option>
+      <option value="split">一处调往多处</option>
+      <option value="merge">多处调往一处</option>
+      <option value="confirm">调拨确认</option>
+      <option value="finished/transfer">空白调拨</option>
+      <option value="finished">从列表进入</option>
+      <option value="parts/transfer-mixed">配件调拨</option>
+    </select>
+    <button type="button" title="重置当前预览" aria-label="重置当前预览">
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M20 11a8.1 8.1 0 1 1-2-4.6L20 8.5M20 3v6h-6"/></svg>
+    </button>
+    <a class="open" href="index.html" target="_blank" rel="noopener" aria-label="独立打开当前方案">
+      <span>独立打开</span>
+      <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M14 4h6v6M20 4L10 14M10 5H4v15h15v-6"/></svg>
+    </a>
+  </div>
+</header>
+<iframe title="多地点调拨 · 08 按调出位置分配"></iframe>
+<script>
+  const scene = document.querySelector('select')
+  const open = document.querySelector('.open')
+  const frame = document.querySelector('iframe')
+  const tabs = [...document.querySelectorAll('nav a')]
+  let view = 0
+  function selectLayout() {
+    const selected = tabs.find(a => a.hash === location.hash.split('/')[0]) || tabs[0]
+    for (const tab of tabs) {
+      if (tab === selected) tab.setAttribute('aria-current','page')
+      else tab.removeAttribute('aria-current')
+    }
+    const layout = selected.dataset.layout
+    const sample = ['split','merge','confirm'].includes(scene.value)
+    const url = 'index.html?plan=08' + (sample ? '&sample=' + scene.value : '') +
+      (layout === 'pair' ? '' : '&layout=' + layout)
+    const path = sample ? 'finished/transfer-mixed' : scene.value
+    open.href = url + '#' + path
+    // Local file frames have an opaque origin. Only the presentation choice is sent.
+    frame.contentWindow?.postMessage({ type:'preview-transfer-layout',layout },'*')
+    return { url, path }
+  }
+  function show() {
+    const {url,path} = selectLayout()
+    frame.src = url + '&view=' + (++view) + '#' + path
+  }
+  function openSample() {
+    const checking = location.hash.endsWith('/confirm')
+    if (checking) scene.value = 'confirm'
+    if (checking || !view) show()
+    else selectLayout()
+  }
+  window.addEventListener('hashchange',openSample)
+  frame.addEventListener('load',selectLayout)
+  document.querySelector('button').addEventListener('click',show)
+  scene.addEventListener('change',show)
+  openSample()
+</script>
+</body>
+</html>

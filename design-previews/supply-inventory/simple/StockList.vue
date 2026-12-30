@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
 import { Text as TText, type PrimaryTableCol } from 'tdesign-vue-next'
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions'
 import { AdminListPage, adminFeedback, type FilterValues, type ListFilter } from '@/components/foundation'
@@ -14,11 +14,17 @@ import ReceiptSites from './ReceiptSites.vue'
 import { saveReceipt, saveReceipts, type Inbound } from './receive'
 import StockDetail from './StockDetail.vue'
 import type { Section } from './detailState'
-import type { Position } from './detail'
+import { describe, type Position } from './detail'
+import { usePurchaseChange } from './purchaseChange'
+import { canIssue, listIssueKey } from '../list-issue/issue'
+import { listTransferKey } from '../list-transfer/registry'
 import { listExamples } from './listData'
 import { available, breakdown, count, locked, type Sku, type Change, type Operation } from './stock'
 import { pageFor } from './inventoryPages'
 
+const { purchase, canChange } = usePurchaseChange()
+const listIssue = inject(listIssueKey, null)
+const listTransfer = inject(listTransferKey, null)
 const products = ref(listExamples())
 const hash = ref(window.location.hash)
 const page = computed(() => pageFor(hash.value.split('/')[0]))
@@ -44,9 +50,13 @@ const filters: ListFilter[] = [
 ]
 const preview = new URLSearchParams(window.location.search)
 // The original comparison page links explicitly to the five earlier dialogs.
-const comparisonVariant = ['01','02','03','04','05'].find(id => id === preview.get('variant'))
+const comparisonVariant = import.meta.env.COMPLETE_INVENTORY
+  ? undefined
+  : ['01','02','03','04','05'].find(id => id === preview.get('variant'))
 type StockModal =
   | { p: Sku; action: '列表入库'; sample?: string }
+  | { p: Sku; action: '列表出库'; example: boolean }
+  | { p: Sku; action: '列表调拨'; example: boolean }
   | { p: Sku; action: Operation; position: Position }
 const modal = shallowRef<StockModal | null>(null)
 const resetting = ref(false)
@@ -57,6 +67,8 @@ function navigate() {
   const current=detailProduct.value
   modal.value=null
   resetting.value=false
+  openPurchaseSample()
+  openListSample()
   if (current && !previous) {
     returnToList=oldPath===page.value.path
     listOffset=window.scrollY
@@ -84,6 +96,26 @@ if(!detailProduct.value && sample && ['mixed','first','blank','address'].include
   const p=sample==='first'?rows.value.find(item=>!count(item)):rows.value[0]
   if(p) modal.value={p,action:'列表入库',sample}
 }
+function issueAt(product: Sku, example = false) {
+  if (listIssue && canIssue(product)) modal.value = { p: product, action: '列表出库', example }
+}
+function transferAt(product: Sku, example = false) {
+  if (listTransfer && canIssue(product)) modal.value = { p: product, action: '列表调拨', example }
+}
+// A bookmarked example starts on a list, never in a product's detail view.
+function openListSample() {
+  const action = spec.value
+  if (!action) return
+  const open = listTransfer && ['transfer', 'transfer-mixed'].includes(action) ? transferAt :
+    listIssue && ['issue', 'issue-mixed'].includes(action) ? issueAt : null
+  if (!open) return
+  const product = rows.value.find(canIssue)
+  const mixed = action.endsWith('-mixed')
+  window.history.replaceState(null, '', page.value.path)
+  hash.value = window.location.hash
+  if (product) open(product, mixed)
+}
+openListSample()
 function search() {
   view.value.applied = { ...view.value.draft }
   view.value.current = 1
@@ -110,7 +142,7 @@ const columns = computed<PrimaryTableCol[]>(() => [
   { colKey: 'total', title: '总库存', width: compact.value ? 62 : 74 },
   { colKey: 'locked', title: '锁定库存', width: compact.value ? 73 : 89 },
   { colKey: 'available', title: '可售库存', width: compact.value ? 73 : 89 },
-  { colKey: 'operation', title: '操作', width: compact.value ? 96 : 104, fixed: 'right' },
+  { colKey: 'operation', title: '操作', width: listTransfer ? (compact.value ? 184 : 196) : listIssue ? (compact.value ? 140 : 152) : (compact.value ? 96 : 104), fixed: 'right' },
 ])
 const table = computed(() => ({
   data: rows.value, columns: columns.value, size: compact.value ? 'small' as const : 'medium' as const,
@@ -122,8 +154,27 @@ const table = computed(() => ({
     pageSizeOptions: [10, 20, 50], total: rows.value.length },
 }))
 function operateAt(p:Sku, action:Operation, position:Position) {
-  if ((action==='出库' || action==='购买变更') && position.available<=0) return
+  if (action==='出库' && position.available<=0) return
+  if (action==='购买变更' && !canChange(position)) return
   modal.value={p,action,position}
+}
+// A review link opens the very same row action as the card. Closing returns to the distribution.
+function openPurchaseSample() {
+  const key = section.value?.match(/^change-(\d+)$/)?.[1]
+  const product = detailProduct.value
+  if (!purchase || !product || !key) return
+  const row = describe(product).positions.find(item => item.key === key)
+  if (!row) return
+  window.history.replaceState(null, '', detailHref(product))
+  hash.value = window.location.hash
+  operateAt(product, '购买变更', row)
+}
+openPurchaseSample()
+function convert(amount: number, provider: string, note: string) {
+  if (!purchase || modal.value?.action !== '购买变更') return
+  const { p, position } = modal.value
+  const change = purchase.save(p, position, amount, provider, note)
+  if (change) finished(p, change)
 }
 function receive(receipt:Inbound | Inbound[]) {
   if (!modal.value || !['列表入库','入库'].includes(modal.value.action)) return
@@ -179,6 +230,14 @@ function reset() {
               <t-space :data-actions="row.id" :break-line="compact" class="list-actions">
                 <t-link :theme="buttonTheme('view')" hover="color" :href="detailHref(row)" :data-detail="row.specId">详情</t-link>
                 <t-link :theme="buttonTheme('edit')" hover="color" href="#" @click.prevent="modal={p:row,action:'列表入库'}">入库</t-link>
+                <t-link v-if="listIssue" :theme="buttonTheme('edit')" hover="color" href="#"
+                  :data-list-issue="row.specId" aria-haspopup="dialog" :disabled="!canIssue(row)"
+                  :aria-disabled="!canIssue(row)" :title="canIssue(row) ? undefined : '暂无可出库库存'"
+                  @click.prevent="issueAt(row)">出库</t-link>
+                <t-link v-if="listTransfer" :theme="buttonTheme('edit')" hover="color" href="#"
+                  :data-list-transfer="row.specId" aria-haspopup="dialog" :disabled="!canIssue(row)"
+                  :aria-disabled="!canIssue(row)" :title="canIssue(row) ? undefined : '暂无可调拨库存'"
+                  @click.prevent="transferAt(row)">调拨</t-link>
               </t-space>
             </template>
             <template #empty>
@@ -205,8 +264,14 @@ function reset() {
     <SplitReceiptDialog v-else :product="modal.p" :sample="modal.sample ?? 'blank'"
       @save="receive" @close="modal=null"/>
   </template>
+  <component v-else-if="modal?.action==='列表出库'" :is="listIssue"
+    :product="modal.p" :example="modal.example" @close="modal=null" @done="finished"/>
+  <component v-else-if="modal?.action==='列表调拨'" :is="listTransfer"
+    :product="modal.p" :example="modal.example" @close="modal=null"/>
   <LocationReceipt v-else-if="modal?.action==='入库'" :product="modal.p" :position="modal.position"
     @save="receive" @close="modal=null"/>
+  <component v-else-if="modal?.action==='购买变更' && purchase" :is="purchase.dialog"
+    :product="modal.p" :position="modal.position" @save="convert" @close="modal=null"/>
   <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :position="modal.position"
     @close="modal=null" @done="finished"/>
   <t-dialog v-model:visible="resetting" close-on-overlay-click placement="center" header="重置体验" confirm-btn="确认重置" @confirm="reset">

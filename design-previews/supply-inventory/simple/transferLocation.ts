@@ -6,7 +6,7 @@ import { siteName, type Destination } from './receive'
 import type { Sku } from './stock'
 
 // Use the receipt directory, including places that do not yet carry this SKU.
-export function useTransferLocation(product:Sku, source:Position) {
+export function useTransferLocation(product:Sku, source?:Position) {
   const draft=reactive({place:'' as Place|'',organisation:'',site:'',regionCode:'',street:'',quantity:'',note:''})
   const partner=computed(()=>draft.place==='供应商')
   const custodian=computed(()=>partner.value?lookup(draft.organisation):undefined)
@@ -21,14 +21,14 @@ export function useTransferLocation(product:Sku, source:Position) {
   const options=computed(()=>{
     const place=draft.place
     if (!place) return []
-    const choices=Object.keys(sites.value).filter(site=>siteName(product,{
+    const choices=Object.keys(sites.value).filter(site=>!source || siteName(product,{
       place,organisation:draft.organisation,site,address:sites.value[site],
     })!==source.warehouse)
     if (custodian.value) choices.push('其他')
     return asOptions(choices)
   })
   watch(()=>draft.place,()=>{
-    const provider=source.providerKey || organisations.find(item=>item.name===source.provider)?.key
+    const provider=source?.providerKey || organisations.find(item=>item.name===source?.provider)?.key
     draft.organisation=partner.value && provider ? provider : ''
     draft.site=''
   })
@@ -56,7 +56,7 @@ export function useTransferLocation(product:Sku, source:Position) {
       if (!draft.street.trim()) errors.street='请输入详细地址'
     }
     const target=destination.value
-    if (target && (siteName(product,target)===source.warehouse ||
+    if (source && target && (siteName(product,target)===source.warehouse ||
         (manual.value && target.address.replace(/\s/g,'')===source.address.replace(/\s/g,'')))) {
       errors[manual.value?'street':'site']='调入地点不能与调出地点相同，请重新选择'
     }
