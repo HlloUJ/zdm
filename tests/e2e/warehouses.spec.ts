@@ -633,13 +633,17 @@ test('warehouse tab order and internal confirmations use the name, code or addre
   for (const [index, identifier] of ['南仓', 'B2', warehouse.address].entries()) {
     const row = main.locator('tbody tr').nth(index);
     for (const action of ['停用', '启用', '删除']) {
-      await row.getByText(action, { exact: true }).click();
+      await row.getByRole('cell').last().getByText(action, { exact: true }).click();
       await expect(dialog.locator('.t-dialog__header')).toHaveText('是否' + action + '仓库？');
       await expect(dialog.locator('.t-dialog__body')).toHaveText('是否' + action + '仓库“' + identifier + '”？');
       const confirm = dialog.getByRole('button', { name: '确认' + action, exact: true });
       await expect(confirm).toBeVisible();
-      if (action === '删除') await dialog.getByRole('button', { name: '取消' }).click();
-      else await confirm.click();
+      if (action === '删除') {
+        await dialog.getByRole('button', { name: '取消' }).click();
+      } else {
+        await confirm.click();
+        await expect(row.locator('.t-tag')).toHaveText(action);
+      }
       await expect(dialog).toHaveCount(0);
     }
   }
