@@ -20,16 +20,8 @@ class InventoryDirectory {
           .orElseThrow(() -> new OperationBlockedException("供应商已不可用，请重新选择"));
     }
 
-    Site destination(String ref, String custodian, String address) {
-      if ("other".equals(ref)) {
-        Party party = provider(custodian);
-        if (address == null || address.isBlank() || address.length() > 360) {
-          throw new IllegalArgumentException("请填写存储地点的完整地址");
-        }
-        return new Site("manual:" + custodian + ":" + address.replaceAll("\\s+", ""),
-            "供应商", custodian, party.name + " · 其他", address.strip(), "", "");
-      }
-      return sites.stream().filter(site -> site.ref.equals(ref) && !site.address.isBlank()).findFirst()
+    Site destination(String ref) {
+      return sites.stream().filter(site -> site.ref.equals(ref)).findFirst()
           .orElseThrow(() -> new OperationBlockedException("存储地点已不可用，请重新选择"));
     }
   }
@@ -67,16 +59,23 @@ class InventoryDirectory {
           CONCAT_WS('',w.region,w.address) AS address,w.manager AS contact,w.contact_phone AS phone
         FROM supply_warehouses w WHERE w.status='enabled' AND (:allData OR w.created_by_account_id=:owner)
         UNION ALL
-        SELECT CONCAT('supplier:',p.id),'供应商',CONCAT('supplier:',p.id),p.name,
-          CONCAT_WS('',p.region,p.address),p.contact_name,p.contact_phone
-        """ + suppliers + """
+        SELECT CONCAT('supplier-warehouse:',w.id),'供应商',CONCAT('supplier:',p.id),
+          COALESCE(NULLIF(w.name,''),NULLIF(w.code,''),p.name),
+          CONCAT_WS('',w.region,w.address),w.manager,w.contact_phone
+        FROM supplier_warehouses w JOIN suppliers p ON p.id=w.supplier_id
+        WHERE w.status='enabled' AND p.status='enabled' AND p.owner_scope='platform' AND p.owner_id=0
+          AND p.tenant_id IS NULL AND p.store_id IS NULL AND p.deleted_at IS NULL
+          AND (:allData OR (w.created_by_account_id=:owner AND p.created_by_account_id=:owner))
         UNION ALL
         SELECT CONCAT('store:',s.id),IF(s.type='cityPartner','装点猫门店','供应商'),
           CONCAT('tenant:',b.id),s.name,COALESCE(NULLIF(s.address,''),CONCAT_WS('',s.region,s.detail_address)),
           COALESCE(s.manager,''),''
         """ + tenants + """
         JOIN stores s ON s.tenant_id=t.id AND s.type=b.business_type AND s.status='enabled'
-        """ + eligible + " AND (:allData OR s.created_by_account_id=:owner) ORDER BY name,ref", params,
+        """ + eligible + """
+          AND s.type IN ('cityPartner','finishedSupplier')
+          AND (:allData OR s.created_by_account_id=:owner) ORDER BY name,ref
+        """, params,
         (r, i) -> new Site(r.getString(1), r.getString(2), r.getString(3), r.getString(4),
             r.getString(5), r.getString(6), r.getString(7)));
     return new Options(sites, parties);

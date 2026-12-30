@@ -238,6 +238,118 @@ class SupplyInventoryApiTest extends SpringContainerTestSupport {
     mvc.perform(get(API + kind)).andExpect(status().isForbidden());
     synced(kind,0,0);
   }
+  @ParameterizedTest @ValueSource(strings={"finished","accessory"})
+  void dispatchCapsEveryOpeningBalanceAcrossRoutesAndKeepsPurchaseIdentity(String kind) throws Exception {
+    setup(kind);
+    save(kind, RECEIPT).andExpect(status().isOk());
+    long paid = position(kind, "");
+    long unpaid = position(kind, "supplier:98003");
+    long north = jdbc.queryForObject("""
+        SELECT id FROM supply_inventory_balances
+        WHERE product_kind=? AND sku_id=98001 AND site_ref='warehouse:98002'
+        """, Long.class, kind);
+    jdbc.update("INSERT INTO supply_inventory_holds(balance_id,order_no,order_store,responsible,phone,quantity)"
+        + " VALUES(?,'XS88','泉州旗舰店','负责人','10000000001',2)", paid);
+    jdbc.update("INSERT INTO supply_warehouses(id,name,code,address,created_by_account_id)"
+        + " VALUES(98004,'西仓','inv-w','',1)");
+    long start = revision(kind);
+    String transfer = """
+        {"revision":%d,"action":"调拨","lines":[
+          {"balanceId":%d,"siteRef":"warehouse:98002","quantity":3,"note":"南发"},
+          {"balanceId":%d,"siteRef":"warehouse:98004","quantity":2,"note":"南发"},
+          {"balanceId":%d,"siteRef":"warehouse:98002","quantity":2,"note":"南发"},
+          {"balanceId":%d,"siteRef":"warehouse:98001","quantity":1,"note":"北发"}]}
+        """.formatted(start, paid, paid, unpaid, north);
+    for (String bad : List.of(
+        transfer.replace("98004\",\"quantity\":2", "98004\",\"quantity\":3"),
+        transfer.replace("98004", "98002"),
+        transfer.replace("98004", "98001"),
+        transfer.replace("98004", "99999"),
+        transfer.replace("quantity\":1", "quantity\":2"),
+        transfer.replace("quantity\":1", "quantity\":1.5"))) {
+      save(kind, bad).andExpect(status().isBadRequest());
+    }
+    assertThat(revision(kind)).isEqualTo(start);
+    allocation(paid, 7, 2);
+    allocation(north, 1, 0);
+    save(kind, transfer).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(10))
+        .andExpect(jsonPath("$.data.available").value(8));
+    save(kind, transfer).andExpect(status().isBadRequest());
+    allocation(paid, 3, 2);
+    allocation(unpaid, 0, 0);
+    allocation(north, 3, 0);
+    long moved = jdbc.queryForObject("""
+        SELECT id FROM supply_inventory_balances WHERE site_ref='warehouse:98002'
+          AND product_kind=? AND sku_id=98001 AND provider_ref='supplier:98003'
+        """, Long.class, kind);
+    allocation(moved, 2, 0);
+    synced(kind,10,10);
+    mvc.perform(get(API + kind + "/98001/history").param("action","调拨"))
+        .andExpect(jsonPath("$.data.total").value(4)).andExpect(jsonPath("$.data.records[0].note").value("北发"))
+        .andExpect(jsonPath("$.data.records[1].provider").value("测试工厂"));
+    String issue = """
+        {"revision":%d,"action":"出库","lines":[
+          {"balanceId":%d,"quantity":1,"note":"南门"},
+          {"balanceId":%d,"quantity":2,"note":"北门"},
+          {"balanceId":%d,"quantity":1,"note":"北门"}]}
+        """.formatted(revision(kind), paid, moved, north);
+    save(kind, issue.replace("quantity\":2","quantity\":3")).andExpect(status().isBadRequest());
+    save(kind, issue.replace("balanceId\":" + north + ",", "balanceId\":" + moved + ","))
+        .andExpect(status().isBadRequest());
+    allocation(paid,3,2);
+    save(kind,issue).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(6))
+        .andExpect(jsonPath("$.data.available").value(4));
+    allocation(paid,2,2);
+    allocation(moved,0,0);
+    allocation(north,2,0);
+    synced(kind,6,6);
+  }
+
+  @ParameterizedTest @ValueSource(strings={"finished","accessory"})
+  void pickerUsesActiveScopedSitesInsteadOfSupplierProfileOrUserInput(String kind) throws Exception {
+    setup(kind);
+    jdbc.update("""
+        INSERT INTO supplier_warehouses(id,supplier_id,name,region_code,region,address,status,created_by_account_id)
+        VALUES (98010,98003,'一库','350500','泉州','南路','enabled',1),
+               (98011,98003,'二库','350500','泉州','北路','enabled',1),
+               (98012,98003,'三库','350500','泉州','东路','disabled',1),
+               (98013,98003,'四库','350500','泉州','西路','enabled',2)
+        """);
+    jdbc.update("INSERT INTO accounts(id,phone,display_name,status) VALUES(98020,'15926629885','测试单位','enabled')");
+    jdbc.update("INSERT INTO tenants(id,account_id,status,business_types,created_by_account_id)"
+        + " VALUES(98020,98020,'enabled','cityPartner,finishedSupplier,slabSupplier',1)");
+    jdbc.update("INSERT INTO tenant_businesses(tenant_id,business_type) VALUES"
+        + "(98020,'cityPartner'),(98020,'finishedSupplier'),(98020,'slabSupplier')");
+    jdbc.update("""
+        INSERT INTO stores(id,tenant_id,name,type,status,created_by_account_id) VALUES
+        (98021,98020,'合伙人门店','cityPartner','enabled',1),(98022,98020,'内部供应商','finishedSupplier','enabled',1),
+        (98023,98020,'大板','slabSupplier','enabled',1),(98024,98020,'停用','cityPartner','disabled',1)
+        """);
+    String url = API + kind + "/98001";
+    for (String receipt : List.of("true","false")) {
+      mvc.perform(get(url).param("receipt",receipt)).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.directory.sites[*].ref").value(org.hamcrest.Matchers.hasItems(
+              "store:98021","store:98022","supplier-warehouse:98010","supplier-warehouse:98011")))
+          .andExpect(jsonPath("$.data.directory.sites[*].address").value(org.hamcrest.Matchers.hasItem("泉州北路")));
+    }
+    jdbc.update("UPDATE tenant_businesses SET status='disabled' WHERE tenant_id=98020 AND business_type='cityPartner'");
+    String body = """
+        {"revision":0,"action":"入库","lines":[{"siteRef":"%s","purchased":true,"quantity":2}]}
+        """;
+    for (String ref : List.of("other","manual:xx","supplier:98003","supplier-warehouse:98012",
+        "supplier-warehouse:98013","store:98021","store:98023","store:98024")) {
+      save(kind, body.formatted(ref)).andExpect(status().isBadRequest());
+    }
+    save(kind, body.formatted("warehouse:98001").replace("\"quantity\"", "\"address\":\"伪造\",\"quantity\""))
+        .andExpect(status().isBadRequest());
+    jdbc.update("UPDATE suppliers SET status='disabled' WHERE id=98003");
+    save(kind, body.formatted("supplier-warehouse:98011")).andExpect(status().isBadRequest());
+    jdbc.update("UPDATE suppliers SET status='enabled' WHERE id=98003");
+    save(kind, body.formatted("supplier-warehouse:98011")).andExpect(status().isOk());
+    assertThat(jdbc.queryForObject("SELECT site_address FROM supply_inventory_balances WHERE product_kind=?"
+        + " AND sku_id=98001 AND site_ref='supplier-warehouse:98011'",String.class,kind)).isEqualTo("泉州北路");
+  }
+
   private long position(String kind, String supplier) {
     return jdbc.queryForObject("""
         SELECT id FROM supply_inventory_balances

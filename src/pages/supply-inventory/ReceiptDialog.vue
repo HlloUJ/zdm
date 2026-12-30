@@ -6,7 +6,7 @@ import { AdminFormDialog } from '@/components/foundation'
 import { guardPositivePaste, guardQuantity } from './positiveQuantity'
 import { rejectFormSubmission } from '@/utils/submitValidation'
 import Product from './Product.vue'
-import NewSite from './inbound/NewSite.vue'
+import Picker from './picker/Picker.vue'
 import OrganisationSelect from './OrganisationSelect.vue'
 import { directoryKey } from './locations'
 import { inventoryKey, type Sku } from './stock'
@@ -21,7 +21,8 @@ const { rows, active, notes, needsQuantity, used, paid, unpaid, base, sum, overf
   useDirectReceipt(props.product)
 provide(directoryKey,props.product.directory)
 const {lookup}=props.product.directory
-const adding = ref(false)
+const adding = ref(!rows.value.length)
+const excluded = computed(()=>new Set(rows.value.map(row=>row.added?.ref ?? props.product.sites[row.name].ref)))
 const attempted = ref(false)
 const list = ref<HTMLElement>()
 const panel = ref<HTMLElement>()
@@ -31,10 +32,10 @@ const locations = computed(() => [
 ])
 const current = computed(() => rows.value.find(row => row.id === active.value))
 const needsProvider = (row: ReceiptRow) => quantity(row.unpaid) > 0 && !lookup(row.provider)
-function problem(row: ReceiptRow) {
+function problem(row: ReceiptRow, checkProvider=true) {
   if (needsQuantity(row)) return '待填入库数量'
   if (invalid(row.paid) || invalid(row.unpaid)) return '请核对数量'
-  if (needsProvider(row)) return '待选供应商'
+  if (checkProvider && needsProvider(row)) return '待选供应商'
   return ''
 }
 const firstProblem = computed(() => locations.value.find(row => problem(row)))
@@ -46,6 +47,10 @@ const quantityError = computed(() => {
   if (attempted.value && !used.value.length && !firstProblem.value) return '请至少填写一处入库数量'
   return ''
 })
+
+const hasSiteError = (row: ReceiptRow) => !!problem(row, attempted.value)
+const saveDisabled = computed(() => overflow.value || (attempted.value && !used.value.length) ||
+  locations.value.some(hasSiteError))
 
 function activeButton() {
   return list.value?.querySelector<HTMLButtonElement>('[aria-current="true"]')
@@ -74,8 +79,8 @@ function move(event: KeyboardEvent, row: ReceiptRow) {
   const next = locations.value[index + (event.key === 'ArrowDown' ? 1 : -1)]
   if (next) select(next).then(() => activeButton()?.focus())
 }
-function finishAdd(destination: Destination) {
-  add(destination)
+function finishAdd(destinations: Destination[]) {
+  for (const destination of destinations) add(destination)
   adding.value = false
   attempted.value = false
   nextTick(() => panel.value?.querySelector<HTMLInputElement>('[data-qty=paid] input')?.focus())
@@ -87,6 +92,7 @@ function focusLocation() {
   })
 }
 function closeAdd() {
+  if (!rows.value.length) return emit('close')
   adding.value = false
   focusLocation()
 }
@@ -94,7 +100,8 @@ function remove(row: ReceiptRow) {
   if (!row.added) return
   const index = locations.value.indexOf(row)
   discard(row)
-  if (locations.value.length) active.value = locations.value[Math.min(index, locations.value.length - 1)].id
+  if (!locations.value.length) { adding.value=true; return }
+  active.value = locations.value[Math.min(index, locations.value.length - 1)].id
   focusLocation()
 }
 async function submit() {
@@ -115,8 +122,8 @@ async function submit() {
 </script>
 
 <template>
-  <NewSite v-if="adding" :product="product" :rows="rows" @add="finishAdd" @close="closeAdd"/>
-  <AdminFormDialog v-else :visible="true" header="入库" :data="notes" confirm-function="save" :confirm-btn="{loading:saving, disabled: !rows.length}"
+  <Picker v-if="adding" receipt :directory="product.directory" :excluded="excluded" @add="finishAdd" @close="closeAdd"/>
+  <AdminFormDialog v-else :visible="true" header="入库" :data="notes" confirm-function="save" :confirm-btn="{loading:saving, disabled: saveDisabled}"
     :confirmation="{kind:'form',mode:'edit'}" close-on-overlay-click
     width="min(1016px,94vw)" :dialog-style="{display:'flex',flexDirection:'column',maxHeight:'calc(100dvh - 96px)'}"
     dialog-class-name="inventory-dialog receipt-dialog split-dialog" form-layout="custom"
@@ -135,7 +142,7 @@ async function submit() {
           <div class="browser-heading">
             <h3>存储地点<span class="site-count">{{ rows.length }} 处</span></h3>
             <t-link theme="primary" hover="color" data-add-site href="#" @click.prevent="adding = true">
-              <template #prefix-icon><AddIcon/></template>新增地点
+              <template #prefix-icon><AddIcon/></template>添加存储地点
             </t-link>
           </div>
           <div ref="list" class="site-options" role="group" aria-label="选择存储地点">
@@ -151,7 +158,7 @@ async function submit() {
               </span>
               <span class="option-meta">
                 <span>当前库存 {{ row.total }} {{ product.unit }}</span>
-                <span v-if="problem(row)" class="pending" :class="{invalid: attempted || invalid(row.paid) || invalid(row.unpaid)}">
+                <span v-if="problem(row)" class="pending" :class="{invalid: hasSiteError(row)}">
                   <ErrorTriangleFilledIcon/>{{ problem(row) }}
                 </span>
               </span>
@@ -172,7 +179,7 @@ async function submit() {
                     </t-button>
                   </t-tooltip>
                 </div>
-                <div class="site-address"><LocationIcon/><span>{{ current.address }}</span></div>
+                <div class="site-address"><LocationIcon/><span>{{ current.address || '暂未登记地址' }}</span></div>
               </div>
               <div class="local-stock">
                 <span>{{ increase(current) && !overflow ? '入库前后库存' : '当前库存' }}</span>
@@ -217,7 +224,6 @@ async function submit() {
               </label>
             </div>
           </div>
-          <t-empty v-else class="entry-empty" title="请先新增地点，再填写入库数量"/>
         </section>
       </div>
       <div class="batch">

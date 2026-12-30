@@ -129,8 +129,6 @@
   .detail-identity { padding-block:var(--td-comp-paddingTB-m); }
 }
 
-.inbound-new .t-dialog__body {min-height:0;overflow:auto}
-.inbound-new .t-space-item {min-width:0}
 .direct {
   --ink:var(--td-text-color-primary);
   --muted:var(--td-text-color-secondary);

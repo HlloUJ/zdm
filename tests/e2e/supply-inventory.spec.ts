@@ -41,9 +41,18 @@ async function openInventory(page: Page, kind: 'finished' | 'accessory',
     id: index + 1, skuId: 101, site, provider: unpaid && !index ? '测试工厂' : '',
     providerKey: unpaid && !index ? 'supplier:1' : '', quantity: index ? 2 : 8, locked: index ? 0 : 2,
   }));
+  const more = [
+    { ...sites[0],ref:'warehouse:3',name:'备货仓',address:'' },
+    { ...sites[0],ref:'store:1',place:'装点猫门店',name:'合伙门店',custodian:'tenant:1' },
+    { ...sites[0],ref:'store:2',place:'供应商',name:'成品仓',custodian:'tenant:2' },
+    { ...sites[0],ref:'supplier-warehouse:1',place:'供应商',name:'测试一库',custodian:'supplier:1' },
+    { ...sites[0],ref:'supplier-warehouse:2',place:'供应商',name:'测试二库',custodian:'supplier:1' },
+  ]
+  const catalog = [...sites,...more]
   const snapshot = {
     products: { records: [{ id: 101, productId: 55, name: '测试商品', label: '白', photo: null, revision: 7 }], total: 1, page: 1 },
-    photos: {}, balances, directory: { sites, parties: [{key:'supplier:1',name:'测试工厂',type:'供应商'}] },
+    photos: {}, balances, directory: { sites:catalog, parties: [{key:'supplier:1',name:'测试工厂',type:'供应商'},
+      {key:'tenant:1',name:'合伙公司',type:'城市合伙人门店'}, {key:'tenant:2',name:'工艺公司',type:'成品现货供应商'}] },
     holds: first ? [] : [{ balanceId: 1, number: 'XS000001', store: '泉州旗舰店', responsible: '林晓', phone: '100 0000 0000', quantity: 2 }],
   };
   await page.route('**/api/admin/supply-inventory/' + kind + '**', route => {
@@ -73,14 +82,19 @@ async function openInventory(page: Page, kind: 'finished' | 'accessory',
       const body = request.postDataJSON();
       writes.push(body);
       for (const line of body.lines) {
-        if (first && !balances.some(b => b.site.ref === line.siteRef)) {
-          const site = sites.find(item => item.ref === line.siteRef)!;
+        if (line.siteRef && !balances.some(b => b.site.ref === line.siteRef)) {
+          const site = catalog.find(item => item.ref === line.siteRef)!;
           balances.push({ id: balances.length + 1, skuId: 101, site, provider: '', providerKey: '', quantity: 0, locked: 0 });
         }
-        const balance = balances.find(b => b.id === line.balanceId || b.site.ref === line.siteRef)!;
+        const balance = balances.find(b => line.balanceId ? b.id === line.balanceId : b.site.ref === line.siteRef)!;
         if (body.action === '购买变更') {
           balance.providerKey = line.providerKey;
           balance.provider = line.providerKey ? '测试工厂' : '';
+          continue;
+        }
+        if (body.action === '出库' || body.action === '调拨') {
+          balance.quantity -= line.quantity;
+          if (body.action === '调拨') balances.find(b => b.site.ref === line.siteRef)!.quantity += line.quantity;
           continue;
         }
         balance.quantity = body.action === '盘点' ? line.quantity : balance.quantity + line.quantity;
@@ -147,29 +161,26 @@ for (const kind of ['finished', 'accessory'] as const) {
     await page.locator('[data-back-to-list]').click();
     await page.locator('[data-actions="101"]').getByText('入库').click();
     const dialog = page.locator('.split-dialog');
-    const add = dialog.locator('[data-add-site]');
     const save = dialog.getByRole('button', { name: '确认保存' });
-    const empty = dialog.getByText('请先新增地点，再填写入库数量');
-    await expect(empty).toBeVisible();
-    await expect(save).toBeDisabled();
+    const picker = page.locator('.target-dialog');
+    await expect(picker.getByText('选择存储地点', { exact:true })).toBeVisible();
+    await expect(picker.getByRole('button', {name:'确认选择'})).toBeDisabled();
     await expect(dialog.locator('[data-qty]')).toHaveCount(0);
-    await add.click();
-    await page.locator('.inbound-new').getByRole('button', { name: '取消' }).click();
-    await expect(empty).toBeVisible();
+    await picker.getByRole('button', { name: '取消' }).click();
+    await expect(picker).toHaveCount(0);
+    expect(writes).toEqual([]);
+    await page.locator('[data-actions="101"]').getByText('入库').click();
     async function addSite(name: string) {
-      await add.click();
-      const form = page.locator('.inbound-new');
-      await form.getByText('装点猫仓库', { exact: true }).click();
-      await form.locator('[data-site] input').click();
-      await page.locator('.t-select-option:visible').getByText(name, { exact: true }).click();
-      await form.getByRole('button', { name: '确认新增' }).click();
+      await picker.getByRole('tab', {name:'平台仓库'}).click();
+      await picker.locator('[data-site="'+name+'"] button').click();
+      await picker.getByRole('button', { name: '确认选择' }).click();
       await expect(dialog.locator('[data-active-site]')).toHaveAttribute('data-active-site', name);
     }
     await addSite('周转仓');
     await dialog.locator('[data-qty="paid"] input').fill('7');
     await dialog.locator('[data-remove-site]').click();
-    await expect(empty).toBeVisible();
-    await expect(save).toBeDisabled();
+    await expect(picker).toBeVisible();
+    await expect(picker.getByRole('button', {name:'确认选择'})).toBeDisabled();
     expect(writes).toEqual([]);
     await addSite('中心仓');
     await dialog.locator('[data-qty="paid"] input').fill('3');
@@ -196,7 +207,8 @@ test('多地点入库逐处校验备注和数量，合并提交后刷新库存',
   await page.locator('[data-location="周转仓"]').click();
   await page.locator('[data-qty="paid"] input').fill('4');
   const save = page.getByRole('button', { name: '确认保存', exact: true });
-  await save.click();
+  await expect(save).toBeDisabled();
+  await page.locator('[data-location="中心仓"]').click();
   await expect(page.locator('[data-active-site="中心仓"]')).toContainText('请至少填写一项入库数量');
   expect(writes).toEqual([]);
   await page.locator('[data-qty="paid"] input').fill('3');
@@ -295,3 +307,106 @@ for (const [kind, wasPaid] of [['finished', false], ['accessory', true]] as cons
     await expect(page.locator('[data-stock-flow] span')).toHaveText(['8', '8']);
   });
 }
+
+test('入库共用四类地点，按单位过滤，跨分类保留选择，缺地址可直接选', async ({page})=>{
+  const writes=await openInventory(page,'finished');
+  await page.locator('[data-actions="101"]').getByText('入库').click();
+  await page.locator('[data-qty="paid"] input').fill('2');
+  await page.getByText('添加存储地点',{exact:true}).click();
+  const picker=page.locator('.target-dialog');
+  await expect(picker.locator('[data-site]')).toHaveCount(5);
+  await picker.getByRole('tab',{name:'合伙人门店'}).click();
+  await expect(picker.locator('[data-site]')).toHaveCount(1);
+  await picker.getByRole('tab',{name:'内部供应商'}).click();
+  await expect(picker.locator('[data-site]')).toContainText('工艺公司');
+  await picker.getByRole('tab',{name:'外部供应商'}).click();
+  const search=picker.getByPlaceholder('请输入地点名称/所属单位/地址');
+  await search.fill('测试工厂');
+  await expect(picker.locator('[data-site]')).toHaveCount(2);
+  await picker.locator('[data-site="测试二库"] button').click();
+  await search.clear();
+  await picker.getByRole('tab',{name:'平台仓库'}).click();
+  await picker.getByRole('button',{name:/备货仓.*暂未登记地址/}).click();
+  await expect(picker.locator('[data-picked]').first()).toHaveAttribute('data-picked','备货仓');
+  await picker.getByRole('button',{name:'确认选择'}).click();
+  await expect(page.locator('[data-active-site="备货仓"]')).toContainText('暂未登记地址');
+  await page.locator('[data-qty="paid"] input').fill('1');
+  await page.getByRole('button',{name:'确认保存'}).click();
+  await expect(page.locator('[data-total="101"]')).toHaveText('13');
+  expect(writes).toEqual([{action:'入库',revision:7,lines:[
+    {siteRef:'warehouse:1',purchased:true,quantity:2,note:'',providerKey:''},
+    {siteRef:'warehouse:3',purchased:true,quantity:1,note:'',providerKey:''},
+  ]}]);
+});
+
+test('列表跨地点出库区分购买状态，不能动用锁定数量', async ({page})=>{
+  const writes=await openInventory(page,'accessory',{unpaid:true});
+  await page.locator('[data-list-issue="101"]').click();
+  const dialog=page.locator('.list-issue-dialog');
+  const send=dialog.getByRole('button',{name:'确认出库'});
+  const amount=dialog.locator('[data-source] input');
+  await checkPositiveQuantity(amount);
+  await amount.fill('7');
+  await expect(send).toBeDisabled();
+  await expect(dialog.getByText('超过可出库数量')).toBeVisible();
+  await amount.fill('6');
+  await dialog.locator('textarea').fill('未购买');
+  await dialog.locator('[data-location="周转仓"]').click();
+  await amount.fill('2');
+  await expect(dialog.locator('[data-after]')).toHaveText('2');
+  await send.click();
+  await expect(page.locator('[data-available="101"]')).toHaveText('0');
+  for (const action of ['issue','transfer']) {
+    await expect(page.locator('[data-list-'+action+'="101"]')).toHaveAttribute('aria-disabled','true');
+  }
+  expect(writes).toEqual([{revision:7,action:'出库',lines:[
+    {balanceId:1,quantity:6,note:'未购买'},{balanceId:2,quantity:2,note:''},
+  ]}]);
+});
+
+test('列表调拨跨来源校验、修正、取消确认和两地互调', async ({page})=>{
+  const writes=await openInventory(page,'finished');
+  await page.locator('[data-list-transfer="101"]').click();
+  const dialog=page.locator('.allocation-dialog');
+  const picker=page.locator('.target-dialog');
+  const next=dialog.getByRole('button',{name:'调拨',exact:true});
+  async function select(from:string,...sites:string[]) {
+    await dialog.locator('[data-origin="'+from+'"]').click();
+    await dialog.locator('[data-add-target]').click();
+    await expect(picker.getByText('选择调入地点',{exact:true})).toBeVisible();
+    await expect(picker.locator('[data-site="'+from+'"]')).toHaveCount(0);
+    for(const name of sites) await picker.locator('[data-site="'+name+'"] button').click();
+    await picker.getByRole('button',{name:'确认选择'}).click();
+  }
+  await select('中心仓','周转仓','备货仓');
+  const amounts=dialog.locator('[data-drop] input');
+  await checkPositiveQuantity(amounts.first());
+  await amounts.last().fill('4');
+  await amounts.first().fill('3');
+  await expect(next).toBeDisabled();
+  await expect(amounts.first()).toHaveAttribute('aria-invalid','true');
+  await amounts.first().clear();
+  await select('周转仓','中心仓');
+  await amounts.first().fill('1');
+  await next.click();
+  await expect(dialog.locator('[data-origin="中心仓"]')).toContainText('待填数量');
+  await expect(amounts.first()).toBeFocused();
+  await amounts.first().fill('2');
+  await next.click();
+  const review=page.locator('[data-review]');
+  await expect(review.locator('[data-source]')).toHaveCount(2);
+  await expect(review.locator('[data-out]')).toHaveText(['6','1']);
+  await expect(review.locator('[data-amount]')).toHaveText(['4','2','1']);
+  await page.getByRole('button',{name:'取消',exact:true}).click();
+  await expect(amounts.first()).toHaveValue('2');
+  expect(writes).toEqual([]);
+  await next.click();
+  await page.getByRole('button',{name:'确认调拨'}).click();
+  await expect(review).toHaveCount(0);
+  expect(writes).toEqual([{revision:7,action:'调拨',lines:[
+    {balanceId:1,siteRef:'warehouse:2',quantity:4,note:''},
+    {balanceId:1,siteRef:'warehouse:3',quantity:2,note:''},
+    {balanceId:2,siteRef:'warehouse:1',quantity:1,note:''},
+  ]}]);
+  await expect(page.locator('[data-total="101"]')).toHaveText('10');
+});

@@ -32,14 +32,14 @@ export function toSku(data:Snapshot, product:InventoryProduct, kind:InventoryKin
   const names = new Map<string,string>()
   for (const b of data.balances) {
     if (b.skuId !== product.id) continue
-    const {site}=b
+    const site=directory.byRef.get(b.site.ref) ?? b.site
     let name=names.get(site.ref)
     if (!name) {
       name=site.name
       for (let i=2; sites[name]; i++) name=site.name+' '+i
       names.set(site.ref,name)
       warehouses.push(name)
-      sites[name]={...site,organisation:site.custodian,site:site.ref.startsWith('manual:')?'其他':site.name}
+      sites[name]={...site,organisation:site.custodian,site:site.name}
     }
     bins.push({id:b.id,warehouse:name,stockType:b.providerKey?external:own,provider:b.provider,
       providerKey:b.providerKey,quantity:b.quantity,locked:b.locked})

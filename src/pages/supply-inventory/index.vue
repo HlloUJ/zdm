@@ -14,17 +14,20 @@ import { getLoginUser } from '@/services/auth'
 import { hasPermission } from '@/services/adminPermissions'
 import { inventoryLinks, type InventoryKind } from '@/services/supplyInventoryPages'
 import { listInventory, inventoryDetail, changeInventory, type Action, type InventoryLine } from '@/services/supplyInventory'
+import './inventory.css'
 import Product from './Product.vue'
 import PurchaseDialog from './PurchaseDialog.vue'
 import StockOperation from './StockOperation.vue'
 import LocationReceipt from './LocationReceipt.vue'
 import ReceiptDialog from './ReceiptDialog.vue'
+import IssueDialog from './issue/IssueDialog.vue'
+import AllocationDialog from './allocation/AllocationDialog.vue'
+import { canIssue } from './issue/issue'
 import { receiptLine, type Inbound } from './receive'
 import StockDetail from './StockDetail.vue'
 import type { Section } from './detailState'
 import type { Position } from './detail'
 import { available, breakdown, count, locked, toSku, inventoryKey, type Sku, type Operation } from './stock'
-import './inventory.css'
 
 const props=defineProps<{kind:InventoryKind;permissionPrefix:string}>()
 const router=useRouter()
@@ -42,7 +45,8 @@ const loading=ref(false)
 const tableLoading=useDelayedLoading(()=>loading.value)
 const saving=ref(false)
 const detailProduct=shallowRef<Sku>()
-type Modal = {p:Sku;action:'列表入库'} | {p:Sku;action:Operation;position:Position}
+type ListAction = '列表入库' | '列表出库' | '列表调拨'
+type Modal = {p:Sku;action:ListAction} | {p:Sku;action:Operation;position:Position}
 const modal=shallowRef<Modal|null>(null)
 const href=(p:Sku)=>router.resolve({path:page.value.path,query:{sku:p.specId,tab:'locations'}}).href
 
@@ -58,7 +62,7 @@ function closeDetail() {
   else void router.replace(page.value.path)
 }
 let reader:AbortController|undefined
-async function load(receipt?:Sku) {
+async function load(row?:Sku, action:ListAction='列表入库') {
   reader?.abort()
   const request=reader=new AbortController()
   const {signal}=request
@@ -66,11 +70,18 @@ async function load(receipt?:Sku) {
   const kind=props.kind
   loading.value=true
   try {
-    if (spec.value || receipt) {
-      const data=await inventoryDetail(kind,receipt?.id??spec.value,!!receipt,signal)
+    if (spec.value || row) {
+      const data=await inventoryDetail(kind,row?.id??spec.value,!!row && action==='列表入库',signal)
       if (signal.aborted) return
       const p=toSku(data,data.products.records[0],kind)
-      if(receipt) modal.value={p,action:'列表入库'}
+      if (row) {
+        if (action!=='列表入库' && !canIssue(p)) {
+          adminFeedback.warning('库存已变化，暂无可售库存')
+          await load()
+          return
+        }
+        modal.value={p,action}
+      }
       else detailProduct.value=p
     } else {
       const data=await listInventory(kind,state.keyword.trim(),state.current,state.pageSize,signal)
@@ -127,7 +138,7 @@ const columns = computed<PrimaryTableCol[]>(() => [
   { colKey: 'total', title: '总库存', width: compact.value ? 62 : 74 },
   { colKey: 'locked', title: '锁定库存', width: compact.value ? 73 : 89 },
   { colKey: 'available', title: '可售库存', width: compact.value ? 73 : 89 },
-  { colKey: 'operation', title: '操作', width: compact.value ? 96 : 104, fixed: 'right' },
+  { colKey: 'operation', title: '操作', width: compact.value ? 184 : 196, fixed: 'right' },
 ])
 const table = computed(() => ({
   data: rows.value, loading: tableLoading.value, disableDataPage: true, columns: columns.value, size: compact.value ? 'small' as const : 'medium' as const,
@@ -217,6 +228,14 @@ provide(inventoryKey,{can,save,saving})
                   <t-space :data-actions="row.id" :break-line="compact" class="list-actions">
                     <t-link :theme="buttonTheme('view')" hover="color" v-if="can('detail')" :href="href(row)" @click.prevent="detail(row)" :data-detail="row.specId">详情</t-link>
                     <t-link :theme="buttonTheme('edit')" hover="color" href="#" v-if="can('inbound')" @click.prevent="load(row)">入库</t-link>
+                    <t-link v-if="can('detail') && can('outbound')" :theme="buttonTheme('edit')" hover="color" href="#"
+                      :data-list-issue="row.specId" aria-haspopup="dialog" :disabled="!canIssue(row)" :aria-disabled="!canIssue(row)"
+                      :title="canIssue(row) ? undefined : '暂无可出库库存'"
+                      @click.prevent="canIssue(row) && load(row,'列表出库')">出库</t-link>
+                    <t-link v-if="can('detail') && can('transfer')" :theme="buttonTheme('edit')" hover="color" href="#"
+                      :data-list-transfer="row.specId" aria-haspopup="dialog" :disabled="!canIssue(row)" :aria-disabled="!canIssue(row)"
+                      :title="canIssue(row) ? undefined : '暂无可调拨库存'"
+                      @click.prevent="canIssue(row) && load(row,'列表调拨')">调拨</t-link>
                   </t-space>
                 </template>
                 <template #empty>
@@ -235,10 +254,12 @@ provide(inventoryKey,{can,save,saving})
     </div>
   </div>
   <ReceiptDialog v-if="modal?.action==='列表入库'" :product="modal.p" @save="receive" @close="closeModal"/>
+  <IssueDialog v-else-if="modal?.action==='列表出库'" :product="modal.p" @close="closeModal"/>
+  <AllocationDialog v-else-if="modal?.action==='列表调拨'" :product="modal.p" @close="closeModal"/>
   <LocationReceipt v-else-if="modal?.action==='入库'" :product="modal.p" :position="modal.position"
     @save="receive" @close="closeModal"/>
   <PurchaseDialog v-else-if="modal?.action==='购买变更'" :product="modal.p" :position="modal.position" @close="closeModal"/>
-  <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :position="modal.position" @close="closeModal"/>
+  <StockOperation v-else-if="modal && 'position' in modal" :action="modal.action" :p="modal.p" :position="modal.position" @close="closeModal"/>
 </template>
 
 <style scoped>

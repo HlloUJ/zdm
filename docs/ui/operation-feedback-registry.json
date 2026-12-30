@@ -911,7 +911,7 @@
       "actions": {}
     },
     "src/pages/supply-inventory/ReceiptDialog.vue": {
-      "script": "a29ee7bc1c200ba394502bcbcc1ba42341d4b30bba482746a90b650150109620",
+      "script": "ad95e97c917c1717d77775416908445e84b07f52c7e2b3c931d7fc3621397607",
       "actions": {
         "add → finishAdd": "form",
         "click → adding = true": "view",
@@ -962,7 +962,7 @@
       }
     },
     "src/pages/supply-inventory/TransferPreview.vue": {
-      "script": "fbe94d8b35bdf3fc82a22e3b2d160a5c599937073cb9071073ef01acf030c835",
+      "script": "cf421db91e676c6690621e8d1be893e4197cdec746fba75c2d2391437a212489",
       "actions": {
         "cancel → confirming=false": "form",
         "close → confirming=false": "form",
@@ -972,20 +972,13 @@
         "input → guardQuantity($event,draft.quantity)": "form"
       }
     },
-    "src/pages/supply-inventory/inbound/NewSite.vue": {
-      "script": "620840e4e4430b361d40423aa5b3f9da2d489295043e986f97a4b9401d487edc",
-      "actions": {
-        "change → resetSite()": "form",
-        "close → emit('close')": "view",
-        "confirm → submit": "form",
-        "update:model-value → resetSite": "form"
-      }
-    },
     "src/pages/supply-inventory/index.vue": {
-      "script": "8360b623a5536ae016e43f404034a026de6a870d1f9d288bce6ec060e7d52cca",
+      "script": "3edffcdccccb73e1ca58ff2c835853123129143c0d6b2468d220aa37f96a5ae3",
       "actions": {
         "change → changeSection": "view",
         "change → search": "query",
+        "click → canIssue(row) && load(row,'列表出库')": "view",
+        "click → canIssue(row) && load(row,'列表调拨')": "view",
         "click → detail(row)": "view",
         "click → load(row)": "view",
         "click → search('')": "query",
@@ -2480,6 +2473,102 @@
         "preview → preview = $event": "view",
         "update:visible → v => { if (!v) preview = undefined }": "view"
       }
+    },
+    "src/pages/supply-inventory/allocation/AddTarget.vue": {
+      "script": "09d9e30a88b82a5d8c8c6c26ef96992ee18e04d2bf97ea08c29b18b7478c2895",
+      "actions": {
+        "click → b.openTarget()": "view"
+      }
+    },
+    "src/pages/supply-inventory/allocation/AllocationDialog.vue": {
+      "script": "7461a44f20788e0cd1352e58b67ddd32ad2cafd6f77a96344b3fa8a3f0b31f4e",
+      "actions": {
+        "add → finishTarget": "form",
+        "cancel → back": "view",
+        "close → b.addingFrom=undefined": "view",
+        "close → back": "view",
+        "close → emit('close')": "view",
+        "confirm → finish": "@transaction",
+        "confirm → next": "form",
+        "select → selectOrigin": "view"
+      }
+    },
+    "src/pages/supply-inventory/allocation/Amount.vue": {
+      "script": "a6eb868006c30328320387a66ef654f9b1c31c655527468446f64d38811b58a0",
+      "actions": {
+        "clear → clear": "form",
+        "compositionend → guardQuantity($event,model)": "form",
+        "input → guardQuantity($event,model)": "form",
+        "input → inputEvent": "form",
+        "paste → guardPositivePaste": "form"
+      }
+    },
+    "src/pages/supply-inventory/allocation/BySite.vue": {
+      "script": "4a3068b909319467eec486d4ed4dbfea6983a071ce98659aaa21487e6a3e68d0",
+      "actions": {
+        "click → emit('select',s.name)": "view"
+      }
+    },
+    "src/pages/supply-inventory/allocation/Grid.vue": {
+      "script": "8cec99afd62d2e7fac8cbd5cd3cefdb26447fb62bcc726d4499fdb33663ffe7f",
+      "actions": {}
+    },
+    "src/pages/supply-inventory/allocation/IncomingReview.vue": {
+      "script": "bbae50d72d691ee482a40fe76e77e2c1039291ae047ef052b42b8447735b8886",
+      "actions": {}
+    },
+    "src/pages/supply-inventory/allocation/ShipmentList.vue": {
+      "script": "9bd2490b664cc6f374e63df42f3dc10655fc851d68ef51cb8483c039038a125e",
+      "actions": {}
+    },
+    "src/pages/supply-inventory/allocation/StorageName.vue": {
+      "script": "561b0acd0dff101b4f990ac3e80c51710ebf8f82163679f5b7f84ad20180f617",
+      "actions": {}
+    },
+    "src/pages/supply-inventory/allocation/TargetName.vue": {
+      "script": "6ab1a47f54233268cb0e93c87ea5058e1dac7112c0da2ae1d8179ff1186e3be9",
+      "actions": {
+        "click → b.remove(drop)": "form"
+      }
+    },
+    "src/pages/supply-inventory/issue/IssueDialog.vue": {
+      "script": "d47c69a5f7128faf690ee1a1a74dc4a64391b4a6dd3135f8172deab3376c0e87",
+      "actions": {
+        "clear → clearQuantity(row)": "form",
+        "click → select(index)": "view",
+        "close → emit('close')": "view",
+        "compositionend → guardQuantity($event, row.quantity)": "form",
+        "confirm → submit": "@transaction",
+        "input → guardQuantity($event, row.quantity)": "form",
+        "input → syncQuantity($event, row)": "form",
+        "keydown → select(index + 1, true)": "view",
+        "keydown → select(index - 1, true)": "view",
+        "paste → guardPositivePaste": "form"
+      }
+    },
+    "src/pages/supply-inventory/picker/AddressText.vue": {
+      "script": "c69b0449a08284d9355e1258fd70d892323528a65208f6e2a6bc1c6502844dc8",
+      "actions": {}
+    },
+    "src/pages/supply-inventory/picker/Picker.vue": {
+      "script": "37d3cb7102969ff4e94834200fd1135693d705e257a5feed3f06e3109615f91c",
+      "actions": {
+        "clear → picked=[]": "form",
+        "close → emit('close')": "view",
+        "confirm → confirm": "form",
+        "toggle → toggle": "form"
+      }
+    },
+    "src/pages/supply-inventory/picker/SiteChecklist.vue": {
+      "script": "99b614d5b03882eadc94e36ddde5d5c3c890ada120864091c763e437ff5f8ddb",
+      "actions": {
+        "change → emit('update:query',String($event ?? ''))": "query",
+        "click → active='全部';emit('update:query','')": "query",
+        "click → emit('clear')": "form",
+        "click → emit('toggle',item)": "form",
+        "keydown → ": "view",
+        "keydown → moveTab": "view"
+      }
     }
   },
   "dependencies": {
@@ -2603,19 +2692,22 @@
     "src/pages/finished-stock/shared/finishedStockPayload.ts": "4d94aa8327c99caee72ebd87896e7d6b6e4e7c8a6004061ef87de0462814693a",
     "src/pages/finished-stock/shared/finishedStockSpecRows.ts": "d76ddf54b025943bcf83f29354f1e630fde2a3449d8fa56199b49c437bb9a42c",
     "backend/src/main/java/com/zdm/platform/inventory/SupplyAvailability.java": "79261e02c99dddf6d962432274c0099dce3aa8b040882c3badd6cb6fdd773fb1",
-    "src/services/supplyInventory.ts": "fa2b7a6e28e0f831c7cae81925d6454f0d48d78afc1243acabd0796496900edb",
+    "src/services/supplyInventory.ts": "43a1d023e5a254fe8d6ce9544f21c8d47f53672d2695c10f72785c1307f742cf",
     "src/services/supplyInventoryPages.ts": "85e31d18111144462a47b762d8216ba7f97c35be5434a3621b291d1dd5e1c1d7",
     "src/pages/supply-inventory/detail.ts": "0663e94b4245eae9b4cf0e06ba08d6cbed7f77dc46c39d33653aa8aa4e112af3",
     "src/pages/supply-inventory/detailState.ts": "4512dd874dff98ee36f9bc61d94ec8a7d711dc90dc5a2649f25b25fe971d6b0e",
     "src/pages/supply-inventory/distribution.ts": "1e91a6b9916a8095257de1821223ebdd14bb2bb460826d9c540c25b59929ff83",
     "src/pages/supply-inventory/draft.ts": "2de4381b3e68b9e216daa155b570ba39e936dea31431d55fec53389ffedcb49e",
-    "src/pages/supply-inventory/locations.ts": "0a7bf0b6168b386d39a50fe37b6b7c48f8bc6812e801ed85ff9019aa0e8fae6b",
+    "src/pages/supply-inventory/locations.ts": "47009c43ec9c1434ab0b17b98c55fa8505995640f1a9067508b005a5298616ef",
     "src/pages/supply-inventory/positiveQuantity.ts": "25c465f410444153bd9700f283aac51459d0bec2a2aa6d9c03273ce60c489ab1",
-    "src/pages/supply-inventory/receiptBatch.ts": "5df1bd45c4a588999af0a416fb94690afaf5224fa31d0bf8f54c22730fa84b41",
-    "src/pages/supply-inventory/receive.ts": "c8abe6703f7d3ef02c8b4395393127481ed1abf8c573e72b30fb5568300985a3",
-    "src/pages/supply-inventory/stock.ts": "7c69195ee7a8faf6433107be7bafffc397924370a6c587baa533520718c3c9f9",
-    "src/pages/supply-inventory/transfer.ts": "5c014b8a700064a02e4ae2f6dde30e05b75efcb4d59adf776a01b675e39e5bfa",
-    "src/pages/supply-inventory/transferLocation.ts": "1c30231c2a450a44baca633c700a89bbda011104250625b273ec2ebdf8340927"
+    "src/pages/supply-inventory/receiptBatch.ts": "921dd5d6624c0e3834b2053f11b1578908cf09181ccb3729800a2cc45dc99bfd",
+    "src/pages/supply-inventory/receive.ts": "1b2691d9c688b84b6d33b61156c3db236816869ce9e9312d2541cb3b2084c2fc",
+    "src/pages/supply-inventory/stock.ts": "a1b2b31b4060c6c87810bdf122b54afdf84f5feb56eefaf382b4029c9e047538",
+    "src/pages/supply-inventory/transfer.ts": "d49eb5ed8d901f58ad3e1929f567e59ed10573dd53f027995714d83e322bfa3b",
+    "src/pages/supply-inventory/transferLocation.ts": "b76d1781c26b6a49b0a5ac3c3b1c2a1878fc74cc556ed1f5ef376c2e7b5ac19f",
+    "src/pages/supply-inventory/allocation/draft.ts": "b94d022a2d72cb35eba0a5e1e4c935eef574b4b6d7a74eb845bdc95948a3cf34",
+    "src/pages/supply-inventory/picker/directory.ts": "62ad1e9a5145f148ec75569864f37c4d4deb5ca37f5258136b30f95174556001",
+    "src/pages/supply-inventory/issue/issue.ts": "0dee7fdf1f690eb7a6b645367e95d7fdcc01e84370593adc436ecda69a92aba6"
   },
   "approvedChanges": {
     "src/pages/store-bundles/editor/CatalogSearch.vue": {

@@ -14,12 +14,14 @@ export function useReceiptBatch(product:Sku) {
   function row(name:string,place:Place,address:string,total:number):ReceiptRow {
     return {id:++seq,name,address,place,total,paid:{},unpaid:{},provider:''}
   }
-  const rows=ref(product.warehouses.map(name=>{
+  const rows=ref(product.warehouses.filter(name=>product.directory.byRef.has(product.sites[name].ref)).map(name=>{
     const site=product.sites[name]!
     return row(name,site.place,site.address,count(product,bin=>bin.warehouse===name))
   }))
   const active=ref<number|undefined>(rows.value[0]?.id)
   function add(destination:Destination) {
+    if (!product.directory.byRef.has(destination.ref) || rows.value.some(row=>
+      (row.added?.ref ?? product.sites[row.name]?.ref)===destination.ref)) return
     const label=siteName(product,destination)
     let name=label
     for (let i=2; rows.value.some(item=>item.name===name); i++) name=label+' '+i

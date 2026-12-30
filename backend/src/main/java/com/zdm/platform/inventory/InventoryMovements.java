@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -49,7 +50,8 @@ public class InventoryMovements {
     Kind kind = inventory.authorize(resource, permission);
     boolean receipt = command.action.equals("入库");
     if (!receipt) guard.requirePermission(kind.prefix + "detail");
-    if (command.lines == null || command.lines.isEmpty() || (!receipt && command.lines.size() != 1)) {
+    boolean dispatch = command.action.equals("出库") || command.action.equals("调拨");
+    if (command.lines == null || command.lines.isEmpty() || (!receipt && !dispatch && command.lines.size() != 1)) {
       throw new IllegalArgumentException("请核对库存明细");
     }
     var product = inventory.requireProduct(kind, sku, true);
@@ -58,18 +60,17 @@ public class InventoryMovements {
     }
     var options = receipt || command.action.equals("调拨") ? directory.load(guard.identity()) : null;
     var entries = inventory.balances(kind, List.of(sku));
+    var sources = new LinkedHashMap<Long, Balance>();
+    for (var entry : entries) sources.put(entry.id(), entry);
+    validateLines(command, sources, options, dispatch);
     var seen = new HashSet<String>();
     var receipts = new LinkedHashMap<String, List<ReceiptPart>>();
     for (var line : command.lines) {
-      if (line == null || line.quantity == null || !line.quantity.isIntegralNumber()
-          || !line.quantity.canConvertToInt() || line.quantity.intValue() < (command.action.equals("盘点") ? 0 : 1)) {
-        throw new IllegalArgumentException(command.action.equals("盘点") ? "请输入非负整数" : "请输入正整数");
-      }
       int quantity = line.quantity.intValue();
       String note = Objects.toString(line.note, "").strip();
       if (note.length() > 200) throw new IllegalArgumentException("备注最多 200 个字符");
       if (receipt) {
-        var site = destination(line, entries, options);
+        var site = options.destination(line.siteRef);
         if (line.purchased == null || (line.purchased && !Objects.toString(line.providerKey, "").isEmpty())) {
           throw new IllegalArgumentException("请核对购买状态");
         }
@@ -79,21 +80,16 @@ public class InventoryMovements {
         var part = new ReceiptPart(adjust(kind, sku, target, quantity), note);
         receipts.computeIfAbsent(site.ref(), key -> new ArrayList<>(2)).add(part);
       } else {
-        var source = entries.stream().filter(b -> Objects.equals(b.id(), line.balanceId)).findFirst()
-            .orElseThrow(() -> new OperationBlockedException("库存明细已变化，请刷新后重试"));
+        var source = sources.get(line.balanceId);
         if (command.action.equals("购买变更")) {
           changePurchase(kind, sku, source, line, quantity, note);
           continue;
         }
         boolean count = command.action.equals("盘点");
-        if (!count && quantity > source.quantity() - source.locked()) {
-          throw new OperationBlockedException("数量不能超过可售库存");
-        }
         var from = adjust(kind, sku, source, count ? quantity - source.quantity() : -quantity);
         Leg to = null;
         if (command.action.equals("调拨")) {
-          var site = destination(line, entries, options);
-          if (source.site().ref().equals(site.ref())) throw new IllegalArgumentException("调入地点不能与调出地点相同");
+          var site = options.destination(line.siteRef);
           var target = ensure(kind, sku, site, source.providerKey(), source.provider());
           to = adjust(kind, sku, target, quantity);
         }
@@ -186,13 +182,37 @@ public class InventoryMovements {
     throw new OperationBlockedException("锁定库存已变化，请刷新后重试");
   }
 
-  private Site destination(Line line, List<Balance> entries, Options options) {
-    if (line.siteRef != null && line.siteRef.startsWith("manual:")) {
-      return entries.stream().map(Balance::site).filter(s -> s.ref().equals(line.siteRef)).findFirst()
-          .orElseThrow(() -> new IllegalArgumentException("请选择存储地点"));
+  // Validate all routes against the opening quantities under the SKU lock. Incoming stock in
+  // a reciprocal transfer must not increase what can leave the same site in this batch.
+  private void validateLines(Command command, Map<Long, Balance> sources, Options options, boolean dispatch) {
+    record Route(long balance, String destination) {}
+    var routes = new HashSet<Route>();
+    var outgoing = new LinkedHashMap<Long, Long>();
+    boolean count = command.action.equals("盘点");
+    for (var line : command.lines) {
+      if (line == null || line.quantity == null || !line.quantity.isIntegralNumber()
+          || !line.quantity.canConvertToInt() || line.quantity.intValue() < (count ? 0 : 1)) {
+        throw new IllegalArgumentException(count ? "请输入非负整数" : "请输入正整数");
+      }
+      if (line.custodian != null || line.address != null) {
+        throw new IllegalArgumentException("请从地点清单中选择");
+      }
+      if (command.action.equals("入库")) continue;
+      var source = sources.get(line.balanceId);
+      if (source == null) throw new OperationBlockedException("库存明细已变化，请刷新后重试");
+      if (!dispatch) continue;
+      if (line.purchased != null || line.providerKey != null || (options == null && line.siteRef != null)) {
+        throw new IllegalArgumentException("请核对库存明细");
+      }
+      if (options != null && options.destination(line.siteRef).ref().equals(source.site().ref())) {
+        throw new IllegalArgumentException("调入地点不能与调出地点相同");
+      }
+      if (!routes.add(new Route(source.id(), line.siteRef))) {
+        throw new IllegalArgumentException("请勿重复填写同一条库存明细");
+      }
+      long total = outgoing.merge(source.id(), line.quantity.longValue(), Long::sum);
+      if (total > source.quantity() - source.locked()) throw new OperationBlockedException("数量不能超过可售库存");
     }
-    Site site = options.destination(line.siteRef, line.custodian, line.address);
-    return entries.stream().map(Balance::site).filter(s -> s.ref().equals(site.ref())).findFirst().orElse(site);
   }
 
   private Balance ensure(Kind kind, long sku, Site site, String key, String provider) {

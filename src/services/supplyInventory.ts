@@ -28,8 +28,7 @@ export interface Snapshot {
 }
 export type Action = '入库' | '出库' | '盘点' | '调拨' | '购买变更';
 export interface InventoryLine {
-  quantity: number; note: string; siteRef?: string; custodian?: string;
-  address?: string; balanceId?: number; purchased?: boolean; providerKey?: string;
+  quantity: number; note: string; siteRef?: string; balanceId?: number; purchased?: boolean; providerKey?: string;
 }
 export interface Movement {
   id: number; action: Action; warehouse: string; before: number; after: number; provider: string;

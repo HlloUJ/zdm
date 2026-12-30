@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import { computed, inject, provide, ref } from 'vue'
-import { Cascader as TCascader, Textarea as TTextarea } from 'tdesign-vue-next'
+import { Textarea as TTextarea } from 'tdesign-vue-next'
 import { LocationIcon } from 'tdesign-icons-vue-next'
 import { AdminConfirmDialog, AdminFormDialog } from '@/components/foundation'
 import { operationConfirmation } from '@/components/foundation/actions/confirmation'
-import { chinaRegionKeys, chinaRegionOptions } from '@/utils/chinaRegions'
 import { fieldFeedback } from '@/utils/formValidation'
 import { rejectFormSubmission } from '@/utils/submitValidation'
 import { controlPlaceholder } from '@/utils/controlPlaceholder'
 import OrganisationSelect from './OrganisationSelect.vue'
 import { directoryKey, places } from './locations'
 import { inventoryKey, type Sku } from './stock'
-import { siteFields } from './receive'
 import type { Position } from './detail'
 import { transferLimit, transferPreview } from './transfer'
 import { useTransferLocation } from './transferLocation'
@@ -22,7 +20,7 @@ import Product from './Product.vue'
 const props=defineProps<{product:Sku;source:Position}>()
 provide(directoryKey, props.product.directory)
 const emit=defineEmits<{close:[]}>()
-const {draft,partner,custodian,siteTitle,manual,knownAddress,options,destination,errors:locationErrors}
+const {draft,partner,custodian,siteTitle,options,destination,errors:locationErrors}
   =useTransferLocation(props.product,props.source)
 const form=ref<InstanceType<typeof AdminFormDialog>>()
 const attempted=ref(false)
@@ -63,7 +61,7 @@ async function complete() {
   if (saving.value || !confirming.value || !target || !result.value) return
   const entry=props.product.bins[Number(props.source.key)]
   if(await save(props.product,'调拨',[{
-    balanceId:entry.id, ...siteFields(props.product,target), quantity:amount.value,note:draft.note.trim(),
+    balanceId:entry.id, siteRef:target.ref, quantity:amount.value,note:draft.note.trim(),
   }])) emit('close')
   else confirming.value=false
 }
@@ -97,20 +95,11 @@ async function complete() {
             :disabled="!draft.place || (partner&&!custodian)" :options="options" data-site
             :placeholder="draft.place?controlPlaceholder(siteTitle,'select'):'请先选择调入地点'"/>
         </div>
-        <div v-if="knownAddress" class="transfer-address" aria-live="polite" data-address>
-          <LocationIcon/><span>{{knownAddress}}</span>
+        <div v-if="destination" class="transfer-address" aria-live="polite" data-address>
+          <LocationIcon/><span>{{destination.address || '暂未登记地址'}}</span>
         </div>
       </div>
     </t-form-item>
-    <template v-if="manual">
-      <t-form-item label="省市区" name="regionCode" required-mark v-bind="feedback('regionCode')">
-        <TCascader v-model="draft.regionCode" :options="chinaRegionOptions" :keys="chinaRegionKeys"
-          clearable filterable placeholder="请选择省市区" data-region/>
-      </t-form-item>
-      <t-form-item label="详细地址" name="street" required-mark v-bind="feedback('street')">
-        <t-input v-model="draft.street" clearable :maxlength="200" placeholder="请输入详细地址"/>
-      </t-form-item>
-    </template>
     <t-form-item label="调拨数量" name="quantity" required-mark v-bind="feedback('quantity')">
       <div class="transfer-field" @input.capture="guardQuantity($event,draft.quantity)">
         <t-input v-model="draft.quantity" placeholder="请输入调拨数量" clearable
@@ -130,7 +119,7 @@ async function complete() {
       <Product :p="product" details/>
       <dl>
         <dt>调出地点</dt><dd>{{source.warehouse}}<div class="detail-secondary">{{source.address}}</div></dd>
-        <dt>调入地点</dt><dd>{{result?.[1].name}}<div class="detail-secondary">{{destination?.address}}</div></dd>
+        <dt>调入地点</dt><dd>{{result?.[1].name}}<div class="detail-secondary">{{destination?.address || '暂未登记地址'}}</div></dd>
         <dt>调出库存</dt><dd><SiteComposition :position="source"/></dd>
         <dt>调拨数量</dt><dd><strong>{{amount}}</strong></dd>
         <template v-if="draft.note.trim()">
