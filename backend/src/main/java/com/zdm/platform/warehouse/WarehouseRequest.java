@@ -13,7 +13,9 @@ public record WarehouseRequest(
     @Size(max = 80, message = "仓库负责人不能超过80个字符") String manager,
     @Size(max = 40, message = "联系电话不能超过40个字符") String contactPhone,
     @Size(max = 200, message = "备注不能超过200个字符") String remark,
-    Long supplierId) {
+    Long supplierId,
+    Long tenantId,
+    Long storeId) {
 
   public WarehouseRequest {
     if (detailAddress != null) {

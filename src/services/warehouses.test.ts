@@ -13,6 +13,7 @@ const prefix = 'supply-chain.warehouse-management';
 const path = '/supply-chain/warehouse-management';
 const grants = ['view', 'create', 'edit', 'toggle-status', 'delete'].map(action => prefix + '.' + action);
 const supplierGrants = grants.map(action => action.replace(prefix, prefix + '.supplier'));
+const internalGrants = grants.map(action => action.replace(prefix, prefix + '.internal-supplier'));
 const user: LoginUser = {
   id: 1, clientCode: 'supply-chain', roles: ['EMPLOYEE'], name: '测试员', phone: '', permissions: [grants[0]],
 };
@@ -24,7 +25,7 @@ describe('供应链库存地址管理', () => {
     ]);
     expect(routePermissionPrefixMap[path]).toBe(prefix);
     const supply = filterFunctionCatalogByAudience('supply-chain');
-    const role = filterFunctionCatalogByPermissions(supply, [...grants, ...supplierGrants]);
+    const role = filterFunctionCatalogByPermissions(supply, [...grants, ...supplierGrants, ...internalGrants]);
     for (const catalog of [fullFunctionCatalog, terminalFunctionTrees['supply-chain'], role]) {
       const matches = catalog.filter(module => module.value === prefix);
       expect(matches).toHaveLength(1);
@@ -36,14 +37,15 @@ describe('供应链库存地址管理', () => {
       expect(menu.pages).toHaveLength(1);
       expect(menu.pages[0]).toMatchObject({ value: prefix, label: '库存地址管理', actions: [] });
       const rows = collectFunctionCatalogRows(matches[0]);
-      expect(rows.map(row => row.tabLabels)).toEqual([['平台仓库'], ['外部供应商仓库']]);
-      for (const [tab, permissions] of [grants, supplierGrants].entries()) {
+      expect(rows.map(row => row.tabLabels)).toEqual([['平台仓库'], ['外部供应商仓库'], ['内部供应商仓库']]);
+      for (const [tab, permissions] of [grants, supplierGrants, internalGrants].entries()) {
         expect(rows[tab].actions).toEqual(['查看', '新增', '编辑', '停用/启用', '删除'].map((label, index) => ({
           label, value: permissions[index],
         })));
       }
     }
     expect(normalizeTerminalPermissions('supply-chain', grants)).toEqual(grants);
+    expect(normalizeTerminalPermissions('supply-chain', [internalGrants[2]])).toEqual([internalGrants[0], internalGrants[2]]);
     expect(normalizeTerminalPermissions('supply-chain', [supplierGrants[2]]))
       .toEqual([supplierGrants[0], supplierGrants[2]]);
     for (const other of ['admin', 'store', 'supplier'] as const) {
@@ -71,6 +73,17 @@ describe('供应链库存地址管理', () => {
     const platform: LoginUser = { ...user, clientCode: 'admin', roles: ['SUPER_ADMIN'], permissions: ['all'] };
     expect(hasMenuPermission(platform, prefix)).toBe(false);
     expect(hasMenuPermission({ ...platform, storeId: 2, tenantId: 1, storeType: 'cityPartner' }, prefix)).toBe(false);
+  });
+
+  it('isolates internal supplier actions and shows the store even for unnamed warehouses', () => {
+    const internal = { ...user, permissions: internalGrants };
+    const others = { ...user, permissions: [...grants, ...supplierGrants] };
+    expect(getFirstAccessiblePath(internal)).toBe(path);
+    expect(hasMenuPermission({ ...user, permissions: [internalGrants[1]] }, prefix)).toBe(false);
+    for (const grant of others.permissions) expect(hasPermission(internal, grant)).toBe(false);
+    for (const grant of internalGrants) expect(hasPermission(others, grant)).toBe(false);
+    const row = { storeId: 81, tenantName: '甲租户', storeName: '甲工厂', name: '', code: '', address: '东区' } as Warehouse;
+    expect(warehouseLabel(row)).toBe('甲租户 · 甲工厂 · 东区');
   });
 
   it('identifies an unnamed warehouse by supplier and address in confirmations', () => {

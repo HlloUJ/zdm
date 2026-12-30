@@ -544,6 +544,14 @@
       "disposition": "system",
       "basis": "V1.3第五至九章；必要审计、凭证、收尾及独立生命周期，不保留整店业务副本"
     },
+    "internal_supplier_warehouses": {
+      "columns": [
+        "address", "code", "contact_phone", "created_at", "created_by_account_id", "id",
+        "manager", "name", "region", "region_code", "remark", "status", "store_id", "updated_at"
+      ],
+      "disposition": "module",
+      "basis": "V1.3 第三章，内部供应商仓库为所属门店独占资料，启用和停用记录均跟随门店退出"
+    },
     "media_assets": {
       "columns": [
         "access_level",
@@ -1462,6 +1470,7 @@
     "finished_products/category_id/product_categories/id/NO ACTION",
     "finished_products/main_image_media_id/media_assets/id/NO ACTION",
     "finished_products/video_media_id/media_assets/id/NO ACTION",
+    "internal_supplier_warehouses/store_id/stores/id/NO ACTION",
     "media_assets/derived_from_media_id/media_assets/id/NO ACTION",
     "media_cleanup_tasks/media_id/media_assets/id/NO ACTION",
     "media_references/media_id/media_assets/id/NO ACTION",
@@ -1718,6 +1727,10 @@
     "finished_products.created_by_account_id": {
       "kind": "live",
       "basis": "V1.3：当前业务归属、维护关系或有效责任；退出范围外的引用保留主体"
+    },
+    "internal_supplier_warehouses.created_by_account_id": {
+      "kind": "live",
+      "basis": "V1.3 第四章，创建人用于供应链数据权限和展示，保留退出范围外仍在使用的账号"
     },
     "media_assets.created_by_account_id": {
       "kind": "history",
