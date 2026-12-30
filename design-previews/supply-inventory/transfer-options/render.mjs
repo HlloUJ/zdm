@@ -51,11 +51,14 @@ async function render(name,id){
   await go(name,id)
   await modal.locator('[data-plan="'+id+'"]').waitFor()
   await ready()
-  const rect=await modal.boundingBox()
-  const clip={x:Math.floor(rect.x)-16,y:Math.floor(rect.y)-16,width:Math.ceil(rect.width)+32,height:Math.ceil(rect.height)+32}
-  await page.screenshot({clip,path:fileURLToPath(new URL(name+'-'+id+'.png',out)),animations:'disabled',caret:'hide'})
+  await captureDialog(modal,name+'-'+id)
   const size=await sizes()
   console.log(name+' '+id, size.join(' / '))
+}
+async function captureDialog(dialog,name){
+  const rect=await dialog.boundingBox()
+  const clip={x:Math.floor(rect.x)-16,y:Math.floor(rect.y)-16,width:Math.ceil(rect.width)+32,height:Math.ceil(rect.height)+32}
+  await page.screenshot({clip,path:fileURLToPath(new URL(name+'.png',out)),animations:'disabled',caret:'hide'})
 }
 async function checkConfirm(root,id){
   const actual=await root.locator('[data-source]').evaluateAll(nodes=>nodes.map(node=>[
@@ -80,9 +83,9 @@ async function checkConfirm(root,id){
   assert.equal(colors[1],colors[2])
 }
 async function checkPicker(root,id){
-  assert.equal(await root.locator('[data-site]').count(),17)
-  assert.deepEqual(await root.locator('[data-section]').evaluateAll(els=>els.map(el=>[el.dataset.section,el.querySelectorAll('[data-site]').length])),
-    [['仓库',1],['门店',2],['供应商',6],['租户',8]])
+  const groups=id==='05' ? [['仓库',2],['门店',2],['租户',8],['供应商',6]] : [['仓库',1],['门店',2],['供应商',6],['租户',8]]
+  assert.equal(await root.locator('[data-site]').count(),id==='05'?18:17)
+  assert.deepEqual(await root.locator('[data-section]').evaluateAll(els=>els.map(el=>[el.dataset.section,el.querySelectorAll('[data-site]').length])),groups)
   assert.equal(await site(root,'装点猫中心仓').count(),0)
   assert.equal(await root.locator('[data-site] input:checked').count(),3)
   const search=root.locator('.target-top input')
@@ -135,7 +138,12 @@ async function compare(name){
     await frame.locator('[data-plan="'+id+'"]').waitFor()
     if(name==='picker'){
       assert.equal(await frame.locator('[data-site] input:checked').count(),1)
-      if(id!=='04') {
+      if(id==='05') {
+        const results=frame.locator('.target-scroll')
+        assert.ok(await results.evaluate(el=>el.scrollWidth<=el.clientWidth && getComputedStyle(el).scrollbarWidth==='none'))
+        await site(frame,'安溪组装车间').scrollIntoViewIfNeeded()
+        assert.ok(await results.evaluate(el=>el.scrollTop>0))
+      } else if(id!=='04') {
         const overflow=await frame.locator('.target-scroll').evaluate(el=>el.scrollHeight-el.clientHeight)
         assert.ok(overflow<=1,'默认评审高度应能平铺显示 '+id+'，超出 '+overflow)
       }
@@ -149,6 +157,119 @@ async function compare(name){
   await frame.locator('[data-plan="01"]').waitFor()
   if(name==='picker') assert.equal(await frame.locator('[data-site] input:checked').count(),0)
 }
+const form=page.locator('.target-dialog:visible')
+const addressDialog=page.locator('.site-address-dialog:visible')
+const tab=label=>form.getByRole('tab',{name:label,exact:true})
+
+async function bounds(width,height){
+  await page.setViewportSize({width,height})
+  await ready()
+  const metrics=await sizes()
+  const [w,h,y,x,,overflow]=metrics
+  const inset=width>991?48:16
+  assert.ok(y>=48 && x>=inset && !overflow && w<=width-2*inset && h<=height-96, width+' × '+height+' '+metrics)
+  const fits=await form.evaluate(dialog=>{
+    const rect=node=>node.getBoundingClientRect()
+    const left=dialog.querySelector('.site-catalog'), right=dialog.querySelector('.target-picked')
+    const a=rect(left), b=rect(right), box=rect(dialog), actions=rect(dialog.querySelector('.t-dialog__footer'))
+    const nodes=dialog.querySelectorAll('.site-catalog,.target-scroll,.target-option,.picked-list,.target-picked,.picked-address,.site-tabs,.option-address,.option-unit')
+    return [
+      a.right+12<=b.left || a.bottom+12<=b.top,
+      a.bottom<=actions.top+1 && b.bottom<=actions.top+1 && actions.bottom<=box.bottom+1,
+      [...nodes].filter(node=>node.scrollWidth>node.clientWidth+1).map(node=>node.className),
+    ]
+  })
+  assert.deepEqual(fits,[true,true,[]],width+' × '+height+' 栏间距、底部按钮或换行异常 '+JSON.stringify(fits))
+  return metrics
+}
+
+async function checklist(){
+  const missing='泉州备货仓'
+  const pending=site(form,missing)
+  const selected=form.locator('.picked-list [data-picked]')
+  await page.setViewportSize(normal)
+  await page.goto(base('picker-05'))
+  await form.locator('.site-checklist').waitFor()
+  const initial=await bounds(1745,860)
+  assert.equal(await selected.count(),0)
+  assert.deepEqual(await form.locator('[role="tab"]').evaluateAll(tabs=>tabs.map(el=>el.firstChild.textContent.trim())),
+    ['全部','仓库','门店','租户','供应商'])
+  assert.equal(await form.locator('.option-address:not(.needs-address)').count(),17)
+  assert.equal(await form.locator('.needs-address').count(),1)
+  assert.ok(await button(form,'确认添加').isDisabled())
+  for(const [type,n,siteName] of [['门店',2,'泉州旗舰店'],['租户',8,'晋江万达店'],['供应商',6,'水头成品库']]){
+    await tab(type).click()
+    assert.equal(await tab(type).getAttribute('aria-selected'),'true')
+    assert.equal(await form.locator('[data-site]').count(),n)
+    const record=site(form,siteName)
+    await record.click()
+    assert.equal(await selected.last().locator('.picked-address').innerText(),await record.locator('.option-address').innerText())
+  }
+  await tab('仓库').click()
+  const small=await bounds(1745,860)
+  assert.ok(small[0]<initial[0] && small[1]<initial[1],initial+' / '+small)
+  assert.equal(await selected.count(),3)
+  assert.equal(await form.locator('[data-site]').count(),2)
+  await pending.click()
+  await addressDialog.waitFor()
+  assert.equal(await selected.count(),3)
+  assert.ok(await button(addressDialog,'确认保存').isDisabled())
+  await button(addressDialog,'取消').click()
+  await addressDialog.waitFor({state:'hidden'})
+  assert.equal(await pending.locator('input').isChecked(),false)
+  assert.equal(await selected.count(),3)
+  await pending.click()
+  await page.keyboard.press('Escape')
+  await addressDialog.waitFor({state:'hidden'})
+  await form.waitFor()
+  await form.getByText('清空',{exact:true}).click()
+  await pending.click()
+  await addressDialog.waitFor()
+  assert.equal(await addressDialog.locator('.address-location').innerText(),missing)
+  await addressDialog.getByPlaceholder('请选择省市区').click()
+  for(const name of ['福建省','泉州市','丰泽区']) await page.getByText(name,{exact:true}).last().click()
+  const field=addressDialog.getByPlaceholder('请输入详细地址')
+  await field.fill('   ')
+  assert.ok(await button(addressDialog,'确认保存').isDisabled())
+  const street='东海街道海星路 28 号 2 号库'
+  await field.fill(street)
+  await field.blur()
+  await ready()
+  await captureDialog(addressDialog,'picker-05-address')
+  await button(addressDialog,'确认保存').click()
+  await addressDialog.waitFor({state:'hidden'})
+  const saved='福建省泉州市丰泽区'+street
+  assert.equal(await pending.locator('.option-address').innerText(),saved)
+  assert.equal(await selected.locator('.picked-address').innerText(),saved)
+  assert.ok(await pending.locator('input').isChecked())
+  await ready()
+  await captureDialog(form,'picker-05-filled')
+  await button(form,'移除'+missing).click()
+  assert.equal(await selected.count(),0)
+  await pending.click()
+  assert.equal(await addressDialog.count(),0)
+  await tab('全部').click()
+  const search=form.locator('.target-top input')
+  await search.fill('海星路')
+  assert.equal(await form.locator('[data-site]').count(),1)
+  assert.equal(await pending.locator('.option-address').innerText(),saved)
+  await search.fill('')
+  await tab('全部').press('ArrowRight')
+  assert.equal(await tab('仓库').getAttribute('aria-selected'),'true')
+  await tab('仓库').press('Home')
+  assert.equal(await tab('全部').getAttribute('aria-selected'),'true')
+  for(const name of ['厦门周转仓','泉州旗舰店','厦门湖里店','晋江万达店','南安成品仓','水头成品库']) await site(form,name).click()
+  for(const [w,h] of [[1440,900],[1184,808],[1024,680],[820,680],[680,710]]){
+    await bounds(w,h)
+    assert.equal(await selected.count(),7)
+    assert.ok(await form.locator('.picked-list').evaluate(node=>node.clientHeight>0 && node.scrollHeight>node.clientHeight))
+  }
+  await button(form,'确认添加').click()
+  await form.waitFor({state:'hidden'})
+  await page.getByText('已添加 7 处调入地点',{exact:true}).waitFor()
+  console.log('05 分类保留与移除、地址取消与补填、地址搜索、键盘切换、7 处添加及弹框尺寸通过',initial.slice(0,2),small.slice(0,2))
+}
+
 async function manualAddress(){
   await page.goto(base('picker')+'?plan=03')
   await modal.getByText('其他地址',{exact:true}).click()
@@ -163,8 +284,10 @@ async function manualAddress(){
 }
 try {
   const capture=process.argv.includes('--capture')
+  const only05=process.argv.includes('--picker-05')
   for(const name of ['confirm','picker']){
     for(const id of plans){
+      if(only05 && (name!=='picker' || id!=='05'))continue
       await render(name,id)
       if(capture)continue
       const size=await sizes()
@@ -180,9 +303,12 @@ try {
       await modal.waitFor({state:'hidden'})
       await page.getByText(name==='confirm'?'已模拟确认调拨，合计 10':'已添加 4 处调入地点',{exact:true}).waitFor()
     }
-    if(!capture)await compare(name)
+    if(!capture && !only05)await compare(name)
   }
-  if(!capture)await manualAddress()
+  if(!capture){
+    if(!only05)await manualAddress()
+    await checklist()
+  }
   assert.deepEqual(errors,[])
-  console.log('离线稿渲染通过 '+browser.version()+(capture?'':'，两组方案核对通过'))
+  console.log('离线稿渲染通过 '+browser.version()+(capture?'':only05?'，添加地点 05 核对通过':'，两组方案核对通过'))
 }finally{await browser.close()}

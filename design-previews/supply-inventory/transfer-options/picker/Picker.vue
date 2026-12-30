@@ -13,7 +13,7 @@ function forProduct(product:Sku) {
 <script setup lang="ts">
 import { computed, reactive, ref, watch, nextTick } from 'vue'
 import { Cascader as TCascader } from 'tdesign-vue-next'
-import { SearchIcon, CloseIcon } from 'tdesign-icons-vue-next'
+import { SearchIcon } from 'tdesign-icons-vue-next'
 import { AdminFormDialog, adminFeedback } from '@/components/foundation'
 import { operationConfirmation } from '@/components/foundation/actions/confirmation'
 import { chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel } from '@/utils/chinaRegions'
@@ -22,6 +22,8 @@ import OrganisationSelect from '../../receipt/OrganisationSelect.vue'
 import { usePlan } from '../plans'
 import { categories, directory, matches, choice, type Choice } from './directory'
 import LocationOption from './LocationOption.vue'
+import SiteChecklist from './SiteChecklist.vue'
+import SiteAddress from './SiteAddress.vue'
 import './picker.css'
 
 const props=defineProps<{product:Sku; example:boolean}>()
@@ -30,7 +32,12 @@ const draft=forProduct(props.product)
 const from=draft.current.name
 const plan=usePlan()
 const action=operationConfirmation('添加')
-const locations=directory.filter(item=>!draft.conflict(item.target,from))
+// Keep address edits in this draft. Never write to the shared location directory.
+const locations=reactive(directory.filter(item=>!draft.conflict(item.target,from))
+  .map(item=>({...item,target:{...item.target}})))
+// The original directory has no missing addresses. Only 05 includes this example.
+const unlisted=reactive(choice('仓库','',{place:'装点猫仓库',site:'泉州备货仓',organisation:'',address:''}))
+const pending=ref<Choice>()
 const preset=new URLSearchParams(location.search).get('sample')==='selected'
 const picked=ref<Choice[]>(preset?locations.filter(item=>
   ['泉州旗舰店','水头成品库','晋江万达店'].includes(item.target.site)):[])
@@ -51,8 +58,17 @@ const conflict=computed(()=>{
   if(picked.value.some(item=>sameAddress(item.target.address,dest.address))) return '该地址已在已选地点中'
   return draft.conflict(dest,from)
 })
-const disabled=computed(()=>manual.value ? !extra.value || !!conflict.value : !picked.value.length)
-const filtered=computed(()=>locations.filter(item=>(!only.value || ids.value.has(item.id)) && matches(item,query.value)))
+const disabled=computed(()=>!!pending.value || (manual.value ? !extra.value || !!conflict.value : !picked.value.length))
+const checklist=computed(()=>plan.value.id==='05')
+const choices=computed(()=>{
+  if((!checklist.value && !ids.value.has(unlisted.id)) || draft.conflict(unlisted.target,from)) return locations
+  return [...locations,unlisted]
+})
+const filtered=computed(()=>choices.value.filter(item=>(!only.value || ids.value.has(item.id)) && matches(item,query.value)))
+const width=computed(()=>{
+  if(!checklist.value) return 'min('+(manual.value?656:plan.value.width)+'px, 94vw)'
+  return manual.value ? 'min(656px, var(--picker-max))' : 'min(var(--picker-span, '+plan.value.width+'px), var(--picker-max))'
+})
 const sections=computed(()=>categories.map(category=>({
   category, items:filtered.value.filter(item=>item.category===category),
 })).filter(section=>section.items.length))
@@ -90,9 +106,20 @@ watch([plan,query,only,manual],async()=>{
   if(scroll.value) scroll.value.scrollTop=0
   followScroll()
 },{immediate:true})
-watch(plan,next=>{if(next.id==='05') only.value=false})
+watch(plan,next=>{
+  if(next.id==='05') only.value=false
+  pending.value=undefined
+})
+function keepAddress(address:string) {
+  const item=pending.value
+  if(!item) return
+  item.target.address=address
+  pending.value=undefined
+  if(!ids.value.has(item.id)) toggle(item)
+}
 function toggle(item:Choice){
   if(ids.value.has(item.id)) picked.value=picked.value.filter(other=>other.id!==item.id)
+  else if(!item.target.address?.trim()) pending.value=item
   else picked.value.push(item)
   if(!picked.value.length) only.value=false
 }
@@ -116,8 +143,8 @@ function confirm(){
 <template>
   <AdminFormDialog visible header="添加调入地点" :data="other" form-layout="custom"
     :confirmation="action" confirm-function="submit" :confirm-btn="{disabled}"
-    dialog-class-name="target-dialog" :width="'min('+(manual?656:plan.width)+'px, 94vw)'"
-    close-on-overlay-click @close="emit('close')" @confirm="confirm">
+    dialog-class-name="target-dialog" :width="width" :close-on-esc-keydown="!pending"
+    :close-on-overlay-click="!pending" @close="!pending && emit('close')" @confirm="confirm">
     <section class="target-picker" :data-plan="plan.id">
       <div class="target-top" @keydown.enter="preventSearchSubmit">
         <div class="target-from">调出位置 <strong>{{from}}</strong></div>
@@ -145,7 +172,9 @@ function confirm(){
       </div>
 
       <template v-else>
-        <div class="target-work" ref="workspace" :style="{height:searchHeight}">
+        <SiteChecklist v-if="checklist" :locations="choices" :picked="picked" :selected="ids"
+          :query="query" @clear-query="query=''" @toggle="toggle" @clear="clear"/>
+        <div v-else class="target-work" ref="workspace" :style="{height:searchHeight}">
           <nav v-if="plan.id==='04' && filtered.length" class="target-index" aria-label="定位分类">
             <t-button v-for="s in sections" :key="s.category" variant="text" :aria-current="active===s.category?'location':undefined"
               :theme="active===s.category?'primary':'default'" @click="jump(s.category)">
@@ -181,21 +210,6 @@ function confirm(){
               </section>
             </div>
           </div>
-          <aside v-if="plan.id==='05'" class="target-picked">
-            <div class="picked-head">
-              <strong>已选 <b>{{picked.length}}</b> 处</strong>
-              <t-link v-if="picked.length" theme="primary" href="#" @click.prevent="clear">清空</t-link>
-            </div>
-            <div v-if="!picked.length" class="target-empty">暂未选择调入地点</div>
-            <div v-else class="picked-list">
-              <div v-for="item in picked" :key="item.id" :title="item.target.address">
-                <div>{{item.target.site}}<small v-if="item.owner">{{item.owner}}</small></div>
-                <t-button shape="square" variant="text" theme="default" size="small" :aria-label="'移除'+item.target.site" @click="toggle(item)">
-                  <template #icon><CloseIcon/></template>
-                </t-button>
-              </div>
-            </div>
-          </aside>
         </div>
         <div v-if="plan.id!=='05'" class="target-total" aria-live="polite">
           <span>已选 <b>{{picked.length}}</b> 处</span>
@@ -208,4 +222,6 @@ function confirm(){
       </template>
     </section>
   </AdminFormDialog>
+  <SiteAddress v-if="pending" :location="pending"
+    @cancel="pending=undefined" @save="keepAddress"/>
 </template>

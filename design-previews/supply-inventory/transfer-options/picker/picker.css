@@ -14,7 +14,7 @@
 .target-dialog > .t-dialog__body {overflow:hidden}
 .target-dialog > .t-dialog__body > .t-space > .t-space-item:empty {display:none}
 .target-picker {font:var(--td-font-body-medium); color:var(--ink); font-variant-numeric:tabular-nums;container-type:inline-size}
-.target-top,.target-from,.target-total,.picked-head,.picked-list>div {display:flex;align-items:center}
+.target-top,.target-from,.target-total,.picked-head {display:flex;align-items:center}
 .target-top {gap:20px;flex:none;padding-bottom:18px;border-bottom:1px solid var(--rule)}
 .target-from {min-width:0;flex:1;gap:12px;color:var(--muted);white-space:nowrap}
 .target-picker strong {color:var(--ink);font:var(--td-font-mark-medium);white-space:normal;overflow-wrap:anywhere}
@@ -96,19 +96,77 @@
 .target-picker[data-plan="04"] .option-unit {display:inline;margin-left:10px}
 .target-picker[data-plan="04"] .option-address {margin-top:4px}
 
-/* 05. The removable list is independent of the search results on the left. */
-.target-picker[data-plan="05"] .target-work {border-bottom:1px solid var(--rule)}
-.target-picker[data-plan="05"] .target-scroll {padding:14px 20px 14px 0}
-.target-picker[data-plan="05"] .target-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 8px;margin-top:4px}
-.target-picker[data-plan="05"] section + section {margin-top:10px;padding-top:10px;border-top:1px dashed var(--rule)}
-.target-picker[data-plan="05"] .target-option {padding:5px 8px}
-.target-picked {display:flex;flex-direction:column;width:26%;padding:16px;border-left:1px solid var(--rule);background:var(--soft)}
-.picked-head,.picked-list>div {justify-content:space-between;gap:8px}
-.picked-head {flex:none;padding-bottom:12px}
-.picked-list {flex:1 1 0}
-.picked-list > div {padding-block:10px;border-top:1px solid var(--rule);overflow-wrap:anywhere}
-.target-picked small {display:block;margin-top:2px}
+/* 05. The category results and the persistent selection scroll independently. */
+.target-dialog,.site-address-dialog {--picker-max:calc(100vw - 96px)}
+.target-dialog:has(.site-checklist[data-compact]) {--picker-span:1000px}
+.target-picker[data-plan="05"] .target-top {border-bottom:none;padding-bottom:20px}
+.site-checklist {gap:20px}
+.site-catalog,.target-picked {
+  display:flex;flex-direction:column;min-height:0;min-width:0;
+  box-sizing:border-box;border:1px solid var(--td-component-border);border-radius:var(--td-radius-medium);
+  overflow:hidden;
+}
+.site-catalog {flex:1}
+.site-tabs {flex:none;min-width:0}
+.site-tabs [role="tab"] {display:inline-flex;gap:6px;align-items:baseline}
+.site-tabs [role="tab"] span {font:var(--small);font-variant-numeric:tabular-nums}
+.site-tabs [role="tab"]:focus-visible {outline:2px solid var(--td-brand-color-hover);outline-offset:3px}
+.site-checklist .target-scroll {flex:1 1 auto;scroll-padding-block:16px}
+.catalog-items {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,254px),1fr));
+  gap:12px;padding:16px;
+}
+.catalog-items [data-section] {display:contents}
+.site-checklist .target-option.t-checkbox {
+  padding:10px 12px;align-items:flex-start;border:1px solid var(--rule);gap:0;
+}
+.site-checklist .t-checkbox__input {margin-top:3px}
+.site-checklist .t-checkbox__label {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;flex:1;align-items:baseline;
+  column-gap:8px;
+}
+.site-checklist .option-site {font:var(--td-font-mark-medium);overflow-wrap:anywhere}
+.site-checklist .option-category {font:var(--small);color:var(--muted)}
+.site-checklist :is(.option-unit,.option-address) {grid-column:1/-1}
+.site-checklist .option-address {margin-top:6px}
+.site-checklist :is(.option-address,.picked-address) {text-wrap:balance;overflow-wrap:anywhere}
+.site-checklist .needs-address {color:var(--brand)}
+.site-checklist .target-option:is(:hover,.t-is-checked) {border-color:var(--brand)}
+.target-picked {flex:0 0 clamp(256px,25%,320px);background:var(--soft)}
+.picked-head {flex:none;justify-content:space-between;min-height:48px;padding:0 16px;border-bottom:1px solid var(--rule)}
+.picked-list {padding:16px;display:flex;flex-direction:column;gap:12px}
+.picked-list > div {
+  display:grid;grid-template-columns:1fr auto;align-items:start;gap:6px 8px;
+  padding:12px;background:var(--paper);border:1px solid var(--rule);
+  border-radius:var(--td-radius-default);overflow-wrap:anywhere;
+}
+.target-picked small {display:block}
+.target-picked .picked-address {grid-column:1/-1}
 .target-picked .target-empty {flex:1;min-height:96px;font:var(--small)}
+.t-dialog.site-address-dialog {max-height:calc(100dvh - 96px);display:flex;flex-direction:column}
+.site-address-dialog > .t-dialog__body {min-height:0;overflow-y:auto;scrollbar-width:none}
+.address-location {overflow-wrap:anywhere}
+.address-location small {display:block;font:var(--td-font-body-small);color:var(--td-text-color-secondary)}
+@media(max-width:991px) {
+  .target-dialog,.site-address-dialog {--picker-max:calc(100vw - 32px)}
+}
+@container(max-width:920px) {
+  .site-checklist {gap:16px}
+  .catalog-items {padding:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,226px),1fr))}
+  .picked-list {padding:12px}
+}
+@container(max-width:800px) {
+  .site-tabs [role="tab"] span {display:none}
+  .target-picked {flex-basis:32%}
+}
+@container(max-width:680px) {
+  .site-checklist {flex-direction:column;gap:12px}
+  .site-catalog {flex:auto}
+  .target-picked {flex:0 1 auto;max-height:36%;min-height:64px}
+  .target-picked .target-empty {min-height:32px}
+  .picked-head {min-height:36px}
+  .picked-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,208px),1fr))}
+}
 
 /* Keep the native actions and show the selection beside them on desktop. */
 @media(min-width:840px) {
@@ -118,19 +176,10 @@
   .target-dialog:has(.target-total) > .t-dialog__footer {width:auto;align-self:end;justify-self:end}
   .target-total {min-height:52px;box-sizing:border-box;padding:20px 184px 0 0}
 }
-@container (min-width:741px) {
-  .target-picker[data-plan="05"] .target-sections {display:grid;grid-template-columns:1fr 2fr}
-  .target-picker[data-plan="05"] [data-section] {grid-column:1/-1}
-  .target-picker[data-plan="05"] [data-section="仓库"]:has(+[data-section="门店"]) {grid-column:1}
-  .target-picker[data-plan="05"] [data-section="仓库"]:has(+[data-section="门店"]) .target-choices {grid-template-columns:1fr}
-  .target-picker[data-plan="05"] [data-section="仓库"]+[data-section="门店"] {grid-column:2;border:0;padding:0;margin:0}
-  .target-picker[data-plan="05"] [data-section="仓库"]+[data-section="门店"] .target-choices {grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 @container (max-width:740px) {
   .target-picker[data-plan="01"] .target-sections {grid-template-columns:1fr 2fr}
   .target-picker[data-plan="01"] .target-choices {grid-template-columns:repeat(3,minmax(0,1fr))}
-  .target-picker[data-plan="01"] [data-section="仓库"]+[data-section="门店"] .target-choices,
-  .target-picker[data-plan="05"] .target-choices {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .target-picker[data-plan="01"] [data-section="仓库"]+[data-section="门店"] .target-choices {grid-template-columns:repeat(2,minmax(0,1fr))}
   .target-picker[data-plan="02"] .target-sections {column-gap:16px}
   .target-index {width:88px;padding-right:8px}
   .target-index .t-button {padding-inline:6px}
@@ -143,7 +192,6 @@
   .target-picker[data-plan="01"] .target-choices {grid-template-columns:repeat(2,minmax(0,1fr))}
   .target-picker[data-plan="02"] .target-sections {columns:auto}
   .target-picker[data-plan="02"] [data-section] {break-before:auto;break-inside:auto}
-  .unit-choices,.target-picker[data-plan="05"] .target-choices {grid-template-columns:1fr}
-  .target-picked {width:35%;padding:10px}
+  .unit-choices {grid-template-columns:1fr}
   .target-total .target-names {display:none}
 }

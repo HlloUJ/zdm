@@ -23,6 +23,6 @@ function partners(category:Directory) {
 export const directory = [...own('仓库','装点猫仓库'), ...own('门店','装点猫门店'),
   ...partners('供应商'), ...partners('租户')]
 
-export const normalize=(s:string)=>s.replace(/\s/g,'').toLowerCase()
+export const normalize=(s:string)=> (s ?? '').replace(/\s/g,'').toLowerCase()
 export const matches=(item:Choice, query:string)=>
   [item.target.site,item.owner,item.target.address].some(value=>normalize(value).includes(normalize(query)))
