@@ -3,6 +3,7 @@ import { canonicalBatchPermission } from './batchActionPermissions';
 import { productAllViewPages, supervisedProductPages } from './productAllView';
 import { canPreviewStoreOrders } from './orderPrototypePreview';
 import { getUserFunctionAudience, isFunctionAllowedForAudience } from './functionAudience';
+import { managementPageLabels } from './managementPageLabels';
 import type { LoginUser } from './auth';
 
 export interface AdminMenuItem {
@@ -137,7 +138,7 @@ export const adminMenuEntries: AdminMenuEntry[] = [
     ],
   },
   {
-    label: '库存地址管理',
+    label: '仓库管理',
     path: '/supply-chain/warehouse-management',
     icon: 'building',
     permissionPrefix: 'supply-chain.warehouse-management',
@@ -205,7 +206,7 @@ export const adminMenuEntries: AdminMenuEntry[] = [
     permissionPrefix: 'supply-chain.supplier-supply-type-management',
   },
   {
-    label: '外部供应商管理',
+    label: '供应商管理',
     path: '/supplier-management',
     icon: 'usergroup',
     permissionPrefix: 'admin.supplier-management',
@@ -238,7 +239,11 @@ export const adminMenuEntries: AdminMenuEntry[] = [
       },
     ],
   },
-];
+].map((entry: AdminMenuEntry) => {
+  if (!('path' in entry) || !entry.permissionPrefix) return entry;
+  const label = managementPageLabels[entry.permissionPrefix];
+  return label ? { ...entry, label } : entry;
+});
 
 export const routePermissionPrefixMap = Object.fromEntries(
   adminMenuEntries.flatMap((entry) => {

@@ -1,5 +1,6 @@
 import { costLinks } from './purchaseCostPages';
 import type { FunctionAction, FunctionModule } from './functionCatalog';
+import { managementPageLabels } from './managementPageLabels';
 
 export const supplyChainProducts: FunctionModule = {
   label: '商品管理',
@@ -237,7 +238,7 @@ export const warehouseTabs = [
   { label: '外部供应商仓库', value: 'supplier', prefix: warehousePage + '.supplier' },
 ] as const;
 export const supplyWarehouseModule: FunctionModule = {
-  label: '库存地址管理',
+  label: managementPageLabels[warehousePage],
   value: warehousePage,
   audiences: ['supply-chain'],
   menus: [
@@ -246,7 +247,7 @@ export const supplyWarehouseModule: FunctionModule = {
       direct: true,
       pages: [
         {
-          label: '库存地址管理',
+          label: managementPageLabels[warehousePage],
           value: warehousePage,
           audiences: ['supply-chain'],
           actions: [],

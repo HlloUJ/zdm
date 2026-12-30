@@ -1,4 +1,5 @@
 import type { FunctionAction, FunctionModule } from './functionCatalog';
+import { managementPageLabels } from './managementPageLabels';
 
 const productCategoryTabActions = (scope: string): FunctionAction[] => [
   { label: '新增一级分类', value: `${scope}.create-root` },
@@ -25,7 +26,7 @@ const categoryAttributeTemplateTabActions = (scope: string): FunctionAction[] =>
 // 终端功能分配和角色管理共同消费此目录，禁止在各页面内维护功能数据副本。
 export const verifiedFunctionCatalog: FunctionModule[] = [
   {
-    label: '外部供应商管理',
+    label: managementPageLabels['admin.supplier-management'],
     value: 'admin.supplier-management',
     menus: [
       {
@@ -33,7 +34,7 @@ export const verifiedFunctionCatalog: FunctionModule[] = [
         direct: true,
         pages: [
           {
-            label: '外部供应商管理页',
+            label: managementPageLabels['admin.supplier-management'] + '页',
             value: 'admin.supplier-management',
             actions: [
               { label: '新增', value: 'admin.supplier-management.create' },

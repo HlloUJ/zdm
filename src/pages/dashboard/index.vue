@@ -38,6 +38,7 @@ import type { PrimaryTableCol } from 'tdesign-vue-next';
 
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
 import AdminTopNav from '@/components/AdminTopNav.vue';
+import { managementPageLabels } from '@/services/managementPageLabels';
 
 const metrics = [
   { label: '租户总数', value: '128', trend: '直营、合伙人、供应商统一管理' },
@@ -48,7 +49,7 @@ const metrics = [
 
 const menuRows = [
   { domain: '租户与门店', pages: '租户管理、门店管理、门店分类管理', path: '/tenant-management' },
-  { domain: '商品管理', pages: '成品现货管理、大板管理、外部供应商管理', path: '/finished-stock-management' },
+  { domain: '商品管理', pages: '成品现货管理、大板管理、' + managementPageLabels['admin.supplier-management'], path: '/finished-stock-management' },
   {
     domain: '商品管理',
     pages: '商品分类、属性库、属性值、类目属性模板、大板品种、成品工艺',
