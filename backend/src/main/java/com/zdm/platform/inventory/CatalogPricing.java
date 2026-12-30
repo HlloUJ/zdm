@@ -69,10 +69,10 @@ final class CatalogPricing {
   static String visiblePricingIds(String kind, boolean priced) {
     // Apply the same progress calculation as the corresponding limited pricing tab.
     String products = "slab".equals(kind) ? "slab_inventory" : kind + "_products";
-    String stock = "slab".equals(kind) ? "stock" : "total_stock";
+    String stock = "slab".equals(kind) ? "catalog.stock" : "IF(catalog.inventory_opened,catalog.total_stock,0)";
     return "SELECT status_rows.product_id FROM (" + readinessQuery(kind, false, false) + ") status_rows"
         + " JOIN " + products + " catalog ON catalog.id=status_rows.product_id"
-        + " WHERE catalog.source_status IN ('selling','warehouse') AND COALESCE(catalog." + stock + ",1)<>0"
+        + " WHERE catalog.source_status IN ('selling','warehouse') AND COALESCE(" + stock + ",1)<>0"
         + " GROUP BY status_rows.product_id HAVING MIN(COALESCE(status_rows.ready,0))=" + (priced ? "1" : "0");
   }
 

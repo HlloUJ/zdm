@@ -59,7 +59,7 @@ public class PurchaseCosts {
     String eligible() {
       return "p.source_status IN ('warehouse','selling') AND " + (this == SLAB
           ? "COALESCE(p.stock,1)<>0"
-          : "p.supply_sold_out=FALSE AND (p.total_stock>0 OR EXISTS (SELECT 1 FROM " + items()
+          : "p.supply_sold_out=FALSE AND ((p.inventory_opened AND p.total_stock>0) OR EXISTS (SELECT 1 FROM " + items()
             + " a WHERE a." + parent() + "=p.id AND a.spec_deleted=FALSE AND a.allow_oversell=TRUE))");
     }
 

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>装点猫 · 列表入库设计稿</title>
+  <style>
+    *{box-sizing:border-box}
+    body{height:100vh;height:100dvh;margin:0;display:flex;flex-direction:column;font:14px/22px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#181818;background:#eee}
+    header,nav,.actions{display:flex;align-items:center}
+    header{background:white;gap:24px;padding:0 24px;border-bottom:1px solid #e7e7e7;white-space:nowrap}
+    h1{margin:0;font-size:16px;font-weight:600}
+    nav{gap:4px;min-width:0;overflow:auto;scrollbar-width:thin}
+    button,select,a{font:inherit;border:0;background:transparent;color:inherit;cursor:pointer;text-decoration:none}
+    nav button{display:flex;align-items:center;gap:6px;padding:16px 13px 14px;border-bottom:2px solid transparent;color:#555}
+    nav button[aria-pressed=true]{border-color:currentColor;color:#0052d9;font-weight:600}
+    button:hover,a:hover{color:#0052d9;background:#f2f5ff}
+    button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #0052d9;outline-offset:-2px}
+    .actions{gap:12px;margin-left:auto}
+    .actions a,.actions button{color:#0052d9;padding:5px 4px}
+    select{height:32px;padding:0 8px;border:1px solid #dcdcdc;border-radius:3px;background:#fff;max-width:100%}
+    iframe{flex:1;width:100%;border:0;min-height:0}
+    @media(max-width:1130px){
+      h1{display:none}header{gap:12px;padding:0 14px}nav button{padding-inline:8px}.actions{gap:6px}
+    }
+    @media(max-width:970px){
+      header{flex-wrap:wrap;gap:0;padding-bottom:6px}nav{width:100%;justify-content:space-between}nav button{padding-block:8px}
+      .actions{width:100%;margin-top:5px}select{margin-right:auto}
+    }
+    @media(max-width:590px){
+      nav button{flex-direction:column;gap:0;font-size:12px;padding-inline:2px}
+      .actions{gap:4px;font-size:12px}header{padding-inline:8px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>列表入库</h1>
+    <nav aria-label="设计稿">
+      <button value="01"><span>01</span>地点卡片</button>
+      <button value="02"><span>02</span>左选右填</button>
+      <button value="03"><span>03</span>逐项展开</button>
+      <button value="04"><span>04</span>分步填写</button>
+      <button value="05"><span>05</span>逐笔登记</button>
+    </nav>
+    <div class="actions">
+      <select aria-label="试用场景">
+        <option value="mixed">混合入库</option>
+        <option value="blank">从空白填写</option>
+        <option value="first">首次入库</option>
+        <option value="address">新增地点</option>
+      </select>
+      <button id="reset">重新试用</button>
+      <a id="image" target="_blank" rel="noopener">效果图</a>
+      <a id="full" target="_blank" rel="noopener">单独打开</a>
+    </div>
+  </header>
+  <iframe title="入库交互预览"></iframe>
+  <script>
+    const buttons=[...document.querySelectorAll('nav button')]
+    const frame=document.querySelector('iframe')
+    const scenarios=document.querySelector('select')
+    const full=document.querySelector('#full')
+    const image=document.querySelector('#image')
+    function show(){
+      const [option,scene]=location.hash.slice(1).split('/')
+      const variant=buttons.find(b=>b.value===option)?.value||'01'
+      const sample=Array.from(scenarios.options).some(s=>s.value===scene)?scene:'mixed'
+      scenarios.value=sample
+      for(const b of buttons) b.setAttribute('aria-pressed',String(b.value===variant))
+      const link='index.html?variant='+variant+'&sample='+sample+'#finished'
+      full.href=link
+      image.href='inbound-'+(sample==='address'?'new':variant)+'.png'
+      image.textContent=sample==='mixed'||sample==='address'?'效果图':'混合入库图'
+      // Mount a fresh draft when returning from the stock details or restarting a demo.
+      const next=frame.cloneNode(false)
+      next.src=link
+      document.querySelector('iframe').replaceWith(next)
+    }
+    for(const b of buttons) b.onclick=()=>{location.hash=b.value+'/'+scenarios.value}
+    scenarios.onchange=()=>{location.hash=buttons.find(b=>b.getAttribute('aria-pressed')==='true').value+'/'+scenarios.value}
+    document.querySelector('#reset').onclick=show
+    window.addEventListener('hashchange',show)
+    show()
+  </script>
+</body>
+</html>

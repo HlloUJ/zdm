@@ -99,7 +99,7 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
     var restoredSku = restored.path("variants").get(1);
     assertThat(restoredSku.path("id").asLong()).isEqualTo(archivedId);
     assertThat(restoredSku.path("costPrice").decimalValue()).isEqualByComparingTo("11");
-    assertThat(restoredSku.path("stock").asInt()).isEqualTo(4);
+    assertThat(restoredSku.path("stock").asInt()).isEqualTo(3);
     assertThat(restored.path("specChanges").size()).isZero();
     assertThat(jdbc.queryForObject("SELECT spec_deleted FROM " + scope + "_product_variants WHERE id=?", Boolean.class, archivedId)).isFalse();
     assertThat(jdbc.queryForObject("SELECT task_state FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND store_id=0 AND sku_id=?",
@@ -120,10 +120,10 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
     var draft = (ObjectNode) original.path("variants").get(0);
     long sku = draft.path("id").asLong();
     draft.remove("id");
-    draft.put("reactivatedFromSkuId", sku).put("stock", 4).put("costPrice", 19);
+    draft.put("reactivatedFromSkuId", sku).put("allowOversell", true).put("stock", 4).put("costPrice", 19);
     var updated = updateSource(scope, id, original, 0);
     assertThat(updated.path("variants").get(0).path("id").asLong()).isEqualTo(sku);
-    assertThat(updated.path("totalStock").asInt()).isEqualTo(4);
+    assertThat(updated.path("totalStock").asInt()).isEqualTo(3);
     assertThat(updated.path("specRevision").asLong()).isEqualTo(1);
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + scope + "_operation_logs WHERE product_id=?"
         + " AND business_client_code='supply-chain' AND operation_type='UPDATE'", Long.class, id)).isEqualTo(1L);
@@ -182,7 +182,7 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
         .put("displayMode", "single").put("costPrice", 19).put("stock", 4)
         .putObject("salesAttributes").put("attribute_57", "旧选项");
     var active = updateSource(scope, id, restored, 1);
-    assertThat(active.path("totalStock").asInt()).isEqualTo(7);
+    assertThat(active.path("totalStock").asInt()).isEqualTo(3);
     assertThat(active.path("variants").get(1).path("id").asLong()).isEqualTo(sku);
     assertThat(jdbc.queryForList("""
         SELECT CONCAT(store_id,':',task_state,':',handled) FROM catalog_spec_tasks
@@ -214,7 +214,11 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
   }
 
   private ObjectNode create(String scope,ObjectNode payload) throws Exception {
-    return (ObjectNode)json.readTree(mvc.perform(post(endpoint(scope)).contentType("application/json").content(json.writeValueAsBytes(payload))).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).path("data");
+    var created = (ObjectNode)json.readTree(mvc.perform(post(endpoint(scope)).contentType("application/json").content(json.writeValueAsBytes(payload))).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).path("data");
+    int[] quantities = new int[created.path("variants").size()];
+    java.util.Arrays.fill(quantities, 3);
+    InventoryStockFixtures.receive(mvc, jdbc, scope, created, quantities);
+    return created;
   }
   @ParameterizedTest @ValueSource(strings={"finished","accessory"})
   void editAndReadKeepV1AfterV2AndPublishedSortingChange(String scope) throws Exception {

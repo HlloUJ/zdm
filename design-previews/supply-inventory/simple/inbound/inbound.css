@@ -1,0 +1,120 @@
+.inbound-dialog .t-dialog__body,.inbound-new .t-dialog__body {min-height:0;overflow:auto}
+.inbound-dialog .t-space-item,.inbound-new .t-space-item {min-width:0}
+.inbound {
+  --stroke:var(--td-component-stroke);
+  --muted:var(--td-text-color-secondary);
+  --primary:var(--td-brand-color);
+  --accent:var(--td-brand-color-light);
+  --soft:var(--td-bg-color-secondarycontainer);
+  --radius:var(--td-radius-medium);
+  font:var(--td-font-body-medium);color:var(--td-text-color-primary);font-variant-numeric:tabular-nums;
+  min-width:0
+}
+.inbound :is(section,div,button,aside,nav) {min-width:0;box-sizing:border-box}
+.inbound :where(button[type=button]:not(.t-button)) {background:none;text-align:left;border:none;cursor:pointer;padding:0;font:inherit;color:inherit}
+.inbound button:focus-visible {outline:2px solid var(--primary);outline-offset:2px}
+.inbound :is(strong,b) {font:var(--td-font-mark-medium)}
+.inbound .muted {color:var(--muted);font:var(--td-font-body-small)}
+.inbound .receipt-product,.inbound .receipt-total>div,.inbound .batch-bar,.inbound .batch-summary,
+.inbound .mini-sum,.inbound .site-head,.inbound .fold-stock,.inbound .line-count,.inbound .jump-site {
+  display:flex;align-items:center;gap:12px
+}
+.inbound .receipt-product {justify-content:space-between;border-bottom:1px solid var(--stroke);padding-bottom:16px}
+.inbound .receipt-total {color:var(--muted);font:var(--td-font-body-small);text-align:right;white-space:nowrap}
+.inbound .receipt-total>div {color:var(--td-text-color-primary);justify-content:flex-end;gap:6px;font:var(--td-font-body-medium);margin-top:4px}
+.inbound .receipt-total b,.inbound .batch-summary strong {font:var(--td-font-title-medium)}
+.inbound [data-after],.inbound .batch-summary strong {color:var(--primary)}
+.inbound .receipt-total svg {color:var(--muted)}
+.inbound .batch-bar {margin:16px 0 12px;flex-wrap:wrap;row-gap:4px}
+.inbound .batch-bar strong,.inbound .register aside>strong {font:var(--td-font-title-small)}
+.inbound .batch-bar .t-link,.inbound .batch-summary>:last-child,.inbound .line-count .t-link {margin-left:auto}
+.inbound .dismiss[type=button] {display:grid;padding:3px;place-items:center;color:var(--muted);border-radius:var(--td-radius-default)}
+.inbound .dismiss[type=button]:hover {background:var(--soft);color:var(--td-error-color)}
+.inbound .inbound-warning {display:flex;align-items:flex-start;color:var(--muted);font:var(--td-font-body-small);gap:6px;margin-top:12px}
+.inbound .inbound-warning svg {flex:none;color:var(--td-warning-color);font-size:16px}
+.inbound .batch-summary {flex-wrap:wrap;gap:8px 24px;padding:12px 0 14px;margin-top:16px;border-top:1px solid var(--stroke)}
+.inbound .batch-summary .purchase-status {color:var(--muted);margin-right:4px}
+.inbound .batch-note {margin-bottom:0}
+.inbound .inbound-error {color:var(--td-error-color);font:var(--td-font-body-small);margin-top:4px}
+.inbound .mini-sum {flex-wrap:wrap;gap:4px 14px;font:var(--td-font-body-small);color:var(--muted)}
+.inbound .site-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.inbound .inbound-card,.inbound .site-options>div {border:1px solid var(--stroke);border-radius:var(--radius);padding:14px 16px}
+.inbound .inbound-card:focus-within {border-color:var(--td-brand-color-focus)}
+.inbound .inbound-card .site-head {margin-bottom:12px;align-items:flex-start}
+.inbound .picked {border-color:var(--td-brand-color-3)}
+.inbound .inbound-card.invalid {border-color:var(--td-error-color)}
+.inbound .split-view {display:grid;grid-template-columns:30% minmax(0,1fr);border:1px solid var(--stroke);border-radius:var(--radius)}
+.inbound .split-view nav {padding:8px;border-right:1px solid var(--stroke)}
+.inbound .split-view nav button {display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:12px;border-radius:var(--td-radius-default);overflow-wrap:anywhere}
+.inbound .split-view nav small {display:block;margin-top:4px;color:var(--muted);font:var(--td-font-body-small)}
+.inbound .split-view nav button:hover {background:var(--soft)}
+.inbound .split-view nav button[aria-pressed=true] {background:var(--accent);color:var(--primary);font:var(--td-font-mark-medium)}
+.inbound .split-view nav b {color:var(--primary)}
+.inbound .split-view nav svg {color:var(--muted);flex:none}
+.inbound .site-detail {padding:24px 28px}
+.inbound .site-detail .site-head {padding-bottom:18px;border-bottom:1px solid var(--stroke);margin-bottom:22px}
+.inbound .site-detail .site-label strong {font:var(--td-font-title-medium)}
+.inbound .inbound-folds {border-block:1px solid var(--stroke)}
+.inbound .inbound-folds section+section {border-top:1px solid var(--stroke)}
+.inbound .inbound-folds section {padding-inline:14px}
+.inbound .inbound-folds .open {background:var(--td-bg-color-container-hover)}
+.inbound .inbound-folds button[aria-expanded] {display:flex;align-items:center;gap:12px;flex:1;padding:14px 0}
+.inbound .inbound-folds button[aria-expanded]>svg {flex:none;color:var(--muted)}
+.inbound .inbound-folds .open button[aria-expanded]>svg,.inbound .fold-stock b {color:var(--primary)}
+.inbound .fold-stock {margin-left:12px;gap:6px;color:var(--muted);font:var(--td-font-body-small)}
+.inbound .inbound-folds .inbound-amounts {padding:0 0 18px 26px;gap:14px 28px}
+.inbound .inbound-steps {margin:18px auto 20px;width:min(75%,480px)}
+.inbound .site-options {display:grid;gap:10px}
+.inbound .site-options>div {display:flex;align-items:center;gap:8px}
+.inbound .site-options .t-checkbox,.inbound .site-options .t-checkbox__label {flex:1;min-width:0}
+.inbound .site-options .t-checkbox__label {margin-left:16px}
+.inbound .site-matrix {border-bottom:1px solid var(--stroke)}
+.inbound .site-matrix>div {display:grid;grid-template-columns:36% minmax(0,1fr);gap:24px;align-items:start;padding:14px 0;border-top:1px solid var(--stroke)}
+.inbound .register {display:grid;grid-template-columns:53% minmax(0,1fr);gap:28px}
+.inbound .entry-pane {padding-top:4px}
+.inbound .entry-address {font:var(--td-font-body-small);color:var(--muted);margin:6px 0 22px;overflow-wrap:anywhere}
+.inbound .line-count {font:var(--td-font-body-small);color:var(--muted);margin-top:20px;gap:6px}
+.inbound .line-count b {color:var(--td-text-color-primary)}
+.inbound .register aside {padding:16px 20px;background:var(--soft);border-radius:var(--radius)}
+.inbound .register aside>strong+.muted {margin-left:8px}
+.inbound .register aside>section {padding-top:12px;margin-top:12px;border-top:1px solid var(--stroke)}
+.inbound .register aside .jump-site {gap:6px;flex:1;overflow-wrap:anywhere}
+.inbound .register aside .jump-site svg {flex:none;color:var(--muted)}
+.inbound .register aside .jump-site:hover,.inbound .register aside .editing .jump-site {color:var(--primary)}
+.inbound .register aside .mini-sum {margin-top:4px}
+.inbound .no-entries {text-align:center;padding:64px 12px;color:var(--muted)}
+@media(max-height:825px){
+  .inbound .receipt-product {padding-bottom:10px}
+  .inbound .batch-bar {margin:12px 0 8px}
+  .inbound .batch-summary {margin-top:10px;padding:8px 0 10px}
+  .inbound .inbound-folds button[aria-expanded] {padding-block:10px}
+  .inbound .inbound-steps {margin:12px auto}
+  .inbound .inbound-card {padding-block:12px}
+  .inbound .split-view nav button {padding-block:10px}
+}
+@media(max-width:945px) {
+  .inbound .site-grid {grid-template-columns:minmax(0,1fr)}
+  .inbound .site-detail {padding:18px}
+  .inbound .site-matrix>div {grid-template-columns:minmax(0,1fr);gap:12px}
+  .inbound .register {gap:16px}
+}
+@media(max-width:800px) {
+  .inbound .register,.inbound .split-view {grid-template-columns:minmax(0,1fr)}
+  .inbound .split-view nav {border:0;border-bottom:1px solid var(--stroke);display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .inbound .split-view nav button {padding:8px}
+  .inbound .batch-bar .muted {order:3;flex-basis:100%}
+  .inbound .mini-sum {gap:6px}
+  .inbound .inbound-folds section {padding-inline:10px}
+  .inbound .inbound-folds .inbound-amounts {padding-left:0;column-gap:12px}
+  .inbound .inbound-folds button[aria-expanded] {gap:6px;flex-wrap:wrap}
+  .inbound .inbound-folds .mini-sum {order:3;flex-basis:100%;margin-left:20px}
+  .inbound .batch-summary {column-gap:14px}
+}
+@media(max-width:540px){
+  .inbound .receipt-product {flex-wrap:wrap;gap:8px}
+  .inbound .receipt-total {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .inbound .inbound-steps {width:100%}
+  .inbound .split-view nav {grid-template-columns:minmax(0,1fr)}
+  .inbound .batch-summary>:last-child {flex-basis:100%}
+  .inbound .inbound-card,.inbound .site-options>div {padding:12px}
+}

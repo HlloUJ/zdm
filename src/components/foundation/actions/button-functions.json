@@ -359,6 +359,10 @@
     }
   },
   "confirmationActions": {
+    "选择": "选择",
+    "调拨": "调拨",
+    "出库": "出库",
+    "盘点": "盘点",
     "设置分类": "设置分类",
     "新增": "新增",
     "删除": "删除",
@@ -419,7 +423,8 @@
     "登记到店收货": "登记到店收货"
   },
   "confirmationNavigation": {
-    "select-category": "确认，下一步"
+    "select-category": "确认，下一步",
+    "review-transfer": "调拨"
   },
   "confirmationAcknowledgements": {
     "productBatchShelfResult": "确认"

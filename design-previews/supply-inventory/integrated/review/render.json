@@ -1,0 +1,33 @@
+{
+  "browser": "151.0.7922.34",
+  "viewport": [
+    1600,
+    1000
+  ],
+  "otherWidths": [
+    1366,
+    960
+  ],
+  "pixelRatio": 1,
+  "zoom": 1,
+  "locale": "zh-CN",
+  "shots": [
+    "01-stock",
+    "02-matrix",
+    "03-site",
+    "04-trial",
+    "05-pick",
+    "06-in",
+    "07-check-in",
+    "08-in-done",
+    "09-over-limit",
+    "10-out",
+    "11-check-out",
+    "12-out-done",
+    "13-locks",
+    "14-order-out",
+    "15-docs",
+    "16-flows",
+    "17-guide"
+  ]
+}

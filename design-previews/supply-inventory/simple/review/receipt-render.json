@@ -1,0 +1,42 @@
+{
+  "layout": "01",
+  "receipt": "16",
+  "entry": "index.html",
+  "browser": "151.0.7922.34",
+  "locale": "zh-CN",
+  "dpr": 1,
+  "shotSizes": {
+    "receipt-16": [
+      1745,
+      860
+    ],
+    "receipt-note-required": [
+      1745,
+      860
+    ],
+    "receipt-mixed": [
+      1745,
+      860
+    ],
+    "receipt-first": [
+      1745,
+      860
+    ],
+    "receipt-narrow": [
+      639,
+      860
+    ],
+    "receipt": [
+      1745,
+      860
+    ]
+  },
+  "shots": [
+    "receipt-16",
+    "receipt-note-required",
+    "receipt-mixed",
+    "receipt-first",
+    "receipt-narrow",
+    "receipt"
+  ]
+}

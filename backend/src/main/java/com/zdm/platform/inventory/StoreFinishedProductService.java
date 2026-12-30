@@ -178,12 +178,12 @@ public class StoreFinishedProductService {
   public List<PoolProduct> pool() {
     var store = scopes.require();
     List<Map<String, Object>> rows = jdbc.queryForList("""
-        SELECT product.id, product.name, product.sku, product.total_stock,
+        SELECT product.id, product.name, product.sku, IF(product.inventory_opened,product.total_stock,0) AS total_stock,
           product.category_id
         FROM finished_products product
         WHERE product.source_status = 'selling' AND product.supply_sold_out=FALSE
           AND EXISTS(SELECT 1 FROM finished_product_variants v WHERE v.finished_product_id=product.id
-              AND v.spec_deleted=FALSE AND (v.stock>0 OR v.allow_oversell=TRUE))
+              AND v.spec_deleted=FALSE AND ((v.inventory_opened AND v.stock>0) OR v.allow_oversell=TRUE))
           AND NOT EXISTS (SELECT 1 FROM store_finished_products selected
             WHERE selected.store_id = ? AND selected.finished_product_id = product.id
 )
@@ -228,7 +228,7 @@ public class StoreFinishedProductService {
         SELECT COUNT(*) FROM finished_products product
         WHERE product.id = ? AND product.source_status = 'selling' AND product.supply_sold_out=FALSE
           AND EXISTS(SELECT 1 FROM finished_product_variants v WHERE v.finished_product_id=product.id
-              AND v.spec_deleted=FALSE AND (v.stock>0 OR v.allow_oversell=TRUE))
+              AND v.spec_deleted=FALSE AND ((v.inventory_opened AND v.stock>0) OR v.allow_oversell=TRUE))
           AND NOT EXISTS (SELECT 1 FROM store_finished_products selected
             WHERE selected.store_id = ? AND selected.finished_product_id = product.id
 )
@@ -542,7 +542,7 @@ public class StoreFinishedProductService {
         JOIN finished_products product ON product.id = listing.finished_product_id
         WHERE listing.tenant_id = ? AND listing.store_id = ? AND listing.status = 'recycle' AND product.supply_sold_out=FALSE
           AND EXISTS (SELECT 1 FROM finished_product_variants v WHERE v.finished_product_id=product.id
-            AND v.spec_deleted=FALSE AND (v.stock>0 OR v.allow_oversell=TRUE))
+            AND v.spec_deleted=FALSE AND ((v.inventory_opened AND v.stock>0) OR v.allow_oversell=TRUE))
         """, store.tenantId(), store.storeId());
     for (var row : recycled) {
       purge(number(row.get("finished_product_id")), (String) row.get("edit_version"));
@@ -1069,7 +1069,7 @@ public class StoreFinishedProductService {
   }
 
   private static int stock(Map<String, Object> source) {
-    Object value = source.get("total_stock");
+    Object value = SupplyAvailability.total(source);
     return value instanceof Number number ? number.intValue() : 0;
   }
 
