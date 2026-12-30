@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.zdm.platform.SupplyChainTestSession;
 import com.zdm.platform.auth.AuthAccountMapper;
 import com.zdm.platform.security.SessionTokenService;
@@ -369,6 +370,33 @@ class WarehouseApiTest extends SpringContainerTestSupport {
         .content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("enabled"))
         .andExpect(jsonPath("$.data.createdByAccountId").value(1)).andReturn().getResponse();
     return json.readTree(response.getContentAsByteArray()).get("data");
+  }
+
+  @Test
+  void bothWarehouseTypesRemoveWhitespaceFromDetailOnlyOnCreateAndEdit() throws Exception {
+    allowSupplierWarehouses();
+    for (String path : java.util.List.of(PATH, SUPPLIER)) {
+      var body = json.readValue(path.equals(PATH) ? PROFILE : ADDRESS, ObjectNode.class);
+      body.put("remark", "南门 收货").put("detailAddress", " 西 区\u3000A  1\u00a0号 ");
+      var result = mvc.perform(post(path).header("Authorization", token).contentType("application/json")
+          .content(body.toString())).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.detailAddress").value("西区A1号"))
+          .andExpect(jsonPath("$.data.address").value("广东省广州市番禺区西区A1号"))
+          .andExpect(jsonPath("$.data.remark").value("南门 收货")).andReturn().getResponse();
+      String item = path + "/" + json.readTree(result.getContentAsByteArray()).at("/data/id").asLong();
+      body.put("detailAddress", " \u00a0\u3000\t ");
+      for (var operation : java.util.List.of(post(path), put(item))) {
+        mvc.perform(operation.header("Authorization", token).contentType("application/json").content(body.toString()))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.hasItem("detailAddress")));
+      }
+      body.put("detailAddress", "\t东 区\nB 2 号\u3000");
+      mvc.perform(put(item).header("Authorization", token).contentType("application/json").content(body.toString()))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.data.detailAddress").value("东区B2号"));
+      mvc.perform(get(path).header("Authorization", token)).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.length()").value(1))
+          .andExpect(jsonPath("$.data[0].address").value("广东省广州市番禺区东区B2号"));
+    }
   }
 
   @Test

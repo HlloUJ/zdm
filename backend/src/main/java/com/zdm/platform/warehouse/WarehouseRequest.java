@@ -15,6 +15,12 @@ public record WarehouseRequest(
     @Size(max = 200, message = "备注不能超过200个字符") String remark,
     Long supplierId) {
 
+  public WarehouseRequest {
+    if (detailAddress != null) {
+      detailAddress = detailAddress.replaceAll("[\\p{IsWhite_Space}\\uFEFF]+", "");
+    }
+  }
+
   private static String clean(String value) {
     return value == null ? "" : value.strip();
   }
@@ -24,7 +30,7 @@ public record WarehouseRequest(
     row.setCode(clean(code));
     row.setRegionCode(regionCode);
     row.setRegion(region.strip());
-    row.setDetailAddress(detailAddress.strip());
+    row.setDetailAddress(detailAddress);
     row.setManager(clean(manager));
     row.setContactPhone(clean(contactPhone));
     row.setRemark(clean(remark));

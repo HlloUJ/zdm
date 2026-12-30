@@ -17,10 +17,10 @@ const user: LoginUser = {
   id: 1, clientCode: 'supply-chain', roles: ['EMPLOYEE'], name: '测试员', phone: '', permissions: [grants[0]],
 };
 
-describe('供应链仓库管理', () => {
+describe('供应链库存地址管理', () => {
   it('keeps one direct page and the same ordered actions in the terminal and role matrices', () => {
     expect(adminMenuEntries.filter(entry => 'path' in entry && entry.path === path)).toEqual([
-      { path, label: '仓库管理', icon: 'building', permissionPrefix: prefix },
+      { path, label: '库存地址管理', icon: 'building', permissionPrefix: prefix },
     ]);
     expect(routePermissionPrefixMap[path]).toBe(prefix);
     const supply = filterFunctionCatalogByAudience('supply-chain');
@@ -28,15 +28,15 @@ describe('供应链仓库管理', () => {
     for (const catalog of [fullFunctionCatalog, terminalFunctionTrees['supply-chain'], role]) {
       const matches = catalog.filter(module => module.value === prefix);
       expect(matches).toHaveLength(1);
-      expect(matches[0].label).toBe('仓库管理');
+      expect(matches[0].label).toBe('库存地址管理');
       expect(matches[0].menus).toHaveLength(1);
       const [menu] = matches[0].menus;
       expect(menu.value).toBe(prefix + '.menu');
       expect(menu.direct).toBe(true);
       expect(menu.pages).toHaveLength(1);
-      expect(menu.pages[0]).toMatchObject({ value: prefix, label: '仓库管理', actions: [] });
+      expect(menu.pages[0]).toMatchObject({ value: prefix, label: '库存地址管理', actions: [] });
       const rows = collectFunctionCatalogRows(matches[0]);
-      expect(rows.map(row => row.tabLabels)).toEqual([['平台仓库'], ['供应商仓库']]);
+      expect(rows.map(row => row.tabLabels)).toEqual([['平台仓库'], ['外部供应商仓库']]);
       for (const [tab, permissions] of [grants, supplierGrants].entries()) {
         expect(rows[tab].actions).toEqual(['查看', '新增', '编辑', '停用/启用', '删除'].map((label, index) => ({
           label, value: permissions[index],

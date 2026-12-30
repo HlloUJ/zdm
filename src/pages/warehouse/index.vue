@@ -364,7 +364,7 @@ function missingFields(submitted: WarehouseProfile) {
   const missing = new Map<keyof WarehouseProfile, string>();
   if (supplierTab.value && !submitted.supplierId) missing.set('supplierId', '请选择所属供应商');
   if (!getChinaRegionLabel(submitted.regionCode)) missing.set('regionCode', '请选择省市区');
-  if (!submitted.detailAddress.trim()) missing.set('detailAddress', '请输入详细地址');
+  if (!submitted.detailAddress) missing.set('detailAddress', '请输入详细地址');
   if (supplierTab.value) return missing;
   const required = {
     name: '仓库名称',
@@ -380,6 +380,7 @@ function missingFields(submitted: WarehouseProfile) {
 async function save() {
   if (saving.value) return;
   feedback.clear();
+  draft.value.detailAddress = draft.value.detailAddress.replace(/[\p{White_Space}\uFEFF]+/gu, '');
   const submitted = { ...draft.value };
   const missing = missingFields(submitted);
   const report = beginFeedback();

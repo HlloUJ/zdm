@@ -137,7 +137,7 @@ export const adminMenuEntries: AdminMenuEntry[] = [
     ],
   },
   {
-    label: '仓库管理',
+    label: '库存地址管理',
     path: '/supply-chain/warehouse-management',
     icon: 'building',
     permissionPrefix: 'supply-chain.warehouse-management',
@@ -205,7 +205,7 @@ export const adminMenuEntries: AdminMenuEntry[] = [
     permissionPrefix: 'supply-chain.supplier-supply-type-management',
   },
   {
-    label: '供应商管理',
+    label: '外部供应商管理',
     path: '/supplier-management',
     icon: 'usergroup',
     permissionPrefix: 'admin.supplier-management',

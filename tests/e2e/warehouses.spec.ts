@@ -29,9 +29,13 @@ test('warehouse list, search, validation, edit and status use the actual page co
   await page.route('**/api/admin/warehouses**', route => {
     const request = route.request();
     if (request.url().endsWith('/status-check')) return route.fulfill({ json: { code: 0, data: records[0] } });
-    if (request.url().includes('/profile-check')) return route.fulfill({
-      status: 400, json: { code: 400, fieldErrors: [{ field: 'contactPhone', message: '请输入联系电话' }] },
-    });
+    if (request.url().includes('/profile-check')) {
+      const { detailAddress, contactPhone } = request.postDataJSON();
+      const fieldErrors = [];
+      if (!detailAddress) fieldErrors.push({ field: 'detailAddress', message: '请输入详细地址' });
+      if (!contactPhone) fieldErrors.push({ field: 'contactPhone', message: '请输入联系电话' });
+      return route.fulfill({ status: 400, json: { code: 400, fieldErrors } });
+    }
     if (request.method() === 'GET') return route.fulfill({ json: { code: 0, data: records } });
     const fields = request.postDataJSON();
     changes.push(fields);
@@ -61,7 +65,7 @@ test('warehouse list, search, validation, edit and status use the actual page co
   for (const label of ['广东省', '佛山市', '南海区']) {
     await panel.getByText(label, { exact: true }).click();
   }
-  await form.getByPlaceholder('请输入详细地址').fill('桂城街道2号');
+  await form.getByPlaceholder('请输入详细地址').fill(' 桂城 街道\u30002  号 ');
   await form.getByPlaceholder('请输入仓库负责人').fill('张经理');
   await form.getByPlaceholder('请输入联系电话').fill('0757-12345678');
   const note = '字'.repeat(200);
@@ -90,9 +94,15 @@ test('warehouse list, search, validation, edit and status use the actual page co
   expect(changes).toHaveLength(1);
   await form.getByPlaceholder('请输入联系电话').fill('0757-12345678');
   await form.getByPlaceholder('请输入仓库负责人').fill('赵经理');
+  await form.getByPlaceholder('请输入详细地址').fill(' \u3000\u00a0 ');
+  await form.getByRole('button', { name: '确认保存' }).click();
+  await expect(form.getByText('请输入详细地址', { exact: true })).toBeVisible();
+  expect(changes).toHaveLength(1);
+  await form.getByPlaceholder('请输入详细地址').fill(' 桂 城街道 3 号 ');
   await form.getByRole('button', { name: '确认保存' }).click();
   await expect(first).toContainText('赵经理');
-  expect(changes[1]).toEqual({ ...changes[0], manager: '赵经理' });
+  await expect(first).toContainText('广东省佛山市南海区桂城街道3号');
+  expect(changes[1]).toEqual({ ...changes[0], manager: '赵经理', detailAddress: '桂城街道3号' });
   await first.getByText('停用', { exact: true }).click();
   await expect(form).toContainText('佛山中心仓（FS-02）');
   await form.getByRole('button', { name: '确认停用' }).click();
@@ -365,7 +375,7 @@ test('the warehouse route is unavailable to the operations administrator', async
   await login(page, ['all'], 'admin');
   await page.goto(path);
   await expect(page).not.toHaveURL(/warehouse-management$/);
-  await expect(page.locator('.side-nav').getByText('仓库管理', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.side-nav').getByText('库存地址管理', { exact: true })).toHaveCount(0);
 });
 
 test('the supply-chain terminal matrix offers only the registered warehouse actions', async ({ page }) => {
@@ -373,9 +383,9 @@ test('the supply-chain terminal matrix offers only the registered warehouse acti
   await page.goto('/terminal-function-allocation');
   const main = page.getByRole('main');
   await main.locator('.terminal-tabs').getByText('供应链协同系统', { exact: true }).click();
-  await main.locator('.permission-module-list').getByText('仓库管理', { exact: true }).click();
+  await main.locator('.permission-module-list').getByText('库存地址管理', { exact: true }).click();
   const matrix = main.locator('.permission-matrix');
-  for (const label of ['平台仓库', '供应商仓库']) await expect(matrix.getByText(label, { exact: true })).toBeVisible();
+  for (const label of ['平台仓库', '外部供应商仓库']) await expect(matrix.getByText(label, { exact: true })).toBeVisible();
   await expect(matrix.locator('.permission-action-grid .t-checkbox')).toHaveText([...labels, ...labels]);
 });
 
@@ -394,8 +404,8 @@ test('the supply-chain role matrix exposes the allocated warehouse actions', asy
   await page.goto('/role-management');
   await main.locator('tr').filter({ hasText: '仓库管理员' }).getByText('权限', { exact: true }).click();
   const dialog = page.locator('.t-dialog:visible');
-  await expect(dialog.getByText('仓库管理', { exact: true }).first()).toBeVisible();
-  for (const label of ['平台仓库', '供应商仓库']) await expect(dialog.getByText(label, { exact: true })).toBeVisible();
+  await expect(dialog.getByText('库存地址管理', { exact: true }).first()).toBeVisible();
+  for (const label of ['平台仓库', '外部供应商仓库']) await expect(dialog.getByText(label, { exact: true })).toBeVisible();
   await expect(dialog.locator('.permission-action-grid .t-checkbox')).toHaveText([...labels, ...labels]);
 });
 
@@ -425,7 +435,7 @@ test('both warehouse tabs keep separate records, permissions, filters, and requi
   await page.goto(path);
   const main = page.getByRole('main');
   const tabs = main.locator('.t-tabs__nav-item');
-  await expect(tabs).toHaveText(['平台仓库', '供应商仓库']);
+  await expect(tabs).toHaveText(['平台仓库', '外部供应商仓库']);
   await expect(main.locator('tbody')).toContainText('广州中心仓');
   await main.getByPlaceholder('请输入仓库名称/编号').fill('广州');
   await main.getByRole('button', { name: '查询' }).click();
@@ -446,7 +456,11 @@ test('both warehouse tabs keep separate records, permissions, filters, and requi
   for (const label of ['广东省', '广州市', '番禺区']) {
     await page.locator('.t-cascader__panel:visible').getByText(label, { exact: true }).click();
   }
-  await dialog.getByPlaceholder('请输入详细地址').fill('园区3号');
+  await dialog.getByPlaceholder('请输入详细地址').fill(' \u3000\u00a0 ');
+  await dialog.getByRole('button', { name: '确认新增' }).click();
+  await expect(dialog.getByText('请输入详细地址', { exact: true })).toBeVisible();
+  expect(writes).toEqual([]);
+  await dialog.getByPlaceholder('请输入详细地址').fill(' 园\u3000区  3号 ');
   await dialog.getByRole('button', { name: '确认新增' }).click();
   const row = main.locator('tbody tr').first();
   await expect(row).toContainText('番禺石材');
@@ -458,9 +472,11 @@ test('both warehouse tabs keep separate records, permissions, filters, and requi
   await main.getByRole('button', { name: '重置' }).click();
   await row.getByText('编辑', { exact: true }).click();
   await expect(dialog.getByPlaceholder('请选择所属供应商')).toHaveValue('番禺石材');
-  await dialog.getByPlaceholder('请输入详细地址').fill('园区4号');
+  await expect(dialog.getByPlaceholder('请输入详细地址')).toHaveValue('园区3号');
+  await dialog.getByPlaceholder('请输入详细地址').fill(' 园 区4\u00a0号 ');
   await dialog.getByRole('button', { name: '确认保存' }).click();
   await expect(row).toContainText('园区4号');
+  expect(saved[0].detailAddress).toBe('园区4号');
   await row.getByText('停用', { exact: true }).click();
   await expect(dialog).toContainText('番禺石材 · 广东省广州市番禺区园区4号');
   await dialog.getByRole('button', { name: '确认停用' }).click();
@@ -508,7 +524,7 @@ test('a late platform delete check cannot target the supplier warehouse with the
   const sent = page.waitForRequest('**/api/admin/warehouses/1/delete-check');
   await main.getByText('删除', { exact: true }).click();
   await sent;
-  await main.getByText('供应商仓库', { exact: true }).click();
+  await main.getByText('外部供应商仓库', { exact: true }).click();
   await expect(main.locator('tbody')).toContainText('番禺石材');
   const received = page.waitForResponse('**/api/admin/warehouses/1/delete-check');
   finish();
