@@ -145,7 +145,7 @@ async function submit() {
 </script>
 
 <template>
-  <SitePicker v-if="adding && SitePicker" :product="product" :receipt="receiptScope" @add="finishAdd" @close="closeAdd"/>
+  <SitePicker v-if="adding && SitePicker" :receipt="receiptScope" @add="finishAdd" @close="closeAdd"/>
   <NewSite v-else-if="adding" :product="product" :rows="rows" :example="exampleAddress" @add="finishAdd" @close="closeAdd"/>
   <AdminFormDialog v-else :visible="true" header="入库" :data="notes" confirm-function="save"
     :confirmation="{kind:'form',mode:'edit'}" :confirm-btn="{disabled:saveDisabled}" close-on-overlay-click
@@ -203,7 +203,7 @@ async function submit() {
                     </t-button>
                   </t-tooltip>
                 </div>
-                <div class="site-address"><LocationIcon/><span>{{ current.address }}</span></div>
+                <div class="site-address"><LocationIcon/><span>{{ current.address || '暂未登记地址' }}</span></div>
               </div>
               <div class="local-stock">
                 <span>{{ increase(current) && !overflow ? '入库前后库存' : '当前库存' }}</span>

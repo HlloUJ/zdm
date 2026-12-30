@@ -12,7 +12,7 @@ const label=computed(()=>b.targetLabel(props.drop))
   <div class="alloc-place-info" :data-target="b.name(drop)">
     <div class="alloc-identity">
       <span class="alloc-strong"><StorageName :storage="b.targetStorage(drop)"/></span>
-      <div class="site-address" :title="drop.to.address"><span>{{drop.to.address}}</span></div>
+      <div class="site-address" :title="drop.to.address"><span>{{drop.to.address || '暂未登记地址'}}</span></div>
     </div>
     <div class="alloc-subtotal">
       <span class="alloc-sub">小计</span> <b>{{b.atTarget(drop)}}</b>

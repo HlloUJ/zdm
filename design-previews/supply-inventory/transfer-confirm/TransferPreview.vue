@@ -65,7 +65,7 @@ if (showPicker) {
 <template>
   <AllocationDialog v-bind="props" :draft="draft" :review-width="reviewWidth">
     <template v-if="integrated" #target="{finish}">
-      <Picker :product="product" :allocation="draft" @close="finish"/>
+      <Picker :allocation="draft" @close="finish"/>
     </template>
     <template #review>
       <IncomingReview v-if="bySource" :allocation-list="integrated"/>

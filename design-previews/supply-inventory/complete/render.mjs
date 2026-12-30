@@ -500,6 +500,20 @@ async function compare(panel, file, padding, edge=12) {
   console.log(file, '与完整稿的弹框一致')
 }
 
+const missing='泉州备货仓'
+const noAddress='暂未登记地址'
+async function selectWithoutAddress(){
+  const item=candidate(missing)
+  const button=item.locator('.option-site')
+  assert.equal(await item.locator('.option-address').innerText(),noAddress)
+  assert.equal(await button.getAttribute('aria-haspopup'),null)
+  await item.click()
+  assert.equal(await button.getAttribute('aria-pressed'),'true')
+  assert.equal(await editor.locator('[data-picked="'+missing+'"] .picked-address').innerText(),noAddress)
+  assert.equal(await el('.site-address-dialog,.edit-site-address').count(),0)
+  assert.doesNotMatch(await editor.innerText(),/补充详细地址|修改详细地址|其他地址/)
+}
+
 async function receiptPicker() {
   const names=()=>receipt.locator('[data-location]').evaluateAll(nodes=>nodes.map(n=>n.dataset.location))
   const choose=name=>receipt.locator('[data-location="'+name+'"]').click()
@@ -549,22 +563,12 @@ async function receiptPicker() {
   await addSites()
   assert.deepEqual(await tabs(),['全部10','平台仓库1','合伙人门店4','内部供应商1','外部供应商4'])
   for(const [,name] of sites) assert.equal(await candidate(name).count(),0)
-  const missing='泉州备货仓'
-  await candidate(missing).click()
-  const form=el('.site-address-dialog:visible')
-  assert.match(await form.innerText(),/入库地点/)
-  await form.getByPlaceholder('请选择省市区').click()
-  for(const name of ['福建省','泉州市','丰泽区']) await page.getByText(name,{exact:true}).last().click()
-  const street='东海街道海星路 28 号 2 号库'
-  await form.getByPlaceholder('请输入详细地址').fill(street)
-  await close(form,'确认保存')
-  assert.equal(await editor.locator('.edit-site-address').count(),2)
+  await selectWithoutAddress()
   await close(editor,'确认新增')
-  const address='福建省泉州市丰泽区'+street
-  assert.equal(await receipt.locator('.site-address span').innerText(),address)
+  assert.equal(await receipt.locator('.site-address span').innerText(),noAddress)
   await receipt.locator('[data-remove-site]').click()
   await addSites()
-  assert.equal(await candidate(missing).locator('.option-address').innerText(),address)
+  assert.equal(await candidate(missing).locator('.option-address').innerText(),noAddress)
   await close(editor,'取消')
   await choose(home)
   assert.equal(await paid.inputValue(),'2')
@@ -597,14 +601,21 @@ async function receiptPicker() {
     await close(editor,'取消')
     assert.deepEqual(await totals(id),[0,0,0])
     await click(actions(id),'入库')
-    await candidate(home).click()
+    const first=path==='#parts'?missing:home
+    await candidate(first).click()
     await close(editor,'确认新增')
-    assert.deepEqual(await names(),[home])
+    assert.deepEqual(await names(),[first])
     await paid.fill('2')
     await close(receipt,'确认保存')
     assert.deepEqual(await totals(id),[2,0,2])
+    await click(actions(id),'入库')
+    await choose(first)
+    assert.equal(await receipt.locator('.site-address span').innerText(),
+      first===missing?noAddress:'福建省泉州市晋江市内坑镇锦程物流园 2 号库')
+    await addSites()
+    assert.equal(await candidate(first).count(),0)
   }
-  console.log('入库 05 分类搜索、已有地点去重、跨类多选、地址补填、返回保留草稿、成品及配件首次入库通过')
+  console.log('入库 05 分类搜索、已有地点去重、多选、无地址地点直接入库、返回保留草稿、成品及配件首次入库通过')
 }
 
 async function selectedPicker() {
@@ -663,27 +674,15 @@ async function selectedPicker() {
   assert.deepEqual(await targets(),labels.slice().reverse())
   await openPicker()
   await tab('平台仓库').click()
-  const missing='泉州备货仓'
-  await candidate(missing).click()
-  const form=el('.site-address-dialog:visible')
-  await form.getByPlaceholder('请选择省市区').click()
-  for(const name of ['福建省','泉州市','丰泽区']) await page.getByText(name,{exact:true}).last().click()
-  const street='东海街道海星路 28 号 2 号库'
-  const field=form.getByPlaceholder('请输入详细地址')
-  await field.fill('东海街道海星路 28 号')
-  await close(form,'确认保存')
-  await editor.locator('[data-picked] .edit-site-address').click()
-  await field.fill(street)
-  await close(form,'确认保存')
+  await selectWithoutAddress()
   await close(editor,'确认添加')
-  const address='福建省泉州市丰泽区'+street
-  assert.equal(await incoming.locator('.site-address').first().innerText(),address)
+  assert.equal(await incoming.locator('.site-address').first().innerText(),noAddress)
   assert.equal(await note.inputValue(),'分批到货')
   assert.deepEqual(await incoming.locator('input').evaluateAll(inputs=>inputs.map(input=>input.value)),['','1','1','1'])
   await newest.first().fill('1')
   await transfer.locator('[data-origin="'+factory+'"]').click()
   await openPicker()
-  assert.equal(await candidate(missing).locator('.option-address').innerText(),address)
+  assert.equal(await candidate(missing).locator('.option-address').innerText(),noAddress)
   assert.equal(await candidate(factory).count(),0)
   assert.equal(await candidate(home).count(),1)
   await close(editor,'取消')
@@ -691,7 +690,10 @@ async function selectedPicker() {
   await checkGroups(review,[[home,4,[...labels,missing].map(name=>[name,1])]])
   await close(review,'确认调拨')
   assert.deepEqual(await totals(table),[35,5,30])
-  console.log('05 直达入口、跨分类多选、倒序回填、取消、去重、手填地址修改、数量备注保留及调拨确认通过')
+  await click(actions(table),'入库')
+  await receipt.locator('[data-location="'+missing+'"]').click()
+  assert.equal(await receipt.locator('.site-address span').innerText(),noAddress)
+  console.log('05 直达入口、跨分类多选、倒序回填、取消、去重、未登记地址直接调拨、数量备注保留及调拨确认通过')
 }
 
 async function selectedExample() {

@@ -1,5 +1,7 @@
+import { addresses, sourceAddress } from '../receipt/locations'
 import { available, count, locked, unheld, positions as stockPositions, type Bin, type Reservation, type Sku, type StorageSite } from './stock'
 
+export { addresses }
 export type Balance = { total: number; locked: number; available: number }
 export type Position = Balance & StorageSite & Pick<Bin, 'warehouse'|'stockType'|'provider'> & {
   key: string; address: string; providerKey?: string
@@ -12,13 +14,6 @@ export type Detail = {
 
 // Offline fixtures only. The store taking the order is independent of its shipping location.
 const orderStores = ['泉州旗舰店', '厦门湖里店']
-export const addresses: Record<string, string> = {
-  '泉州旗舰店': '福建省泉州市丰泽区东湖街道云锦家居广场 1 层 102 室',
-  '装点猫中心仓': '福建省泉州市晋江市内坑镇锦程物流园 2 号库',
-  '福建石材厂仓库': '福建省泉州市南安市水头镇海禾石材园 6 号库',
-  '泉州五金厂仓库': '福建省泉州市丰泽区东海街道启星工业园 3 栋',
-  '安溪家具厂仓库': '福建省泉州市安溪县尚卿乡青禾家居园 1 号库',
-}
 // Offline contacts belong to the receiving site, independently of its suppliers and orders.
 export const siteContacts: Partial<Record<string, Staff>> = {
   '装点猫中心仓': { name:'许志鹏', phone:'10000018026' },
@@ -67,7 +62,7 @@ export function describe(p: Sku): Detail {
     const { warehouse, stockType, provider, locked:held } = bin
     const location = p.sites[warehouse]
     const position = { key: String(index), warehouse, stockType, provider, ...location,
-      providerKey: p.providerKeys[provider], address: location.address || addresses[warehouse] || '',
+      providerKey: p.providerKeys[provider], address: sourceAddress(location) ?? location.address ?? addresses[warehouse] ?? '',
       total: bin.quantity, locked: held, available: unheld(bin) }
     positions.push(position)
     if (!held) return

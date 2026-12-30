@@ -97,7 +97,7 @@
 .target-picker[data-plan="04"] .option-address {margin-top:4px}
 
 /* 05. The category results and the persistent selection scroll independently. */
-.target-dialog,.site-address-dialog {--picker-max:calc(100vw - 96px)}
+.target-dialog {--picker-max:calc(100vw - 96px)}
 /* A filter, an empty result or a longer selection must not move the dialog or its actions. */
 .target-dialog:has(.site-checklist) {height:764px}
 .target-dialog:has(.site-checklist) :is(.t-dialog__body,.t-space,.t-space-item:not(:empty),.t-form,.target-picker,.site-checklist) {flex:1}
@@ -147,14 +147,6 @@
 }
 .site-checklist :is(.option-address,.picked-address) {font:var(--small);color:var(--muted);text-wrap:pretty;overflow-wrap:anywhere}
 .site-checklist .address-unit {display:inline-block;max-width:100%;vertical-align:top}
-.site-checklist .needs-address {color:var(--brand)}
-.edit-site-address {
-  position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
-  width:20px;height:18px;padding:0;margin-left:2px;border:0;border-radius:var(--td-radius-default);
-  background:transparent;font:inherit;color:var(--muted);cursor:pointer;
-}
-.edit-site-address:is(:hover,:focus-visible) {color:var(--brand);background:var(--td-bg-color-container-hover)}
-.edit-site-address:focus-visible {outline:2px solid var(--td-brand-color-hover)}
 @container catalog (max-width:868px) {
   .site-toolbar {flex-direction:column;align-items:stretch;gap:8px}
   .site-search {width:auto}
@@ -179,15 +171,11 @@
 .target-picked small {display:block;margin-top:2px}
 .target-picked .picked-address {grid-column:1/-1}
 .target-picked .target-empty {flex:1;min-height:96px;font:var(--small)}
-.t-dialog.site-address-dialog {max-height:calc(100dvh - 96px);display:flex;flex-direction:column}
-.site-address-dialog > .t-dialog__body {min-height:0;overflow-y:auto;scrollbar-width:none}
-.address-location {overflow-wrap:anywhere}
-.address-location small {display:block;font:var(--td-font-body-small);color:var(--td-text-color-secondary)}
 @media(max-width:1500px) {
   .site-checklist {--picked-width:264px;--tile-gap:12px;gap:20px}
 }
 @media(max-width:991px) {
-  .target-dialog,.site-address-dialog {--picker-max:calc(100vw - 32px)}
+  .target-dialog {--picker-max:calc(100vw - 32px)}
 }
 @container(max-width:740px) {
   .site-checklist {gap:16px}

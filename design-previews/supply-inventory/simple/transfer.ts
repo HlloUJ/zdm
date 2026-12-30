@@ -1,5 +1,5 @@
 import { count, unheld, type Bin, type SiteMovement, type Sku } from './stock'
-import { ensureSite, siteName, type Destination } from './receive'
+import { ensureSite, siteName, validDestination, type Destination } from './receive'
 import type { Position } from './detail'
 
 // Keep the supplying party and the purchase state when moving a single balance.
@@ -13,7 +13,7 @@ export function transferLimit(p:Sku, source:Position) {
 export function transferPreview(p:Sku, source:Position, target:Destination, amount:number) {
   if (!Number.isSafeInteger(amount) || amount<=0 || amount>transferLimit(p,source)) return
   const name=siteName(p,target)
-  if (!name || !target.address || name===source.warehouse) return
+  if (!name || !validDestination(target) || name===source.warehouse) return
   const site=(name:string,delta:number)=>{
     const before=count(p,bin=>bin.warehouse===name)
     return {name,before,after:before+delta}

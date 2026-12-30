@@ -1,4 +1,11 @@
-import { addresses } from '../simple/detail'
+// Offline records shared by the inventory views and location selectors.
+export const addresses: Record<string, string> = {
+  '泉州旗舰店': '福建省泉州市丰泽区东湖街道云锦家居广场 1 层 102 室',
+  '装点猫中心仓': '福建省泉州市晋江市内坑镇锦程物流园 2 号库',
+  '福建石材厂仓库': '福建省泉州市南安市水头镇海禾石材园 6 号库',
+  '泉州五金厂仓库': '福建省泉州市丰泽区东海街道启星工业园 3 栋',
+  '安溪家具厂仓库': '福建省泉州市安溪县尚卿乡青禾家居园 1 号库',
+}
 
 export const purchaseStates=['已购买','未购买'] as const
 export const places=['装点猫仓库','装点猫门店','供应商'] as const
@@ -35,6 +42,13 @@ export const ownSites:Record<Exclude<Place,'供应商'>,Sites>={
     厦门湖里店:'福建省厦门市湖里区金山街道湖映家居馆 2 层 203 室',
   },
 }
+
+// The complete preview reads these warehouse and store records. Earlier comparisons
+// use ownSites, the original directory sample. An empty address is a valid source value.
+export const sourceSites = {
+  ...ownSites,
+  装点猫仓库: { ...ownSites.装点猫仓库, 泉州备货仓:'' },
+} satisfies typeof ownSites
 
 export const directories=['供应商','租户'] as const
 export type Directory=typeof directories[number]
@@ -80,4 +94,11 @@ export const organisations=directory.map(item=>({
   siteTitle:item.tenantType==='城市合伙人门店'?'门店':'货物存放地',
 }))
 export const lookup=(key:string)=>organisations.find(item=>item.key===key)
+// Match by location identity, never by the address or its display placeholder.
+export function sourceAddress({place,organisation,site}:Pick<Receipt,'place'> & Partial<Pick<Receipt,'organisation'|'site'>>) {
+  if(!site) return
+  const sites:Sites|undefined=place==='供应商' ? lookup(organisation ?? '')?.sites : sourceSites[place]
+  if(sites && Object.hasOwn(sites,site)) return sites[site]
+}
+
 export const asOptions=(values:string[])=>values.map(value=>({label:value,value}))
