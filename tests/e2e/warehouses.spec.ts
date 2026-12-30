@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { warehouseTabs } from '../../src/services/functionCatalogSupplyData';
 import { installAdminApiMocks } from './admin-api-mocks';
 
 const path = '/supply-chain/warehouse-management';
@@ -20,6 +21,58 @@ async function login(page: Page, permissions: string[], clientCode = 'supply-cha
       roles: [clientCode === 'admin' ? 'SUPER_ADMIN' : 'EMPLOYEE'], permissions,
     }));
   }, { permissions, clientCode });
+}
+
+const ownerLabels: Record<string, string[]> = {
+  platform: [],
+  supplier: ['所属供应商：'],
+  'partner-store': ['所属租户：', '所属门店：'],
+  'internal-supplier': ['所属租户：', '所属门店：'],
+};
+
+for (const tab of warehouseTabs) {
+  test(`warehouse filters for ${tab.label} combine code, keyword and status`, async ({ page }) => {
+    await login(page, [tab.prefix + '.view']);
+    const data = [
+      warehouse,
+      { ...warehouse, id: 2, code: 'FS-02', name: '广州 GZ-中转仓' },
+      { ...warehouse, id: 3, code: 'GZ-03', name: '增城分仓', status: 'disabled' },
+    ];
+    await page.route('**/api/admin/*warehouses', route => route.fulfill({ json: { code: 0, data } }));
+    await page.goto(path);
+    const main = page.getByRole('main');
+    const filters = main.locator('.filter-fields');
+    const code = filters.getByPlaceholder('请输入仓库编号');
+    const keyword = filters.getByPlaceholder('请输入仓库名称/编号');
+    const search = main.getByRole('button', { name: '查询' });
+    const rows = main.locator('tbody');
+    await expect(filters.locator('.t-form__label')).toHaveText([...ownerLabels[tab.value], '仓库编号：', '仓库：', '状态：']);
+    await expect(rows).toContainText('FS-02');
+
+    await code.fill(' gZ- ');
+    await expect(rows).toContainText('FS-02');
+    await search.click();
+    await expect(rows).not.toContainText('FS-02');
+    await expect(rows).toContainText('GZ-03');
+    await keyword.fill('广州');
+    await search.click();
+    await expect(rows).toContainText('GZ-01');
+    await expect(rows).not.toContainText('GZ-03');
+    await expect(rows).not.toContainText('FS-02');
+
+    await filters.getByPlaceholder('请选择状态').click();
+    await page.locator('.t-select-option:visible').getByText('停用', { exact: true }).click();
+    await search.click();
+    await expect(rows).not.toContainText('GZ-01');
+    await keyword.clear();
+    await search.click();
+    await expect(rows).toContainText('GZ-03');
+    await expect(rows).not.toContainText('GZ-01');
+    await main.getByRole('button', { name: '重置' }).click();
+    await expect(code).toHaveValue('');
+    await expect(rows).toContainText('FS-02');
+    await expect(rows).toContainText('GZ-01');
+  });
 }
 
 test('warehouse list, search, validation, edit and status use the actual page controls', async ({ page }) => {
@@ -437,9 +490,11 @@ test('both warehouse tabs keep separate records, permissions, filters, and requi
   const tabs = main.locator('.t-tabs__nav-item');
   await expect(tabs).toHaveText(['平台仓库', '外部供应商仓库']);
   await expect(main.locator('tbody')).toContainText('广州中心仓');
+  await main.getByPlaceholder('请输入仓库编号').fill('GZ');
   await main.getByPlaceholder('请输入仓库名称/编号').fill('广州');
   await main.getByRole('button', { name: '查询' }).click();
   await tabs.last().click();
+  await expect(main.getByPlaceholder('请输入仓库编号')).toHaveValue('');
   await expect(main.getByPlaceholder('请输入仓库名称/编号')).toHaveValue('');
   await expect(main.locator('tbody')).not.toContainText('广州中心仓');
   await main.getByRole('button', { name: '新增' }).click();

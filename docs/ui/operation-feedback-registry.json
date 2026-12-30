@@ -13082,6 +13082,58 @@
   },
   "concurrentRevisions": [
     {
+      "source": "src/pages/warehouse/index.vue",
+      "sha256": "eaf01493fdd80dbdf5784d4ae5f1a0a8d0f7c3ff1296485a376c63f972745be9",
+      "pages": {
+        "src/pages/warehouse/index.vue": {
+          "script": "c1ae61125cf1f910a3d704831c3209569b23c17a9ca040bab85ede8fcc3ab621",
+          "actions": {
+            "action → openEditor()": "form",
+            "click → checkDelete(row)": "single",
+            "click → checkStatus(row)": "single",
+            "click → openEditor(row)": "form",
+            "confirm → confirmDelete": "single",
+            "confirm → confirmStatus": "single",
+            "confirm → save": "form",
+            "page-change → changePage": "query",
+            "reset → reset": "query",
+            "search → search": "query",
+            "tab-change → changeTab": "query",
+            "update:visible → closeDelete": "view",
+            "update:visible → closeEditor": "form",
+            "update:visible → closeStatus": "view"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/warehouse/index.vue",
+      "sha256": "f65d5f6f75ecad2d4a91109728d674adcb0001f6706ade7d3d7e51fe066bf0f7",
+      "pages": {
+        "src/pages/warehouse/index.vue": {
+          "script": "fac156b8ee753708cba1f6d862b6dd141c5da57b00a6378af93ef73d220188ee",
+          "actions": {
+            "action → openEditor()": "form",
+            "click → checkDelete(row)": "single",
+            "click → checkStatus(row)": "single",
+            "click → openEditor(row)": "form",
+            "confirm → confirmDelete": "single",
+            "confirm → confirmStatus": "single",
+            "confirm → save": "form",
+            "page-change → changePage": "query",
+            "reset → reset": "query",
+            "search → search": "query",
+            "tab-change → changeTab": "query",
+            "update:visible → closeDelete": "view",
+            "update:visible → closeEditor": "form",
+            "update:visible → closeStatus": "view"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
       "source": "src/pages/finished-stock/management/index.vue",
       "sha256": "ce8cc2dcca6b6ab93d2028a3775de24bae51a4295c4e6fbbd82012d3eef337e6",
       "pages": {
