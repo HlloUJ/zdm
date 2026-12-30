@@ -169,7 +169,7 @@
       :action="target.status === 'enabled' ? '停用' : '启用'"
       :function="target.status === 'enabled' ? 'disable' : 'enable'"
       object-type="仓库"
-      :object-name="warehouseLabel(target)"
+      :object-name="confirmationName(target)"
       :loading="saving"
       @update:visible="closeStatus"
       @confirm="confirmStatus"
@@ -180,7 +180,7 @@
       action="删除"
       function="delete"
       object-type="仓库"
-      :object-name="warehouseLabel(deleting)"
+      :object-name="confirmationName(deleting)"
       :loading="saving"
       :close-on-overlay-click="!saving"
       :close-on-esc-keydown="!saving"
@@ -236,7 +236,12 @@ import { rejectFormSubmission } from '@/utils/submitValidation';
 
 const tabs = computed(() => warehouseTabs.filter(tab => hasPermission(getLoginUser(), tab.prefix + '.view')));
 const selected = ref<WarehouseKind>('platform');
-const activeTab = computed(() => tabs.value.find(tab => tab.value === selected.value) ?? tabs.value[0]);
+// Preserve the original landing tab for accounts with both supplier permissions but no platform access.
+const activeTab = computed(() =>
+  tabs.value.find(tab => tab.value === selected.value) ??
+  tabs.value.find(tab => tab.value !== 'internal-supplier') ??
+  tabs.value[0],
+);
 const kind = computed(() => activeTab.value?.value ?? 'platform');
 const platformTab = computed(() => kind.value === 'platform');
 const storeTab = computed(() => kind.value === 'internal-supplier');
@@ -477,6 +482,10 @@ async function save() {
   } finally {
     finishSaving();
   }
+}
+
+function confirmationName(row: Warehouse) {
+  return storeTab.value ? row.name || row.code || row.address : warehouseLabel(row);
 }
 
 const target = ref<Warehouse>();

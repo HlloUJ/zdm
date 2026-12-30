@@ -37,8 +37,8 @@ describe('供应链库存地址管理', () => {
       expect(menu.pages).toHaveLength(1);
       expect(menu.pages[0]).toMatchObject({ value: prefix, label: '库存地址管理', actions: [] });
       const rows = collectFunctionCatalogRows(matches[0]);
-      expect(rows.map(row => row.tabLabels)).toEqual([['平台仓库'], ['外部供应商仓库'], ['内部供应商仓库']]);
-      for (const [tab, permissions] of [grants, supplierGrants, internalGrants].entries()) {
+      expect(rows.map(row => row.tabLabels)).toEqual([['平台仓库'], ['内部供应商仓库'], ['外部供应商仓库']]);
+      for (const [tab, permissions] of [grants, internalGrants, supplierGrants].entries()) {
         expect(rows[tab].actions).toEqual(['查看', '新增', '编辑', '停用/启用', '删除'].map((label, index) => ({
           label, value: permissions[index],
         })));
