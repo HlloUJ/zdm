@@ -2,7 +2,7 @@
 
 [打开完整库存设计稿](review/index.html)
 
-从同一行选择「入库」「出库」或「调拨」。三个入口共享这一规格的模拟库存，入库增加库存，出库扣减库存，调拨只改变库存分布。想直接试用各个步骤，可打开同一文件中的[选择存储位置](review/receipt-picker.html)、[多地点出库](review/index.html#finished/issue-mixed)、[调拨录入](review/index.html#finished/transfer-mixed)、[选择调入地点 05](review/picker-05.html)和[确认调拨 01 · 分配清单](review/confirm-01.html)。
+从同一行选择「入库」「出库」或「调拨」。三个入口共享这一规格的模拟库存，入库增加库存，出库扣减库存，调拨只改变库存分布。想直接试用各个步骤，可打开同一文件中的[选择存储地点](review/receipt-picker.html)、[多地点出库](review/index.html#finished/issue-mixed)、[调拨录入](review/index.html#finished/transfer-mixed)、[选择调入地点 05](review/picker-05.html)和[确认调拨 01 · 分配清单](review/confirm-01.html)。
 
 只需打开一个 HTML 文件。默认显示成品现货，左侧「库存管理」可切换至配件。列表第一行的「岩板圆餐桌」包含三处库存，选择「福建石材厂仓库」可同时体验已购买和未购买两种库存。模拟操作在同一页面内联动，刷新即可还原。页面不连接业务接口。
 
@@ -14,7 +14,7 @@
 | [库存详情](review/index.html#finished/299661244026/locations) | 查看库存分布、锁定订单、库存变动记录。可从具体地点发起入库、出库、调拨、盘点和购买变更。 | [库存分布](review/detail.png) |
 | [已购买转未购买](review/index.html#finished/299661244026/change-0) · [未购买转已购买](review/index.html#finished/299661244026/change-3) | 在库存分布中选择明细，按购买状态填写供货方和数量，保存后核对两类库存。 | [购买变更](review/purchase.png) |
 | [入库](review/index.html?sample=mixed#finished) | 点击「选择存储地点」可跨分类多选，按购买状态分别填写数量。 | [分栏入库](review/receipt.png) |
-| [选择存储位置](review/receipt-picker.html) | 成品和配件都可跨分类多选存储地点，确认后返回入库单。 | [跨分类选择四处地点](review/receipt-picker.png) |
+| [选择存储地点](review/receipt-picker.html) | 成品和配件都可跨分类多选存储地点，确认后返回入库单。 | [跨分类选择四处地点](review/receipt-picker.png) |
 | [出库](review/index.html#finished/issue-mixed) | 按存储地点填写可售范围内的数量，备注分别保留。 | [多地点出库](review/issue.png) |
 | [调拨](review/index.html#finished/transfer-mixed) | 左侧选调出地点，中间核对库存，右侧添加调入地点和数量。每处调出地点独立保存备注，新添加的调入地点排在最上面。 | [单个调入地点](review/transfer-single.png) · [多个调入地点](review/transfer.png) |
 | [选择调入地点 05](review/picker-05.html) | 可跨分类搜索、多选，右侧按添加时间倒序显示。确认后一次带回当前调出地点。 | [跨分类选择三处地点](review/picker-05.png) |
@@ -53,7 +53,7 @@
 
 表中数量来自[离线名录](../transfer-options/picker/catalog.ts)，随搜索和已添加地点变化。同一供应商的多个存放地可分别选择。大板供应商的地点不在这四类中。
 
-- 入库时点击「选择存储地点」打开「选择存储位置」弹框。清单排除入库单上已有的地点。岩板圆餐桌示例已列出装点猫中心仓、泉州旗舰店和福建石材厂仓库。[首次入库](review/index.html?sample=first#finished)直接打开地点选择弹框。点击「确认新增」后，最近添加的地点排在首行并自动选中。原来的数量、供货方和备注保留，只有填了数量的地点计入合计。
+- 入库时点击「选择存储地点」打开同名弹框。清单排除入库单上已有的地点。岩板圆餐桌示例已列出装点猫中心仓、泉州旗舰店和福建石材厂仓库。[首次入库](review/index.html?sample=first#finished)直接打开地点选择弹框。点击「确认新增」后，最近添加的地点排在首行并自动选中。原来的数量、供货方和备注保留，只有填了数量的地点计入合计。
 - 调拨时排除当前调出地点和已从该处添加的地点。点击「确认添加」将选中地点和地址带回当前调出地点，已有数量和备注保留。
 
 两个入口都只读地点资料。平台仓库地址由供应链仓库资料提供，合伙人门店和内部供应商地址取自对应门店，外部供应商地址取自供应商的货物存放地。地址由各来源模块维护。设计稿从[离线示例名录](../receipt/locations.ts)读取数据，未连接真实接口。

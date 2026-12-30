@@ -530,7 +530,7 @@ async function receiptPicker() {
   await page.goto(new URL('receipt-picker.html',output).href)
   await editor.locator('[data-plan="05"]').waitFor()
   await ready()
-  assert.equal((await editor.locator('.t-dialog__header-content').innerText()).trim(),'选择存储位置')
+  assert.equal((await editor.locator('.t-dialog__header-content').innerText()).trim(),'选择存储地点')
   assert.doesNotMatch(await editor.innerText(),/调入|调出/)
   assert.ok(await editor.getByRole('button',{name:'确认新增'}).isDisabled())
   assert.deepEqual(await tabs(),['全部14','平台仓库2','合伙人门店5','内部供应商2','外部供应商5'])
@@ -730,7 +730,7 @@ async function locationLabels() {
   assert.ok(await receipt.locator('.browser-heading').evaluate(heading=>
     [...heading.children].every(child=>child.scrollWidth<=child.clientWidth+1 && child.getBoundingClientRect().height<=26)))
   await link.click()
-  assert.equal((await editor.locator('.t-dialog__header-content').innerText()).trim(),'选择存储位置')
+  assert.equal((await editor.locator('.t-dialog__header-content').innerText()).trim(),'选择存储地点')
   await close(editor,'取消')
   await close(receipt,'取消')
   await click(actions(table),'调拨')

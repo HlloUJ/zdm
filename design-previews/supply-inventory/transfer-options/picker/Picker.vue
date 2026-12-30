@@ -49,7 +49,7 @@ function confirm(){
 </script>
 
 <template>
-  <AdminFormDialog visible :header="receipt?'选择存储位置':'添加调入地点'" :data="{query}" form-layout="custom"
+  <AdminFormDialog visible :header="receipt?'选择存储地点':'添加调入地点'" :data="{query}" form-layout="custom"
     :confirmation="action" :confirm-function="receipt?'create':'submit'" :confirm-btn="{disabled:!picked.length}"
     dialog-class-name="target-dialog" :width="width" close-on-overlay-click @close="emit('close')" @confirm="confirm">
     <section class="target-picker" :data-plan="checklistPlan.id">
