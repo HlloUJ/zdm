@@ -1580,7 +1580,7 @@
       }
     },
     "src/pages/supplier/management/index.vue": {
-      "script": "72fe99b32f9fc54f16e5ab61bee3f408f1fc0e62b70e6378ed54278307ee3bc9",
+      "script": "0bcccd6ca34ad072e2298ee20fe2c2d1396620b086a2f43d5c34e9031ba9bbb7",
       "actions": {
         "cancel → closeConfirmDialog": "view",
         "cancel → closeFormDialog": "view",
@@ -1590,6 +1590,7 @@
         "click → openDeleteConfirm(row)": "single",
         "click → openEditDialog(row)": "form",
         "click → openStatusConfirm(row)": "single",
+        "click → openSupplyTypes": "view",
         "close → closeConfirmDialog": "view",
         "close → closeFormDialog": "view",
         "confirm → handleConfirm": "single",
@@ -1617,7 +1618,7 @@
       }
     },
     "src/pages/supplier/supply-type/index.vue": {
-      "script": "a1ee2df7b1a162623c97663c3851450c67916dd7bdb5a9069e8e747ad42fc4ba",
+      "script": "ff04b93fc8396d1548faf10df7dbeb805b179a885f60a23f4c9a200ca16a4fd7",
       "actions": {
         "cancel → closeStatusDialog": "view",
         "cancel → deleting = undefined": "view",
@@ -1626,6 +1627,7 @@
         "click → openForm()": "form",
         "click → openForm(row)": "form",
         "click → openStatusDialog(row)": "single",
+        "click → returnToSuppliers": "view",
         "close → closeStatusDialog": "view",
         "close → deleting = undefined": "view",
         "confirm → confirmStatusChange": "single",
@@ -11387,7 +11389,7 @@
     },
     "src/pages/supplier/management/index.vue": {
       "baseSha256": "1d19b21835c32549d06501143c208108b975f1db74bffd4f997a4c202be36a06",
-      "patchCount": 22,
+      "patchCount": 26,
       "patches": [
         {
           "stage": "before-migrations",
@@ -11497,12 +11499,28 @@
         {
           "before": "      width=\"480px\"\n      :header=\"dialogMode === 'create' ? '新增' : '编辑'\"\n      :confirm-btn=\"{ loading: handleSubmitPending }\"\n",
           "after": "      width=\"480px\"\n      :header=\"dialogMode === 'create' ? '新增供应商' : '编辑供应商'\"\n      :confirm-btn=\"{ loading: handleSubmitPending }\"\n"
+        },
+        {
+          "before": "\n        <section class=\"table-card\">\n          <AdminListToolbar :has-actions=\"canCreateSupplier\"\n            ><div class=\"toolbar-actions\">\n              <t-button v-if=\"canCreateSupplier\" :theme=\"buttonTheme('create')\" @click=\"openCreateDialog\">\n",
+          "after": "\n        <section class=\"table-card\">\n          <AdminListToolbar :has-actions=\"canCreateSupplier || canViewTypes\"\n            ><div class=\"toolbar-actions\">\n              <t-button v-if=\"canCreateSupplier\" :theme=\"buttonTheme('create')\" @click=\"openCreateDialog\">\n"
+        },
+        {
+          "before": "                新增\n              </t-button>\n            </div></AdminListToolbar\n          >\n",
+          "after": "                新增\n              </t-button>\n              <t-button v-if=\"canViewTypes\" :theme=\"buttonTheme('view')\" variant=\"outline\" @click=\"openSupplyTypes\">\n                供货类型管理\n              </t-button>\n            </div></AdminListToolbar\n          >\n"
+        },
+        {
+          "before": "\n<script setup lang=\"ts\">\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n",
+          "after": "\n<script setup lang=\"ts\">\nimport { useSupplierNavigation } from '../useSupplierNavigation';\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n"
+        },
+        {
+          "before": "  pageSize: 10,\n});\n\nconst formRef = ref<FormInstanceFunctions>();\n",
+          "after": "  pageSize: 10,\n});\nconst { visible: canViewTypes, navigate: openSupplyTypes } = useSupplierNavigation({ searchForm, appliedSearchForm, pagination });\n\nconst formRef = ref<FormInstanceFunctions>();\n"
         }
       ]
     },
     "src/pages/supplier/supply-type/index.vue": {
       "baseSha256": "879b1e12bf5b8d24b18fa7b5d226fd0025097fa73105fd80a7da7624bb3a3f78",
-      "patchCount": 17,
+      "patchCount": 26,
       "patches": [
         {
           "stage": "before-migrations",
@@ -11583,6 +11601,42 @@
         {
           "before": "} from '@/services/suppliers';\nconst operations = useOperationPreflight();\nconst can = (action: string) => hasPermission(getLoginUser(), `admin.supplier-supply-type-management.${action}`);\nconst rows = ref<SupplierSupplyTypeRecord[]>([]);\nconst page = ref(1);\n",
           "after": "} from '@/services/suppliers';\nconst operations = useOperationPreflight();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\nconst rows = ref<SupplierSupplyTypeRecord[]>([]);\nconst page = ref(1);\n"
+        },
+        {
+          "before": "        <AdminListLayout>\n          <template #filters>\n",
+          "after": "        <AdminListLayout>\n          <template v-if=\"canViewSuppliers\" #notice>\n            <t-link :theme=\"buttonTheme('back')\" hover=\"color\" @click=\"returnToSuppliers\">\n              <template #prefix-icon><t-icon name=\"arrow-left\" /></template>\n              返回供应商管理\n            </t-link>\n          </template>\n          <template #filters>\n"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport { useSupplierNavigation } from '../useSupplierNavigation';\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "before": "const operations = useOperationPreflight();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\n",
+          "after": "const operations = useOperationPreflight();\nconst { visible: canViewSuppliers, navigate: returnToSuppliers } = useSupplierNavigation();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\n"
+        },
+        {
+          "before": "          <template #toolbar>\n            <AdminListToolbar :has-actions=\"can('create')\">\n              <t-button :theme=\"buttonTheme('create')\" @click=\"openForm()\"\n",
+          "after": "          <template #toolbar>\n            <AdminListToolbar :has-actions=\"canManageTypes\">\n              <t-button :theme=\"buttonTheme('create')\" @click=\"openForm()\"\n"
+        },
+        {
+          "before": "                ><t-space size=\"medium\">\n                  <t-link v-if=\"can('edit')\" :theme=\"buttonTheme('edit')\" hover=\"color\" @click=\"openForm(row)\"\n                    >编辑</t-link\n",
+          "after": "                ><t-space size=\"medium\">\n                  <t-link v-if=\"canManageTypes\" :theme=\"buttonTheme('edit')\" hover=\"color\" @click=\"openForm(row)\"\n                    >编辑</t-link\n"
+        },
+        {
+          "before": "                  <t-link\n                    v-if=\"can('toggle-status')\"\n                    :theme=\"buttonTheme(row.status === 'enabled' ? 'disable' : 'enable')\"\n",
+          "after": "                  <t-link\n                    v-if=\"canManageTypes\"\n                    :theme=\"buttonTheme(row.status === 'enabled' ? 'disable' : 'enable')\"\n"
+        },
+        {
+          "before": "                  >\n                  <t-link v-if=\"can('delete')\" :theme=\"buttonTheme('delete')\" hover=\"color\" :disabled=\"operations.pending(`delete:${row.id}`)\"\n                    @click=\"openDelete(row)\"\n",
+          "after": "                  >\n                  <t-link v-if=\"canManageTypes\" :theme=\"buttonTheme('delete')\" hover=\"color\" :disabled=\"operations.pending(`delete:${row.id}`)\"\n                    @click=\"openDelete(row)\"\n"
+        },
+        {
+          "before": "import { getLoginUser } from '@/services/auth';\nimport { hasPermission } from '@/services/adminPermissions';\n",
+          "after": "import { getLoginUser } from '@/services/auth';\nimport { supplyTypeModule } from '@/services/supplierTypePermissions';\nimport { hasPermission } from '@/services/adminPermissions';\n"
+        },
+        {
+          "before": "const { visible: canViewSuppliers, navigate: returnToSuppliers } = useSupplierNavigation();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\nconst rows = ref<SupplierSupplyTypeRecord[]>([]);\n",
+          "after": "const { visible: canViewSuppliers, navigate: returnToSuppliers } = useSupplierNavigation();\nconst canManageTypes = computed(() => hasPermission(getLoginUser(), supplyTypeModule.permission));\nconst rows = ref<SupplierSupplyTypeRecord[]>([]);\n"
         }
       ]
     },
@@ -19109,6 +19163,48 @@
     {
       "source": "src/pages/finished-stock/pricing/sheet-data.ts",
       "sha256": "0bed4e4d48f7bad78d8b7c601c79ba90968f9900d2109d202b62057bb08cf3c4",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/components/AdminSideMenu.vue",
+      "sha256": "8a88c10e1e2f25e2da57f6b905fcea26fd72db05b837fd9c619f2b1d26add149",
+      "pages": {
+        "src/components/AdminSideMenu.vue": {
+          "script": "a87517387d2e1fde1c7dc399938703e799121da6d9d5857e5dff2e9c4af6f881",
+          "actions": {
+            "change → handleMenuChange": "view",
+            "click → handleSideNavClick": "view",
+            "expand → handleMenuExpand": "view",
+            "scroll → rememberScroll": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/components/AdminSideMenu.vue": "619be6262a5cd1e9a39d3265d529f0b979be97ee73d7c2390555c000e54cd352"
+      }
+    },
+    {
+      "source": "src/components/AdminSideMenu.vue",
+      "sha256": "12de2e12e870b35c37e8358f5f7434fa863cdcfe7c996a20fb156fc2522c8fc5",
+      "pages": {
+        "src/components/AdminSideMenu.vue": {
+          "script": "6e958ca1732394edaed5b24aa1ea5c6ba26924536cc023ba0953b5e2b7b579df",
+          "actions": {
+            "change → handleMenuChange": "view",
+            "click → handleSideNavClick": "view",
+            "expand → handleMenuExpand": "view",
+            "scroll → rememberScroll": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/components/AdminSideMenu.vue": "619be6262a5cd1e9a39d3265d529f0b979be97ee73d7c2390555c000e54cd352"
+      }
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/supplier/SupplierSupplyTypeController.java",
+      "sha256": "c596429b690584241146bdc9dc03e209fc56541ab98d5fc4ab48f9951865ade5",
       "pages": {},
       "beforeChanges": {}
     }

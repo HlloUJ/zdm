@@ -1,6 +1,7 @@
 import { shallowRef } from 'vue';
 import { expandLegacyScopedPermission } from './functionPermissionCompatibility';
 import { isProductGlobalAction } from './productGlobalPermissions';
+import { supplyTypeModule } from './supplierTypePermissions';
 import { clearAuthToken, request, setAuthToken } from './http';
 
 const AUTH_USER_STORAGE_KEY = 'zdm-admin-user';
@@ -59,7 +60,7 @@ const normalizeFunctionPermissions = (permissions: string[]) => {
   if (permissions.includes('all')) return ['all'];
 
   const normalized = new Set<string>();
-  permissions.flatMap(expandLegacyScopedPermission).forEach((permission) => {
+  supplyTypeModule.normalize(permissions).flatMap(expandLegacyScopedPermission).forEach((permission) => {
     const separatorIndex = permission.lastIndexOf('.');
     const suffix = permission.slice(separatorIndex + 1);
     if (suffix === 'reset' || suffix === '重置') return;
@@ -69,7 +70,9 @@ const normalizeFunctionPermissions = (permissions: string[]) => {
       normalized.add(viewPermission);
       return;
     }
-    if (suffix !== 'view' && separatorIndex >= 0 && !isProductGlobalAction(permission)) normalized.add(viewPermission);
+    if (suffix !== 'view' && separatorIndex >= 0 && !isProductGlobalAction(permission) && permission !== supplyTypeModule.permission) {
+      normalized.add(viewPermission);
+    }
     normalized.add(permission);
   });
   return Array.from(normalized);

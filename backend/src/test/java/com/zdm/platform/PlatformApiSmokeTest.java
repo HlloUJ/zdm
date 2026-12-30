@@ -1281,6 +1281,53 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
   }
 
   @Test
+  @org.springframework.transaction.annotation.Transactional
+  void supplyTypeButtonControlsEveryOperationAndPreservesSupplierOptions(
+      @Autowired org.mybatis.spring.SqlSessionTemplate sqlSession) throws Exception {
+    String token = "Bearer " + supplyChainToken();
+    String manage = "supply-chain.supplier-supply-type-management.manage";
+    String endpoint = "/api/admin/supplier-supply-types";
+    String roleUpdate = "UPDATE roles SET function_permissions=? WHERE id=990000";
+    jdbcTemplate.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'",
+        "admin.supplier-management.view," + manage);
+    jdbcTemplate.update(roleUpdate, manage);
+    sqlSession.clearCache();
+    mockMvc.perform(get("/api/admin/suppliers").header("Authorization", token)).andExpect(status().isForbidden());
+    mockMvc.perform(get(endpoint).header("Authorization", token)).andExpect(status().isOk());
+    MvcResult saved = mockMvc.perform(post(endpoint).header("Authorization", token)
+            .contentType("application/json").content("{\"name\":\"类型单项授权测试\"}"))
+        .andExpect(status().isOk()).andReturn();
+    String path = endpoint + "/" + com.jayway.jsonpath.JsonPath.read(
+        saved.getResponse().getContentAsString(), "$.data.id").toString();
+    String payload = "{\"name\":\"已编辑的类型单项授权测试\"}";
+    mockMvc.perform(put(path).header("Authorization", token).contentType("application/json").content(payload))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("已编辑的类型单项授权测试"));
+    for (String value : List.of("disabled", "enabled")) {
+      mockMvc.perform(patch(path + "/status").header("Authorization", token)
+              .contentType("application/json").content("{\"status\":\"" + value + "\"}"))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value(value));
+    }
+
+    // MockMvc 请求在同一测试事务内，JDBC 改授权后需刷新 MyBatis 的会话缓存。
+    jdbcTemplate.update(roleUpdate, "admin.supplier-management.view");
+    sqlSession.clearCache();
+    mockMvc.perform(get(endpoint).header("Authorization", token)).andExpect(status().isOk());
+    for (var request : List.of(post(endpoint).content(payload), put(path).content(payload),
+        patch(path + "/status").content("{\"status\":\"disabled\"}"), get(path + "/delete-check"), delete(path))) {
+      mockMvc.perform(request.header("Authorization", token).contentType("application/json"))
+          .andExpect(status().isForbidden());
+    }
+    jdbcTemplate.update(roleUpdate, "");
+    sqlSession.clearCache();
+    mockMvc.perform(get(endpoint).header("Authorization", token)).andExpect(status().isForbidden());
+
+    jdbcTemplate.update(roleUpdate, manage);
+    sqlSession.clearCache();
+    mockMvc.perform(get(path + "/delete-check").header("Authorization", token)).andExpect(status().isOk());
+    mockMvc.perform(delete(path).header("Authorization", token)).andExpect(status().isOk());
+  }
+
+  @Test
   void supplyTypeConfigurationIsSupplyOnlyAndReferenceSafe() throws Exception {
     String typeName = "供货类型配置测试-" + System.nanoTime();
     String supplierName = "供货类型引用测试-" + System.nanoTime();

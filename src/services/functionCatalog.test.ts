@@ -159,7 +159,6 @@ describe('full function catalog', () => {
       'supply-chain.purchasing',
       'supply-chain.product-pricing',
       'supply-chain.warehouse-management',
-      'supply-chain.supplier-supply-type-management',
       'admin.supplier-management',
       'admin.tenant.store-category-management',
       'admin.permission-management',
@@ -184,7 +183,7 @@ describe('full function catalog', () => {
     expect(source).toContain('supply-chain.product-pricing.guide-price-setting.save');
     expect(operations).not.toContain('admin.supplier-management.view');
     expect(source).toContain('admin.supplier-management.create');
-    expect(source).toContain('supply-chain.supplier-supply-type-management.create');
+    expect(source).toContain('supply-chain.supplier-supply-type-management.manage');
     for (const module of ['finished-stock-management', 'accessory-management', 'slab-management']) {
       const sourcePage = terminalFunctionTrees['supply-chain']
         .flatMap((m) => m.menus)
@@ -352,18 +351,10 @@ describe('full function catalog', () => {
   });
 
   it('keeps the shared supply type dictionary configuration on the supply chain only', () => {
-    const action = 'supply-chain.supplier-supply-type-management.create';
-    const menu = fullFunctionCatalog
-      .find((module) => module.value === 'supply-chain.supplier-supply-type-management')
-      ?.menus.find((entry) => entry.value === 'supply-chain.supplier-supply-type-management.menu');
-    expect(menu).toMatchObject({ direct: true });
-    expect(menu?.pages[0]?.actions.map((action) => [action.label, action.value])).toEqual([
-      ['查看', 'supply-chain.supplier-supply-type-management.view'],
-      ['新增', 'supply-chain.supplier-supply-type-management.create'],
-      ['编辑', 'supply-chain.supplier-supply-type-management.edit'],
-      ['停用/启用', 'supply-chain.supplier-supply-type-management.toggle-status'],
-      ['删除', 'supply-chain.supplier-supply-type-management.delete'],
-    ]);
+    const action = 'supply-chain.supplier-supply-type-management.manage';
+    expect(fullFunctionCatalog.some((m) => m.value === 'supply-chain.supplier-supply-type-management')).toBe(false);
+    expect(getFunctionCatalogPermissionValues(fullFunctionCatalog).filter((value) =>
+      value.startsWith('supply-chain.supplier-supply-type-management.'))).toEqual([action]);
     expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('admin'))).not.toContain(action);
     expect(getFunctionCatalogPermissionValues(terminalFunctionTrees['supply-chain'])).toContain(action);
     for (const terminal of ['store', 'supplier'] as const) {
@@ -563,20 +554,32 @@ describe('operations product catalog contract', () => {
 });
 
 describe('supplier supply type catalog', () => {
-  it('registers exactly the page actions and excludes other clients', () => {
-    const module = fullFunctionCatalog.find((item) => item.value === 'supply-chain.supplier-supply-type-management');
+  const prefix = 'supply-chain.supplier-supply-type-management';
+  const manage = `${prefix}.manage`;
+  const view = 'admin.supplier-management.view';
+
+  it('places one supply type permission immediately after create on the supplier row', () => {
+    const module = terminalFunctionTrees['supply-chain'].find((item) => item.value === 'admin.supplier-management');
+    expect(collectFunctionCatalogRows(module)).toHaveLength(1);
     expect(module?.menus[0].direct).toBe(true);
     expect(module?.menus[0].pages[0].tabs).toEqual([]);
     expect(module?.menus[0].pages[0].actions).toEqual([
-      { label: '查看', value: 'supply-chain.supplier-supply-type-management.view' },
-      { label: '新增', value: 'supply-chain.supplier-supply-type-management.create' },
-      { label: '编辑', value: 'supply-chain.supplier-supply-type-management.edit' },
-      { label: '停用/启用', value: 'supply-chain.supplier-supply-type-management.toggle-status' },
-      { label: '删除', value: 'supply-chain.supplier-supply-type-management.delete' },
+      { label: '查看', value: view },
+      { label: '新增', value: 'admin.supplier-management.create' },
+      { label: '供货类型管理', value: manage },
+      { label: '编辑', value: 'admin.supplier-management.edit' },
+      { label: '停用/启用', value: 'admin.supplier-management.toggle-status' },
+      { label: '删除', value: 'admin.supplier-management.delete' },
     ]);
-    expect(terminalFunctionTrees['supply-chain'].some((item) => item.value === module?.value)).toBe(true);
-    for (const tree of [terminalFunctionTrees.store, terminalFunctionTrees.supplier, filterFunctionCatalogByAudience('admin')]) {
-      expect(tree.some((item) => item.value === module?.value)).toBe(false);
+  });
+
+  it('maps complete legacy grants only and preserves the existing supplier scope', () => {
+    const legacy = ['view', 'create', 'edit', 'toggle-status', 'delete'].map((key) => `${prefix}.${key}`);
+    expect(normalizeTerminalPermissions('supply-chain', [view, ...legacy])).toEqual([view, manage]);
+    expect(normalizeFunctionCatalogPermissions(fullFunctionCatalog, legacy)).toEqual([manage]);
+    expect(normalizeFunctionCatalogPermissions(fullFunctionCatalog, [manage])).toEqual([manage]);
+    for (const missing of legacy.slice(1)) {
+      expect(normalizeTerminalPermissions('supply-chain', [view, ...legacy.filter((p) => p !== missing)])).toEqual([view]);
     }
   });
 });

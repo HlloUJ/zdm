@@ -10,6 +10,11 @@ import org.springframework.util.StringUtils;
 
 public final class FunctionPermissionNormalizer {
   private static final String ALL_PERMISSION = "all";
+  private static final String SUPPLY_TYPE_PREFIX = "supply-chain.supplier-supply-type-management.";
+  public static final String MANAGE_SUPPLIER_SUPPLY_TYPES = SUPPLY_TYPE_PREFIX + "manage";
+  private static final Set<String> LEGACY_SUPPLY_TYPE_ACTIONS = Set.of(
+      SUPPLY_TYPE_PREFIX + "create", SUPPLY_TYPE_PREFIX + "edit",
+      SUPPLY_TYPE_PREFIX + "toggle-status", SUPPLY_TYPE_PREFIX + "delete");
   private static final Set<String> RETIRED_STORE_PRICE_PERMISSIONS = Set.of(
       "store.price-configuration.view", "store.price-configuration.create",
       "store.price-configuration.edit", "store.price-configuration.toggle-status",
@@ -66,7 +71,14 @@ public final class FunctionPermissionNormalizer {
     List<String> compatibleValues = normalizePricing(expandedValues).stream()
         .flatMap(FunctionPermissionNormalizer::expandLegacyScopedPermission)
         .toList();
+    // Legacy write permissions implied view. Partial grants must never acquire the remaining operations.
+    boolean manageSupplyTypes = compatibleValues.contains(MANAGE_SUPPLIER_SUPPLY_TYPES)
+        || compatibleValues.containsAll(LEGACY_SUPPLY_TYPE_ACTIONS);
     for (String permission : compatibleValues) {
+      if (permission.startsWith(SUPPLY_TYPE_PREFIX)) {
+        if (manageSupplyTypes) normalizedValues.add(MANAGE_SUPPLIER_SUPPLY_TYPES);
+        continue;
+      }
       if (RETIRED_CUSTOMER_ASSIGN.contains(permission) || RETIRED_STORE_PRICE_PERMISSIONS.contains(permission)) { continue; }
       String suffix = suffix(permission);
       if (RESET_SUFFIXES.contains(suffix)) {

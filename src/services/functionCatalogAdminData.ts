@@ -1,3 +1,4 @@
+import { supplyTypeModule } from './supplierTypePermissions';
 import type { FunctionAction, FunctionModule } from './functionCatalog';
 import { managementPageLabels } from './managementPageLabels';
 
@@ -38,6 +39,7 @@ export const verifiedFunctionCatalog: FunctionModule[] = [
             value: 'admin.supplier-management',
             actions: [
               { label: '新增', value: 'admin.supplier-management.create' },
+              { label: '供货类型管理', value: supplyTypeModule.permission },
               { label: '编辑', value: 'admin.supplier-management.edit' },
               { label: '停用/启用', value: 'admin.supplier-management.toggle-status' },
               { label: '删除', value: 'admin.supplier-management.delete' },

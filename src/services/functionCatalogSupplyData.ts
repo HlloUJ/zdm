@@ -151,30 +151,7 @@ export const supplyChainProducts: FunctionModule = {
       },
   ],
 };
-export const supplyTypeModule: FunctionModule = {
-  label: '供应商供货类型管理',
-  value: 'supply-chain.supplier-supply-type-management',
-  audiences: ['supply-chain'],
-  menus: [
-    {
-      value: 'supply-chain.supplier-supply-type-management.menu',
-      direct: true,
-      pages: [
-        {
-          label: '供应商供货类型管理',
-          value: 'supply-chain.supplier-supply-type-management',
-          tabs: [],
-          actions: [
-            ['create', '新增'],
-            ['edit', '编辑'],
-            ['toggle-status', '停用/启用'],
-            ['delete', '删除'],
-          ].map(([action, label]) => ({ label, value: `supply-chain.supplier-supply-type-management.${action}` })),
-        },
-      ],
-    },
-  ],
-};
+export { supplyTypeModule } from './supplierTypePermissions';
 
 export const purchasing: FunctionModule = {
   label: '采购管理',

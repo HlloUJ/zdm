@@ -1,5 +1,6 @@
 import { costLinks } from './purchaseCostPages';
 import { canonicalBatchPermission } from './batchActionPermissions';
+import { supplyTypeModule } from './supplierTypePermissions';
 import { productAllViewPages, supervisedProductPages } from './productAllView';
 import { canPreviewStoreOrders } from './orderPrototypePreview';
 import { getUserFunctionAudience, isFunctionAllowedForAudience } from './functionAudience';
@@ -29,6 +30,15 @@ export interface AdminMenuGroup {
 }
 
 export type AdminMenuEntry = AdminMenuItem | AdminMenuGroup;
+
+export const supplierListPage = {
+  path: '/supplier-management',
+  permissionPrefix: 'admin.supplier-management',
+};
+export const supplierTypePage = {
+  path: '/supplier-supply-type-management',
+  permissionPrefix: supplyTypeModule.prefix,
+};
 
 export const adminMenuEntries: AdminMenuEntry[] = [
   { label: '工作台', path: '/dashboard', icon: 'dashboard' },
@@ -200,16 +210,9 @@ export const adminMenuEntries: AdminMenuEntry[] = [
     ],
   },
   {
-    label: '供应商供货类型管理',
-    path: '/supplier-supply-type-management',
-    icon: 'tag',
-    permissionPrefix: 'supply-chain.supplier-supply-type-management',
-  },
-  {
     label: '供应商管理',
-    path: '/supplier-management',
     icon: 'usergroup',
-    permissionPrefix: 'admin.supplier-management',
+    ...supplierListPage,
   },
   {
     label: '门店分类管理',
@@ -245,8 +248,9 @@ export const adminMenuEntries: AdminMenuEntry[] = [
   return label ? { ...entry, label } : entry;
 });
 
+// The subpage still has its own route guard even though it no longer has a sidebar item.
 export const routePermissionPrefixMap = Object.fromEntries(
-  adminMenuEntries.flatMap((entry) => {
+  [...adminMenuEntries, supplierTypePage].flatMap((entry) => {
     if ('children' in entry) {
       return entry.children.flatMap((item) =>
         'path' in item
@@ -297,6 +301,7 @@ export function isPlatformSuperAdmin(user: LoginUser) {
 }
 
 export function hasMenuPermission(user: LoginUser, prefix?: string) {
+  if (prefix === supplierTypePage.permissionPrefix) return hasPermission(user, supplyTypeModule.permission);
   if (canPreviewStoreOrders(user, prefix)) return true;
   if (prefix === 'admin.permission-management.terminal-function-allocation') return isPlatformSuperAdmin(user);
   if (!prefix) return isSuperAdmin(user) || user.permissions.includes('all');
@@ -326,8 +331,17 @@ export function hasMenuPermission(user: LoginUser, prefix?: string) {
   );
 }
 
+export function menuEntriesForUser(user: LoginUser) {
+  if (hasMenuPermission(user, supplierListPage.permissionPrefix) ||
+      !hasMenuPermission(user, supplierTypePage.permissionPrefix)) return adminMenuEntries;
+
+  return adminMenuEntries.map((entry) =>
+    'path' in entry && entry.path === supplierListPage.path ? { ...entry, ...supplierTypePage } : entry,
+  );
+}
+
 export function getFirstAccessiblePath(user: LoginUser) {
-  for (const entry of adminMenuEntries) {
+  for (const entry of menuEntriesForUser(user)) {
     if ('children' in entry) {
       const firstChild = entry.children
         .flatMap((item) => ('path' in item ? [item] : item.children))
