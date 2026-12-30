@@ -23,25 +23,31 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/admin/warehouses")
-public class WarehouseController {
-  private final WarehouseService service;
+public class WarehouseController extends WarehouseEndpoints<Warehouse> {
+  public WarehouseController(PlatformWarehouseService service) {
+    super(service);
+  }
+}
 
-  public WarehouseController(WarehouseService service) {
+abstract class WarehouseEndpoints<W extends Warehouse> {
+  private final WarehouseService<W> service;
+
+  WarehouseEndpoints(WarehouseService<W> service) {
     this.service = service;
   }
 
   @GetMapping
-  public ApiResponse<List<Warehouse>> list() {
+  public ApiResponse<List<W>> list() {
     return ApiResponse.ok(service.list());
   }
 
   @PostMapping
-  public ApiResponse<Warehouse> create(@Valid @RequestBody WarehouseRequest request, BindingResult fields) {
+  public ApiResponse<W> create(@Valid @RequestBody WarehouseRequest request, BindingResult fields) {
     return ApiResponse.ok(service.create(request, fields));
   }
 
   @PutMapping("/{id}")
-  public ApiResponse<Warehouse> update(@PathVariable Long id, @Valid @RequestBody WarehouseRequest request,
+  public ApiResponse<W> update(@PathVariable Long id, @Valid @RequestBody WarehouseRequest request,
       BindingResult fields) {
     return ApiResponse.ok(service.update(id, request, fields));
   }
@@ -63,7 +69,7 @@ public class WarehouseController {
   }
 
   @GetMapping("/{id}/delete-check")
-  public ApiResponse<Warehouse> checkDelete(@PathVariable Long id) {
+  public ApiResponse<W> checkDelete(@PathVariable Long id) {
     return ApiResponse.ok(service.checkDelete(id));
   }
 
@@ -74,7 +80,7 @@ public class WarehouseController {
   }
 
   @GetMapping("/{id}/status-check")
-  public ApiResponse<Warehouse> checkStatus(@PathVariable Long id) {
+  public ApiResponse<W> checkStatus(@PathVariable Long id) {
     return ApiResponse.ok(service.checkStatus(id));
   }
 
@@ -82,7 +88,7 @@ public class WarehouseController {
       @NotBlank @Pattern(regexp = "enabled|disabled", message = "启用状态无效") String status) {}
 
   @PatchMapping("/{id}/status")
-  public ApiResponse<Warehouse> changeStatus(@PathVariable Long id, @Valid @RequestBody StatusRequest request) {
+  public ApiResponse<W> changeStatus(@PathVariable Long id, @Valid @RequestBody StatusRequest request) {
     return ApiResponse.ok(service.changeStatus(id, request.status()));
   }
 }

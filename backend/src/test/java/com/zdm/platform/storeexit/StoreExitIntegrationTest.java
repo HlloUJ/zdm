@@ -1306,6 +1306,43 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
     assertEquals(0,count("stores","id",target)); assertEquals(1,count("suppliers","id",supplier));
   }
 
+  @Test void supplierWarehousesAndTheirLiveCreatorSurviveStoreAndTenantExit() {
+    long target = store(), supplier = IDS.incrementAndGet(), creator = IDS.incrementAndGet();
+    String phone = "136" + String.format("%08d", creator);
+    jdbc.update("INSERT INTO accounts(id,phone,display_name) VALUES (?,?,'供应链仓库维护人')", creator, phone);
+    bind(creator, target, "enabled");
+    jdbc.update("INSERT INTO suppliers(id,owner_scope,owner_id,name) VALUES (?,'platform',0,?)",
+        supplier, "供应商仓库归属" + supplier);
+    jdbc.update("""
+        INSERT INTO supplier_warehouses (supplier_id,region_code,region,address,created_by_account_id)
+        VALUES (?,'440113','广东省广州市番禺区','库区1号',?)
+        """, supplier, creator);
+    jdbc.update("INSERT INTO supply_warehouses(name,code,address,created_by_account_id) VALUES (?,?,?,1)",
+        "平台仓" + supplier, "P" + supplier, "库区2号");
+
+    var preview = stores.previewDelete(target);
+    assertTrue(preview.eligible(), preview.blockers().toString());
+    assertEquals(1L, preview.counts().get("accounts_retained"));
+    assertEquals(0L, preview.counts().get("phones_released"));
+    stores.deleteStore(target, preview.planHash());
+    assertEquals(0, count("stores", "id", target));
+
+    long tenant = policyTenant().getId();
+    long linkedStore = store(tenant);
+    tenants.updateStatus(tenant, "disabled");
+    var purge = tenants.getPurgePreview(tenant);
+    assertTrue(purge.eligible(), purge.blockers().toString());
+    tenants.purgeTenant(tenant, purge.tenantName(), purge.storePlans());
+    assertEquals(0, count("stores", "id", linkedStore));
+    assertEquals(1, count("suppliers", "id", supplier));
+    assertEquals(1, count("supplier_warehouses", "supplier_id", supplier));
+    assertEquals(creator, jdbc.queryForObject(
+        "SELECT created_by_account_id FROM supplier_warehouses WHERE supplier_id=?", Long.class, supplier));
+    assertEquals(phone, jdbc.queryForObject("SELECT phone FROM accounts WHERE id=?", String.class, creator));
+    assertEquals("库区2号", jdbc.queryForObject(
+        "SELECT address FROM supply_warehouses WHERE code=?", String.class, "P" + supplier));
+  }
+
   @Test void tenantExitBlocksBindingsPointingIntoAnotherTenantsStore() {
     long foreignStore=store(); long fixture=IDS.incrementAndGet();
     var tenant=new com.zdm.platform.tenant.Tenant();tenant.setName("错配关系租户"+fixture);tenant.setStatus("enabled");tenant.setContactPhone("133"+String.format("%08d",fixture));

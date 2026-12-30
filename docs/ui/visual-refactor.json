@@ -218,6 +218,24 @@
           "reason": "供应链商品管理下合并基础数据分组，工艺和原大板五个页面统一展开基础数据管理"
         },
         {
+          "before": "import {\n  adminMenuEntries,\n  hasMenuPermission,\n  type AdminMenuChild,\n",
+          "after": "import {\n  hasMenuPermission,\n  menuEntriesForUser,\n  supplierListPage,\n  supplierTypePage,\n  type AdminMenuChild,\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "      ? '/store/finished-stock-management'\n      : route.path,\n);\n",
+          "after": "      ? '/store/finished-stock-management'\n      : route.path === supplierTypePage.path && hasMenuPermission(loginUser.value, supplierListPage.permissionPrefix)\n        ? supplierListPage.path\n        : route.path,\n);\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "const visibleMenuEntries = computed<AdminMenuEntry[]>(() =>\n  adminMenuEntries\n    .map((entry) => {\n",
+          "after": "const visibleMenuEntries = computed<AdminMenuEntry[]>(() =>\n  menuEntriesForUser(loginUser.value)\n    .map((entry) => {\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
           "before": "",
           "after": "    if (route.meta.purchaseCost) requiredExpandedMenus.push('purchasing', 'purchase-cost');\n",
           "task": "077",
@@ -24890,6 +24908,30 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "      width=\"480px\"\n      :header=\"dialogMode === 'create' ? '新增' : '编辑'\"\n      :confirm-btn=\"{ loading: handleSubmitPending }\"\n",
           "after": "      width=\"480px\"\n      :header=\"dialogMode === 'create' ? '新增供应商' : '编辑供应商'\"\n      :confirm-btn=\"{ loading: handleSubmitPending }\"\n"
+        },
+        {
+          "before": "\n        <section class=\"table-card\">\n          <AdminListToolbar :has-actions=\"canCreateSupplier\"\n            ><div class=\"toolbar-actions\">\n              <t-button v-if=\"canCreateSupplier\" :theme=\"buttonTheme('create')\" @click=\"openCreateDialog\">\n",
+          "after": "\n        <section class=\"table-card\">\n          <AdminListToolbar :has-actions=\"canCreateSupplier || canViewTypes\"\n            ><div class=\"toolbar-actions\">\n              <t-button v-if=\"canCreateSupplier\" :theme=\"buttonTheme('create')\" @click=\"openCreateDialog\">\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "                新增\n              </t-button>\n            </div></AdminListToolbar\n          >\n",
+          "after": "                新增\n              </t-button>\n              <t-button v-if=\"canViewTypes\" :theme=\"buttonTheme('view')\" variant=\"outline\" @click=\"openSupplyTypes\">\n                供货类型管理\n              </t-button>\n            </div></AdminListToolbar\n          >\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "\n<script setup lang=\"ts\">\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n",
+          "after": "\n<script setup lang=\"ts\">\nimport { useSupplierNavigation } from '../useSupplierNavigation';\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "  pageSize: 10,\n});\n\nconst formRef = ref<FormInstanceFunctions>();\n",
+          "after": "  pageSize: 10,\n});\nconst { visible: canViewTypes, navigate: openSupplyTypes } = useSupplierNavigation({ searchForm, appliedSearchForm, pagination });\n\nconst formRef = ref<FormInstanceFunctions>();\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
         }
       ]
     },
@@ -25092,6 +25134,60 @@
           "after": "} from '@/services/suppliers';\nconst operations = useOperationPreflight();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\nconst rows = ref<SupplierSupplyTypeRecord[]>([]);\nconst page = ref(1);\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "        <AdminListLayout>\n          <template #filters>\n",
+          "after": "        <AdminListLayout>\n          <template v-if=\"canViewSuppliers\" #notice>\n            <t-link :theme=\"buttonTheme('back')\" hover=\"color\" @click=\"returnToSuppliers\">\n              <template #prefix-icon><t-icon name=\"arrow-left\" /></template>\n              返回供应商管理\n            </t-link>\n          </template>\n          <template #filters>\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport { useSupplierNavigation } from '../useSupplierNavigation';\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "const operations = useOperationPreflight();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\n",
+          "after": "const operations = useOperationPreflight();\nconst { visible: canViewSuppliers, navigate: returnToSuppliers } = useSupplierNavigation();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "          <template #toolbar>\n            <AdminListToolbar :has-actions=\"can('create')\">\n              <t-button :theme=\"buttonTheme('create')\" @click=\"openForm()\"\n",
+          "after": "          <template #toolbar>\n            <AdminListToolbar :has-actions=\"canManageTypes\">\n              <t-button :theme=\"buttonTheme('create')\" @click=\"openForm()\"\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "                ><t-space size=\"medium\">\n                  <t-link v-if=\"can('edit')\" :theme=\"buttonTheme('edit')\" hover=\"color\" @click=\"openForm(row)\"\n                    >编辑</t-link\n",
+          "after": "                ><t-space size=\"medium\">\n                  <t-link v-if=\"canManageTypes\" :theme=\"buttonTheme('edit')\" hover=\"color\" @click=\"openForm(row)\"\n                    >编辑</t-link\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "                  <t-link\n                    v-if=\"can('toggle-status')\"\n                    :theme=\"buttonTheme(row.status === 'enabled' ? 'disable' : 'enable')\"\n",
+          "after": "                  <t-link\n                    v-if=\"canManageTypes\"\n                    :theme=\"buttonTheme(row.status === 'enabled' ? 'disable' : 'enable')\"\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "                  >\n                  <t-link v-if=\"can('delete')\" :theme=\"buttonTheme('delete')\" hover=\"color\" :disabled=\"operations.pending(`delete:${row.id}`)\"\n                    @click=\"openDelete(row)\"\n",
+          "after": "                  >\n                  <t-link v-if=\"canManageTypes\" :theme=\"buttonTheme('delete')\" hover=\"color\" :disabled=\"operations.pending(`delete:${row.id}`)\"\n                    @click=\"openDelete(row)\"\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "import { getLoginUser } from '@/services/auth';\nimport { hasPermission } from '@/services/adminPermissions';\n",
+          "after": "import { getLoginUser } from '@/services/auth';\nimport { supplyTypeModule } from '@/services/supplierTypePermissions';\nimport { hasPermission } from '@/services/adminPermissions';\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "const { visible: canViewSuppliers, navigate: returnToSuppliers } = useSupplierNavigation();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\nconst rows = ref<SupplierSupplyTypeRecord[]>([]);\n",
+          "after": "const { visible: canViewSuppliers, navigate: returnToSuppliers } = useSupplierNavigation();\nconst canManageTypes = computed(() => hasPermission(getLoginUser(), supplyTypeModule.permission));\nconst rows = ref<SupplierSupplyTypeRecord[]>([]);\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
         }
       ]
     },
@@ -26031,6 +26127,42 @@
           "after": "    const user = { ...createUser([]), roles: ['SUPER_ADMIN'] };\n    expect(isSuperAdmin(user)).toBe(true);\n    expect(hasPermission(user, 'admin.supplier-supply-type-management.edit')).toBe(false);\n    expect(hasPermission(user, 'admin.tenant.store-level-management.edit')).toBe(true);\n    expect(hasPermission({ ...user, clientCode: 'supply-chain' }, 'supply-chain.supplier-supply-type-management.edit')).toBe(true);\n  });\n});\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  isPlatformSuperAdmin,\n} from './adminPermissions';\n",
+          "after": "  isPlatformSuperAdmin,\n  menuEntriesForUser,\n  routePermissionPrefixMap,\n} from './adminPermissions';\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "describe('admin menu permissions', () => {\n  it('shows the parent page when the user owns a descendant view permission', () => {\n",
+          "after": "describe('admin menu permissions', () => {\n  it('keeps both supplier route guards independent under a single entry', () => {\n    const list = '/supplier-management';\n    const types = '/supplier-supply-type-management';\n    const listView = 'admin.supplier-management.view';\n    const typeView = 'supply-chain.supplier-supply-type-management.view';\n    expect(routePermissionPrefixMap[list]).toBe('admin.supplier-management');\n    expect(routePermissionPrefixMap[types]).toBe('supply-chain.supplier-supply-type-management');\n    for (const permissions of [[], [listView], [typeView], [listView, typeView]]) {\n      const user = { ...createUser(permissions), clientCode: 'supply-chain' as const };\n      const routes = menuEntriesForUser(user).flatMap((entry) =>\n        'path' in entry && [list, types].includes(entry.path) && hasMenuPermission(user, entry.permissionPrefix)\n          ? [[entry.label, entry.path]] : [],\n      );\n      const target = permissions.includes(listView) ? list : permissions.includes(typeView) ? types : '';\n      expect(routes).toEqual(target ? [['供应商管理', target]] : []);\n      expect(getFirstAccessiblePath(user)).toBe(target);\n      expect(hasMenuPermission(user, routePermissionPrefixMap[list])).toBe(permissions.includes(listView));\n      expect(hasMenuPermission(user, routePermissionPrefixMap[types])).toBe(permissions.includes(typeView));\n    }\n  });\n\n  it('shows the parent page when the user owns a descendant view permission', () => {\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "    const types = '/supplier-supply-type-management';\n    const listView = 'admin.supplier-management.view';\n    const typeView = 'supply-chain.supplier-supply-type-management.view';\n    expect(routePermissionPrefixMap[list]).toBe('admin.supplier-management');\n    expect(routePermissionPrefixMap[types]).toBe('supply-chain.supplier-supply-type-management');\n    for (const permissions of [[], [listView], [typeView], [listView, typeView]]) {\n      const user = { ...createUser(permissions), clientCode: 'supply-chain' as const };\n",
+          "after": "    const types = '/supplier-supply-type-management';\n    const label = adminMenuEntries.find((entry) => 'path' in entry && entry.path === list)!.label;\n    const listView = 'admin.supplier-management.view';\n    const manageTypes = 'supply-chain.supplier-supply-type-management.manage';\n    expect(routePermissionPrefixMap[list]).toBe('admin.supplier-management');\n    expect(routePermissionPrefixMap[types]).toBe('supply-chain.supplier-supply-type-management');\n    for (const permissions of [[], [listView], [manageTypes], [listView, manageTypes],\n      [listView, 'supply-chain.supplier-supply-type-management.view']]) {\n      const user = { ...createUser(permissions), clientCode: 'supply-chain' as const };\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "      );\n      const target = permissions.includes(listView) ? list : permissions.includes(typeView) ? types : '';\n      expect(routes).toEqual(target ? [['供应商管理', target]] : []);\n      expect(getFirstAccessiblePath(user)).toBe(target);\n      expect(hasMenuPermission(user, routePermissionPrefixMap[list])).toBe(permissions.includes(listView));\n      expect(hasMenuPermission(user, routePermissionPrefixMap[types])).toBe(permissions.includes(typeView));\n    }\n",
+          "after": "      );\n      const target = permissions.includes(listView) ? list : permissions.includes(manageTypes) ? types : '';\n      expect(routes).toEqual(target ? [[label, target]] : []);\n      expect(getFirstAccessiblePath(user)).toBe(target);\n      expect(hasMenuPermission(user, routePermissionPrefixMap[list])).toBe(permissions.includes(listView));\n      expect(hasMenuPermission(user, routePermissionPrefixMap[types])).toBe(permissions.includes(manageTypes));\n    }\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "    expect(hasPermission(user, 'admin.tenant.store-level-management.edit')).toBe(true);\n    expect(hasPermission({ ...user, clientCode: 'supply-chain' }, 'supply-chain.supplier-supply-type-management.edit')).toBe(true);\n    expect(hasMenuPermission(user, 'admin.supplier-supply-type-management')).toBe(false);\n",
+          "after": "    expect(hasPermission(user, 'admin.tenant.store-level-management.edit')).toBe(true);\n    expect(hasPermission({ ...user, clientCode: 'supply-chain' }, 'supply-chain.supplier-supply-type-management.manage')).toBe(true);\n    expect(hasMenuPermission(user, 'admin.supplier-supply-type-management')).toBe(false);\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "    expect(hasPermission(user, 'admin.tenant.store-level-management.edit')).toBe(true);\n    expect(hasPermission({ ...user, clientCode: 'supply-chain' }, 'supply-chain.supplier-supply-type-management.edit')).toBe(true);\n  });\n",
+          "after": "    expect(hasPermission(user, 'admin.tenant.store-level-management.edit')).toBe(true);\n    expect(hasPermission({ ...user, clientCode: 'supply-chain' }, 'supply-chain.supplier-supply-type-management.manage')).toBe(true);\n  });\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
         }
       ]
     },
@@ -26214,6 +26346,48 @@
           "after": "  if (costLinks.some(link => link.permissionPrefix === prefix)) return hasPermission(user, prefix + '.view');\n",
           "task": "077",
           "reason": "077 三个成本价页分别登记操作日志，查看日志需有对应品类页面查看权限，保留保存权限及商品定价的独立授权。"
+        },
+        {
+          "before": "\nexport const adminMenuEntries: AdminMenuEntry[] = [\n",
+          "after": "\nexport const supplierListPage = {\n  path: '/supplier-management',\n  permissionPrefix: 'admin.supplier-management',\n};\nexport const supplierTypePage = {\n  path: '/supplier-supply-type-management',\n  permissionPrefix: 'supply-chain.supplier-supply-type-management',\n};\n\nexport const adminMenuEntries: AdminMenuEntry[] = [\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "  },\n  {\n    label: '供应商供货类型管理',\n    path: '/supplier-supply-type-management',\n    icon: 'tag',\n    permissionPrefix: 'supply-chain.supplier-supply-type-management',\n  },\n  {\n    label: '供应商管理',\n    path: '/supplier-management',\n    icon: 'usergroup',\n    permissionPrefix: 'admin.supplier-management',\n  },\n",
+          "after": "  },\n  {\n    label: '供应商管理',\n    icon: 'usergroup',\n    ...supplierListPage,\n  },\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "\nexport const routePermissionPrefixMap = Object.fromEntries(\n  adminMenuEntries.flatMap((entry) => {\n    if ('children' in entry) {\n",
+          "after": "\n// The subpage still has its own route guard even though it no longer has a sidebar item.\nexport const routePermissionPrefixMap = Object.fromEntries(\n  [...adminMenuEntries, supplierTypePage].flatMap((entry) => {\n    if ('children' in entry) {\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "\nexport function getFirstAccessiblePath(user: LoginUser) {\n  for (const entry of adminMenuEntries) {\n    if ('children' in entry) {\n",
+          "after": "\nexport function menuEntriesForUser(user: LoginUser) {\n  if (hasMenuPermission(user, supplierListPage.permissionPrefix) ||\n      !hasMenuPermission(user, supplierTypePage.permissionPrefix)) return adminMenuEntries;\n\n  return adminMenuEntries.map((entry) =>\n    'path' in entry && entry.path === supplierListPage.path ? { ...entry, ...supplierTypePage } : entry,\n  );\n}\n\nexport function getFirstAccessiblePath(user: LoginUser) {\n  for (const entry of menuEntriesForUser(user)) {\n    if ('children' in entry) {\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "import { canonicalBatchPermission } from './batchActionPermissions';\nimport { productAllViewPages, supervisedProductPages } from './productAllView';\n",
+          "after": "import { canonicalBatchPermission } from './batchActionPermissions';\nimport { supplyTypeModule } from './supplierTypePermissions';\nimport { productAllViewPages, supervisedProductPages } from './productAllView';\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "  path: '/supplier-supply-type-management',\n  permissionPrefix: 'supply-chain.supplier-supply-type-management',\n};\n",
+          "after": "  path: '/supplier-supply-type-management',\n  permissionPrefix: supplyTypeModule.prefix,\n};\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "export function hasMenuPermission(user: LoginUser, prefix?: string) {\n  if (canPreviewStoreOrders(user, prefix)) return true;\n",
+          "after": "export function hasMenuPermission(user: LoginUser, prefix?: string) {\n  if (prefix === supplierTypePage.permissionPrefix) return hasPermission(user, supplyTypeModule.permission);\n  if (canPreviewStoreOrders(user, prefix)) return true;\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
         }
       ]
     },
@@ -26252,6 +26426,24 @@
           "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
           "before": "    // A stale or unreachable session must not prevent local logout.\n  } finally {\n    clearLocalLoginSession();\n  }\n",
           "after": "    // A stale or unreachable session must not prevent local logout.\n  } finally {\n    loggingOut = false;\n    clearLocalLoginSession();\n  }\n"
+        },
+        {
+          "before": "import { isProductGlobalAction } from './productGlobalPermissions';\nimport { clearAuthToken, request, setAuthToken } from './http';\n",
+          "after": "import { isProductGlobalAction } from './productGlobalPermissions';\nimport { supplyTypeModule } from './supplierTypePermissions';\nimport { clearAuthToken, request, setAuthToken } from './http';\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "  const normalized = new Set<string>();\n  permissions.flatMap(expandLegacyScopedPermission).forEach((permission) => {\n    const separatorIndex = permission.lastIndexOf('.');\n",
+          "after": "  const normalized = new Set<string>();\n  supplyTypeModule.normalize(permissions).flatMap(expandLegacyScopedPermission).forEach((permission) => {\n    const separatorIndex = permission.lastIndexOf('.');\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "    }\n    if (suffix !== 'view' && separatorIndex >= 0 && !isProductGlobalAction(permission)) normalized.add(viewPermission);\n    normalized.add(permission);\n",
+          "after": "    }\n    if (suffix !== 'view' && separatorIndex >= 0 && !isProductGlobalAction(permission) && permission !== supplyTypeModule.permission) {\n      normalized.add(viewPermission);\n    }\n    normalized.add(permission);\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
         }
       ]
     },
@@ -26972,6 +27164,36 @@
           "after": ";\n    expect(page.tabs).toEqual([]);\n    expect(page.actions.map((action) => action.label)).toEqual(['查看', '详情', '下架', '操作日志']);\n  ",
           "task": "069",
           "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
+        },
+        {
+          "before": "      'supply-chain.warehouse-management',\n      'supply-chain.supplier-supply-type-management',\n      'admin.supplier-management',\n",
+          "after": "      'supply-chain.warehouse-management',\n      'admin.supplier-management',\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "    expect(source).toContain('admin.supplier-management.create');\n    expect(source).toContain('supply-chain.supplier-supply-type-management.create');\n    for (const module of ['finished-stock-management', 'accessory-management', 'slab-management']) {\n",
+          "after": "    expect(source).toContain('admin.supplier-management.create');\n    expect(source).toContain('supply-chain.supplier-supply-type-management.manage');\n    for (const module of ['finished-stock-management', 'accessory-management', 'slab-management']) {\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "  it('keeps the shared supply type dictionary configuration on the supply chain only', () => {\n    const action = 'supply-chain.supplier-supply-type-management.create';\n    const menu = fullFunctionCatalog\n      .find((module) => module.value === 'supply-chain.supplier-supply-type-management')\n      ?.menus.find((entry) => entry.value === 'supply-chain.supplier-supply-type-management.menu');\n    expect(menu).toMatchObject({ direct: true });\n    expect(menu?.pages[0]?.actions.map((action) => [action.label, action.value])).toEqual([\n      ['查看', 'supply-chain.supplier-supply-type-management.view'],\n      ['新增', 'supply-chain.supplier-supply-type-management.create'],\n      ['编辑', 'supply-chain.supplier-supply-type-management.edit'],\n      ['停用/启用', 'supply-chain.supplier-supply-type-management.toggle-status'],\n      ['删除', 'supply-chain.supplier-supply-type-management.delete'],\n    ]);\n    expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('admin'))).not.toContain(action);\n",
+          "after": "  it('keeps the shared supply type dictionary configuration on the supply chain only', () => {\n    const action = 'supply-chain.supplier-supply-type-management.manage';\n    expect(fullFunctionCatalog.some((m) => m.value === 'supply-chain.supplier-supply-type-management')).toBe(false);\n    expect(getFunctionCatalogPermissionValues(fullFunctionCatalog).filter((value) =>\n      value.startsWith('supply-chain.supplier-supply-type-management.'))).toEqual([action]);\n    expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('admin'))).not.toContain(action);\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "describe('supplier supply type catalog', () => {\n  it('registers exactly the page actions and excludes other clients', () => {\n    const module = fullFunctionCatalog.find((item) => item.value === 'supply-chain.supplier-supply-type-management');\n    expect(module?.menus[0].direct).toBe(true);\n",
+          "after": "describe('supplier supply type catalog', () => {\n  const prefix = 'supply-chain.supplier-supply-type-management';\n  const manage = `${prefix}.manage`;\n  const view = 'admin.supplier-management.view';\n\n  it('places one supply type permission immediately after create on the supplier row', () => {\n    const module = terminalFunctionTrees['supply-chain'].find((item) => item.value === 'admin.supplier-management');\n    expect(collectFunctionCatalogRows(module)).toHaveLength(1);\n    expect(module?.menus[0].direct).toBe(true);\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "    expect(module?.menus[0].pages[0].actions).toEqual([\n      { label: '查看', value: 'supply-chain.supplier-supply-type-management.view' },\n      { label: '新增', value: 'supply-chain.supplier-supply-type-management.create' },\n      { label: '编辑', value: 'supply-chain.supplier-supply-type-management.edit' },\n      { label: '停用/启用', value: 'supply-chain.supplier-supply-type-management.toggle-status' },\n      { label: '删除', value: 'supply-chain.supplier-supply-type-management.delete' },\n    ]);\n    expect(terminalFunctionTrees['supply-chain'].some((item) => item.value === module?.value)).toBe(true);\n    for (const tree of [terminalFunctionTrees.store, terminalFunctionTrees.supplier, filterFunctionCatalogByAudience('admin')]) {\n      expect(tree.some((item) => item.value === module?.value)).toBe(false);\n    }\n",
+          "after": "    expect(module?.menus[0].pages[0].actions).toEqual([\n      { label: '查看', value: view },\n      { label: '新增', value: 'admin.supplier-management.create' },\n      { label: '供货类型管理', value: manage },\n      { label: '编辑', value: 'admin.supplier-management.edit' },\n      { label: '停用/启用', value: 'admin.supplier-management.toggle-status' },\n      { label: '删除', value: 'admin.supplier-management.delete' },\n    ]);\n  });\n\n  it('maps complete legacy grants only and preserves the existing supplier scope', () => {\n    const legacy = ['view', 'create', 'edit', 'toggle-status', 'delete'].map((key) => `${prefix}.${key}`);\n    expect(normalizeTerminalPermissions('supply-chain', [view, ...legacy])).toEqual([view, manage]);\n    expect(normalizeFunctionCatalogPermissions(fullFunctionCatalog, legacy)).toEqual([manage]);\n    expect(normalizeFunctionCatalogPermissions(fullFunctionCatalog, [manage])).toEqual([manage]);\n    for (const missing of legacy.slice(1)) {\n      expect(normalizeTerminalPermissions('supply-chain', [view, ...legacy.filter((p) => p !== missing)])).toEqual([view]);\n    }\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
         }
       ]
     },
@@ -27264,6 +27486,30 @@
           "after": "// A purchase log grant is a page action. It must not replace its parent page's view grant.\nconst purchaseLogActions = new Set(costLinks.map(link => link.permissionPrefix + '.operation-log.view'));\nexport const isViewPermission = (value: string) => value.endsWith('.view') && !purchaseLogActions.has(value);\n",
           "task": "077",
           "reason": "077 三个成本价页分别登记操作日志，查看日志需有对应品类页面查看权限，保留保存权限及商品定价的独立授权。"
+        },
+        {
+          "before": "  'supply-chain.warehouse-management',\n  'supply-chain.supplier-supply-type-management',\n  'admin.supplier-management',\n",
+          "after": "  'supply-chain.warehouse-management',\n  'admin.supplier-management',\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "          supplyWarehouseModule,\n          supplyTypeModule,\n        ]),\n",
+          "after": "          supplyWarehouseModule,\n        ]),\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "  const selectedValues = new Set(\n    normalizePricing(permissions)\n      .flatMap(expandLegacyScopedPermission)\n",
+          "after": "  const selectedValues = new Set(\n    normalizePricing(supplyTypeModule.normalize(permissions))\n      .flatMap(expandLegacyScopedPermission)\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "      !(viewPermission.endsWith('.all.view') && productAllViewPages.has(viewPermission.slice(0, -9))) &&\n      row.actions.some((action) => !isViewPermission(action.value) && selectedValues.has(action.value))\n    ) {\n",
+          "after": "      !(viewPermission.endsWith('.all.view') && productAllViewPages.has(viewPermission.slice(0, -9))) &&\n      // 历史上仅有类型管理权限的角色，回显时不能额外获得供应商查看权。\n      row.actions.some((action) => !isViewPermission(action.value) &&\n        action.value !== supplyTypeModule.permission && selectedValues.has(action.value))\n    ) {\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
         }
       ]
     },
@@ -27306,6 +27552,18 @@
           "after": "                  { label: '编辑', value: 'admin.product-data-center.markup-configuration.finished.edit' },\n                  {\n                    label: '停用/启用',\n                    value: 'admin.product-data-center.markup-configuration.finished.toggle-status',\n                  },\n                  { label: '排序', value: 'admin.product-data-center.markup-configuration.finished.sort' },\n                  { label: '删除', value: 'admin.product-data-center.markup-configuration.finished.delete' },\n                ],\n              },\n              {\n                label: '配件价格配置',\n                value: 'admin.product-data-center.markup-configuration.accessory',\n                actions: [\n                  {\n                    label: '保存指导价',\n                    value: 'admin.product-data-center.markup-configuration.accessory.guide-price.edit',\n                  },\n                  { label: '新增', value: 'admin.product-data-center.markup-configuration.accessory.create' },\n                  { label: '编辑', value: 'admin.product-data-center.markup-configuration.accessory.edit' },\n                  {\n                    label: '停用/启用',\n                    value: 'admin.product-data-center.markup-configuration.accessory.toggle-status',\n                  },\n                  { label: '排序', value: 'admin.product-data-center.markup-configuration.accessory.sort' },\n                  { label: '删除', value: 'admin.product-data-center.markup-configuration.accessory.delete' },\n                ],\n              },\n              {\n                label: '大板价格配置',\n                value: 'admin.product-data-center.markup-configuration.slab',\n                actions: [\n                  {\n                    label: '保存指导价',\n                    value: 'admin.product-data-center.markup-configuration.slab.guide-price.edit',\n                  },\n                  { label: '新增', value: 'admin.product-data-center.markup-configuration.slab.create' },\n                  { label: '编辑', value: 'admin.product-data-center.markup-configuration.slab.edit' },\n                  {\n",
           "reason": "2026-10-22 用户确认三端配件管理和独立配件价格配置，复用成品现货对应界面与业务规则",
           "stage": "before-migrations"
+        },
+        {
+          "before": "import type { FunctionAction, FunctionModule } from './functionCatalog';\n",
+          "after": "import { supplyTypeModule } from './supplierTypePermissions';\nimport type { FunctionAction, FunctionModule } from './functionCatalog';\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
+        },
+        {
+          "before": "              { label: '新增', value: 'admin.supplier-management.create' },\n              { label: '编辑', value: 'admin.supplier-management.edit' },\n",
+          "after": "              { label: '新增', value: 'admin.supplier-management.create' },\n              { label: '供货类型管理', value: supplyTypeModule.permission },\n              { label: '编辑', value: 'admin.supplier-management.edit' },\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
         }
       ]
     },
@@ -27586,6 +27844,12 @@
           "after": "      actions: [\n        { label: '保存', value: permissionPrefix + '.save' },\n        { label: '操作日志', value: permissionPrefix + '.operation-log.view' },\n      ], tabs: [],\n",
           "task": "077",
           "reason": "077 三个成本价页分别登记操作日志，查看日志需有对应品类页面查看权限，保留保存权限及商品定价的独立授权。"
+        },
+        {
+          "before": "};\nexport const supplyTypeModule: FunctionModule = {\n  label: '供应商供货类型管理',\n  value: 'supply-chain.supplier-supply-type-management',\n  audiences: ['supply-chain'],\n  menus: [\n    {\n      value: 'supply-chain.supplier-supply-type-management.menu',\n      direct: true,\n      pages: [\n        {\n          label: '供应商供货类型管理',\n          value: 'supply-chain.supplier-supply-type-management',\n          tabs: [],\n          actions: [\n            ['create', '新增'],\n            ['edit', '编辑'],\n            ['toggle-status', '停用/启用'],\n            ['delete', '删除'],\n          ].map(([action, label]) => ({ label, value: `supply-chain.supplier-supply-type-management.${action}` })),\n        },\n      ],\n    },\n  ],\n};\n\n",
+          "after": "};\nexport { supplyTypeModule } from './supplierTypePermissions';\n\n",
+          "task": "083",
+          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
         }
       ]
     },

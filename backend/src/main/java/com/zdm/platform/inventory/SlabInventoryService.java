@@ -69,10 +69,14 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     return visibleDetail(id);
   }
 
-  public SlabInventory visibleDetail(Long id) {
+  SlabInventory visibleRecord(Long id) {
     var identity = identityProvider.require();
-    SlabInventory item = baseMapper.selectVisibleDetail(id, lifecycle.isSupplyChain(),
+    return baseMapper.selectVisibleDetail(id, lifecycle.isSupplyChain(),
         com.zdm.platform.security.DataScope.isAll(identity), identity.accountId());
+  }
+
+  public SlabInventory visibleDetail(Long id) {
+    SlabInventory item = visibleRecord(id);
     if (item == null) { return null; }
     creatorNames.attach(item);
     attachPrices(item);

@@ -191,11 +191,10 @@ test('an interrupted switch can only recover a known head and preserves earlier 
 });
 
 
-function reviewedPreview(f, workspace) {
+function reviewedPreview(f, workspace, id = 'ref:preview-test') {
   const common = f.git(workspace, 'rev-parse', '--path-format=absolute', '--git-common-dir');
   const base = f.git(workspace, 'rev-parse', 'refs/remotes/origin/main');
   const branch = f.git(workspace, 'branch', '--show-current');
-  const id = 'ref:preview-test';
   const update = (kind, expected) => updateAssessment({ common, workspace, branch, base }, id, 'start', {
     kind, expected, event: kind, thread: 'test-thread', name: '验收版本并发复核', source: '用户交办',
     references: ['统一标准第七节'], before: '原验收版本', after: '已验证的新修订', consumers: ['5274'],
@@ -248,4 +247,91 @@ test('a 5274 publication is verifiable against the exact signed development repo
   assert.throws(() => f.command(task, 'verify'), /原始开发证据不符/);
   assert.throws(() => acceptance(task, 'publish', [], f.runtimeFactory, () => reviewed.evidence), /原始开发证据不符/);
   assert.deepEqual(f.command(f.main, 'status'), result);
+});
+
+function stagedDependency(t) {
+  const f = fixture(t);
+  const parent = f.task('source');
+  const revision = f.commit(parent, 'source.txt', 'source');
+  const proof = reviewedPreview(f, parent, 'ref:preview-source');
+  const publish = (path, receipt, args = [], runtime = f.runtimeFactory) =>
+    acceptance(path, 'publish', args, runtime, () => receipt);
+  publish(parent, proof.evidence);
+  const child = f.task('child', 'source');
+  const head = f.commit(child, 'child.txt', 'child');
+  const reviewed = reviewedPreview(f, child, 'ref:preview-child');
+  const pin = ['--depends-on', 'source', revision];
+  return { ...f, parent, revision, proof, child, head, reviewed, pin, publish };
+}
+
+test('explicitly pinned, verified 5274 dependencies survive sync and become independent after parent integration', t => {
+  const f = stagedDependency(t);
+  const other = f.task('separate');
+  const otherHead = f.commit(other, 'other.txt', 'other');
+  f.command(other, 'publish');
+  assert.throws(() => f.publish(f.child, f.reviewed.evidence), /共用的未合并历史/);
+  const result = f.publish(f.child, f.reviewed.evidence, f.pin);
+  assert.deepEqual(result.tasks.map(task => task.revision), [f.revision, otherHead, f.head]);
+  assert.deepEqual(result.tasks[2].dependsOn, { branch: 'source', revision: f.revision });
+  assert.equal(f.command(f.parent, 'verify').revision, f.revision);
+  assert.equal(f.command(f.child, 'verify').revision, f.head);
+  assert.equal(f.command(f.main, 'sync').revision, result.revision);
+  for (const name of ['source', 'other', 'child'])
+    assert.equal(readFileSync(join(f.preview, name + '.txt'), 'utf8'), name);
+  f.git(f.main, 'merge', '--no-ff', 'source', '-m', 'Integrate source');
+  f.updateMain();
+  const synced = f.command(f.main, 'sync');
+  assert.deepEqual(synced.tasks.map(task => task.revision), [otherHead, f.head]);
+  assert.equal(synced.tasks[1].dependsOn, undefined);
+  assert.equal(f.command(f.child, 'verify').revision, f.head);
+  assert.throws(() => f.git(f.main, 'show', 'HEAD:child.txt'));
+});
+
+test('a dependency must be the registered parent with intact receipts and a linear child', t => {
+  const f = stagedDependency(t);
+  const before = f.command(f.main, 'status');
+  for (const pin of [['--depends-on', 'source', 'abc'], [...f.pin, 'extra'],
+    ['--depends-on', 'unknown', f.revision], ['--depends-on', 'source', f.head]]) {
+    assert.throws(() => f.publish(f.child, f.reviewed.evidence, pin), /前置/);
+  }
+  assert.throws(() => f.command(f.child, 'publish', ...f.pin), /完整开发回执/);
+  const other = f.task('separate');
+  f.commit(other, 'other.txt', 'other');
+  const proof = reviewedPreview(f, other, 'ref:preview-separate');
+  assert.throws(() => f.publish(other, proof.evidence, f.pin), /前置版本不匹配/);
+  f.git(f.child, 'merge', '--no-ff', 'separate', '-m', 'Unpublished changes');
+  assert.throws(() => f.command(f.child, 'publish', ...f.pin), /前置版本不匹配/);
+  assert.deepEqual(f.command(f.main, 'status'), before);
+});
+
+test('a failed dependency publication or changed parent log during reload restores the last healthy preview', t => {
+  const f = stagedDependency(t);
+  const before = f.command(f.main, 'status');
+  f.rejectNext();
+  assert.throws(() => f.publish(f.child, f.reviewed.evidence, f.pin), /已恢复上一个验收版本/);
+  const runtime = () => ({
+    ...f.runtimeFactory(),
+    reload() { writeFileSync(f.proof.log, 'changed during reload'); },
+  });
+  assert.throws(() => f.publish(f.child, f.reviewed.evidence, f.pin, runtime), /原始开发证据不符[\s\S]*已恢复上一个验收版本/);
+  assert.throws(() => f.publish(f.child, f.reviewed.evidence, f.pin), /原始开发证据不符/);
+  assert.equal(f.git(f.preview, 'rev-parse', 'HEAD'), before.revision);
+  assert.deepEqual(f.command(f.main, 'status'), before);
+});
+
+test('pinning does not allow a sibling to include outstanding changes from the first child', t => {
+  const f = stagedDependency(t);
+  f.publish(f.child, f.reviewed.evidence, f.pin);
+  const sibling = f.task('sibling', 'source');
+  f.commit(sibling, 'sibling.txt', 'sibling');
+  const proof = reviewedPreview(f, sibling, 'ref:preview-sibling');
+  const result = f.publish(sibling, proof.evidence, f.pin);
+  const wrong = f.task('wrong', 'child');
+  f.commit(wrong, 'wrong.txt', 'wrong');
+  const invalid = reviewedPreview(f, wrong, 'ref:preview-wrong');
+  assert.throws(() => f.publish(wrong, invalid.evidence, f.pin), /共用的未合并历史/);
+  assert.deepEqual(f.command(f.main, 'status'), result);
+  writeFileSync(f.proof.log, 'changed after deployment');
+  assert.throws(() => f.command(f.child, 'verify'), /原始开发证据不符/);
+  assert.throws(() => f.command(f.main, 'sync'), /原始开发证据不符/);
 });

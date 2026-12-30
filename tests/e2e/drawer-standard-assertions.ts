@@ -31,6 +31,20 @@ export async function expectEditableDrawer(drawer: Locator, title: string) {
   expect(await footer.boundingBox()).toEqual(footerBefore);
 }
 
+export async function expectProductDrawerAtWidthLimit(panel: Locator) {
+  // When scrolling is locked, clientWidth includes the stable gutter but the root layout box does not.
+  const expectEdges = () => expect.poll(() => panel.evaluate(element => {
+    const { left, right } = element.getBoundingClientRect();
+    return { left, rightGap: document.documentElement.getBoundingClientRect().right - right };
+  })).toEqual({ left: 48, rightGap: 0 });
+  await expectEdges();
+  const scrollbar = await panel.page().addStyleTag({ content: 'html::-webkit-scrollbar { width: 15px; }' });
+  await expectEdges();
+  await scrollbar.evaluate(element => {
+    element.parentNode?.removeChild(element);
+  });
+}
+
 export async function expectDrawerWithinViewport(drawer: Locator) {
   const page = drawer.page();
   const previous = page.viewportSize();

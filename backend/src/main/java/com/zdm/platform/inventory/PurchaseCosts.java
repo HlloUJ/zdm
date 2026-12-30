@@ -97,6 +97,17 @@ public class PurchaseCosts {
     return kind.eligible() + " AND p.created_by_account_id=:owner";
   }
 
+  Kind requireDetail(String resource, long productId, long id) {
+    var kind = authorize(resource, false);
+    var params = new MapSqlParameterSource("product", productId).addValue("item", id);
+    String query = "SELECT p.id" + kind.from() + " WHERE " + scope(kind, params)
+        + " AND p.id=:product AND " + kind.row() + ".id=:item";
+    if (jdbc.queryForList(query, params, Long.class).isEmpty()) {
+      throw new AccessDeniedException("无权查看该商品");
+    }
+    return kind;
+  }
+
   @Transactional(readOnly = true)
   public Page list(String resource, String keyword, boolean missing, int page, int pageSize) {
     var kind = authorize(resource, false);

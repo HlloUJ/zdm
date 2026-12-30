@@ -43,7 +43,8 @@ describe('07 supply pricing', () => {
     const fields = categoryFields(rows[0], { attribute_2: '孔数', attribute_3: '位置' });
     expect(fields.dimensions).toEqual([{ label: '尺寸', value: '大' }]);
     expect(fields.sales).toEqual([{ label: '位置', value: '室内' }, { label: '孔数', value: '0' }]);
-    expect(fields.basic.map(f => f.value)).toEqual(['客厅', '大理石']);
+    expect(rows[0].product.category).toBe('客厅');
+    expect(fields.basic).toEqual([{ label: '材质', value: '大理石' }]);
     expect(categoryFields(rows[1], {}).sales).toEqual([]);
   });
   it('keeps original rates untouched and applies the configured rate only on request', () => {

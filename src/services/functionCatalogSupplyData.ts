@@ -1,6 +1,7 @@
 import { inventoryLinks } from './supplyInventoryPages';
 import { costLinks } from './purchaseCostPages';
 import type { FunctionAction, FunctionModule } from './functionCatalog';
+import { managementPageLabels } from './managementPageLabels';
 
 export const supplyChainProducts: FunctionModule = {
   label: '商品管理',
@@ -151,30 +152,7 @@ export const supplyChainProducts: FunctionModule = {
       },
   ],
 };
-export const supplyTypeModule: FunctionModule = {
-  label: '供应商供货类型管理',
-  value: 'supply-chain.supplier-supply-type-management',
-  audiences: ['supply-chain'],
-  menus: [
-    {
-      value: 'supply-chain.supplier-supply-type-management.menu',
-      direct: true,
-      pages: [
-        {
-          label: '供应商供货类型管理',
-          value: 'supply-chain.supplier-supply-type-management',
-          tabs: [],
-          actions: [
-            ['create', '新增'],
-            ['edit', '编辑'],
-            ['toggle-status', '停用/启用'],
-            ['delete', '删除'],
-          ].map(([action, label]) => ({ label, value: `supply-chain.supplier-supply-type-management.${action}` })),
-        },
-      ],
-    },
-  ],
-};
+export { supplyTypeModule } from './supplierTypePermissions';
 
 export const purchasing: FunctionModule = {
   label: '采购管理',
@@ -254,8 +232,13 @@ export const supplyInventoryModule: FunctionModule = {
 };
 
 const warehousePage = 'supply-chain.warehouse-management';
+// The platform tab keeps all existing grants. Only the new supplier tab adds permissions.
+export const warehouseTabs = [
+  { label: '平台仓库', value: 'platform', prefix: warehousePage },
+  { label: '外部供应商仓库', value: 'supplier', prefix: warehousePage + '.supplier' },
+] as const;
 export const supplyWarehouseModule: FunctionModule = {
-  label: '仓库管理',
+  label: managementPageLabels[warehousePage],
   value: warehousePage,
   audiences: ['supply-chain'],
   menus: [
@@ -264,16 +247,19 @@ export const supplyWarehouseModule: FunctionModule = {
       direct: true,
       pages: [
         {
-          label: '仓库管理',
+          label: managementPageLabels[warehousePage],
           value: warehousePage,
           audiences: ['supply-chain'],
-          tabs: [],
-          actions: [
-            { label: '新增', value: warehousePage + '.create' },
-            { label: '编辑', value: warehousePage + '.edit' },
-            { label: '停用/启用', value: warehousePage + '.toggle-status' },
-            { label: '删除', value: warehousePage + '.delete' },
-          ],
+          actions: [],
+          tabs: warehouseTabs.map(({ label, prefix }) => ({
+            label, value: prefix,
+            actions: [
+              { label: '新增', value: prefix + '.create' },
+              { label: '编辑', value: prefix + '.edit' },
+              { label: '停用/启用', value: prefix + '.toggle-status' },
+              { label: '删除', value: prefix + '.delete' },
+            ],
+          })),
         },
       ],
     },

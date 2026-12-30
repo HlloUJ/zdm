@@ -175,7 +175,6 @@ const navigationModuleOrder = [
   'supply-chain.product-pricing',
   'supply-chain.inventory',
   'supply-chain.warehouse-management',
-  'supply-chain.supplier-supply-type-management',
   'admin.supplier-management',
   'admin.tenant.store-category-management',
   'admin.permission-management',
@@ -244,7 +243,6 @@ export const fullFunctionCatalog = withDefaultViewPermissions(
           productPricing,
           supplyInventoryModule,
           supplyWarehouseModule,
-          supplyTypeModule,
         ]),
       ),
     ),
@@ -434,7 +432,7 @@ export const normalizeFunctionCatalogPermissions = (modules: FunctionModule[], p
   const catalogValues = getFunctionCatalogPermissionValues(modules);
   const allowedValues = new Set(catalogValues);
   const selectedValues = new Set(
-    normalizePricing(permissions)
+    normalizePricing(supplyTypeModule.normalize(permissions))
       .flatMap(expandLegacyScopedPermission)
       .map(toCanonicalPermission)
       .filter((permission) => permission && allowedValues.has(permission)),
@@ -445,7 +443,9 @@ export const normalizeFunctionCatalogPermissions = (modules: FunctionModule[], p
     if (
       viewPermission &&
       !(viewPermission.endsWith('.all.view') && productAllViewPages.has(viewPermission.slice(0, -9))) &&
-      row.actions.some((action) => !isViewPermission(action.value) && selectedValues.has(action.value))
+      // 历史上仅有类型管理权限的角色，回显时不能额外获得供应商查看权。
+      row.actions.some((action) => !isViewPermission(action.value) &&
+        action.value !== supplyTypeModule.permission && selectedValues.has(action.value))
     ) {
       selectedValues.add(viewPermission);
     }

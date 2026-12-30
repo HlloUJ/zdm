@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, reactive, watch, onMounted, onUnmounted } from 'vue';
+import { computed, defineAsyncComponent, ref, watch, onMounted, onUnmounted } from 'vue';
 import { SearchIcon, SaveIcon, Fullscreen1Icon, FullscreenExit1Icon } from 'tdesign-icons-vue-next';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
@@ -21,6 +21,8 @@ import '@/pages/finished-stock/pricing/sheet.css';
 import './layout.css';
 
 const PricingLogs = defineAsyncComponent(() => import('@/components/pricing-logs/PricingLogs.vue'));
+const CostProductDetail = defineAsyncComponent(() => import('./CostProductDetail.vue'));
+const detail = ref<Item>();
 const logPanel = ref<{ drawer: boolean }>();
 const props = defineProps<{ kind: CostKind; permissionPrefix: string }>();
 const title = computed(() => costLinks.find(link => link.kind === props.kind)?.label);
@@ -36,10 +38,7 @@ const page = ref(1), size = ref(10);
 const filter = ref('all'), term = ref('');
 const rows = ref<Item[]>([]);
 const total = ref(0), missing = ref(0);
-const drafts = reactive<Record<CostKind, Map<number, CostEdit>>>({
-  finished: new Map(), accessory: new Map(), slab: new Map(),
-});
-const changes = computed(() => drafts[props.kind]);
+const changes = ref(new Map<number, CostEdit>());
 const operations = useOperationPreflight();
 const saving = computed(() => operations.pending('save'));
 const loading = ref(false);
@@ -47,14 +46,14 @@ const error = ref('');
 const empty = computed(() => loading.value ? '加载中…' : error.value || '没有符合条件的' + unit.value);
 const refresh = ref(0);
 
-watch(getLoginUser, () => {
-  for (const draft of Object.values(drafts)) draft.clear();
+watch([() => props.kind, getLoginUser], () => {
+  // The three menus reuse this component. Each visit owns its edits, including any pending save.
+  changes.value = new Map();
   rows.value = [];
   total.value = missing.value = 0;
-}, { flush: 'sync' });
-watch([() => props.kind, getLoginUser], () => {
+  detail.value = undefined;
   term.value = ''; filter.value = 'all'; page.value = 1;
-});
+}, { flush: 'sync' });
 watch([term, filter], () => { page.value = 1; });
 
 watch([() => props.kind, getLoginUser, page, size, filter, term, refresh], (values, prior, cleanup) => {
@@ -111,7 +110,7 @@ function save() {
 }
 
 function keys(event: KeyboardEvent) {
-  if (event.key === 'Escape' && !logPanel.value?.drawer) screen.value = false;
+  if (event.key === 'Escape' && !logPanel.value?.drawer && !detail.value) screen.value = false;
 }
 onMounted(() => window.addEventListener('keydown', keys, true));
 onUnmounted(() => window.removeEventListener('keydown', keys, true));
@@ -152,7 +151,7 @@ onUnmounted(() => window.removeEventListener('keydown', keys, true));
             </template>
             <template #table>
               <CostBoard :key="kind" :rows="rows" :slab="slab" :empty="empty"
-                :readonly="!canSave || saving || loading" @write="fill" />
+                :readonly="!canSave || saving || loading" @write="fill" @detail="detail = $event" />
             </template>
             <template #pagination>
               <AdminPagination v-model:current="page" v-model:page-size="size" :total="filter === 'all' ? total : missing" />
@@ -162,4 +161,6 @@ onUnmounted(() => window.removeEventListener('keydown', keys, true));
       </main>
     </div>
   </div>
+  <CostProductDetail v-if="canView" :key="kind" :kind="kind" :item="detail"
+    @close="detail = undefined" />
 </template>

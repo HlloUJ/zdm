@@ -1,6 +1,7 @@
 package com.zdm.platform.warehouse;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.zdm.platform.account.CreatorNames;
 import com.zdm.platform.common.FieldValidationException;
 import com.zdm.platform.common.OperationBlockedException;
@@ -22,58 +23,90 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.validation.Errors;
 
 @Service
-public class WarehouseService {
-  private static final String PREFIX = "supply-chain.warehouse-management.";
-  private final WarehouseMapper mapper;
-  private final PermissionGuard guard;
+class PlatformWarehouseService extends WarehouseService<Warehouse> {
+  PlatformWarehouseService(WarehouseMapper mapper, PermissionGuard guard, CreatorNames creatorNames, JdbcTemplate jdbc) {
+    super(mapper, guard, creatorNames, jdbc, "supply-chain.warehouse-management.");
+  }
+
+  @Override Warehouse newRow() { return new Warehouse(); }
+
+  @Override void validateFields(WarehouseRequest request, Map<String, String> errors, boolean writing) {
+    if (blank(request.name())) errors.putIfAbsent("name", "请输入仓库名称");
+    if (blank(request.code())) errors.putIfAbsent("code", "请输入仓库编号");
+    if (blank(request.manager())) errors.putIfAbsent("manager", "请输入仓库负责人");
+    if (blank(request.contactPhone())) errors.putIfAbsent("contactPhone", "请输入联系电话");
+    if (writing && errors.isEmpty()) lockProfiles();
+  }
+}
+
+public abstract class WarehouseService<W extends Warehouse> {
+  private final BaseMapper<W> mapper;
+  protected final PermissionGuard guard;
   private final CreatorNames creatorNames;
   private final JdbcTemplate jdbc;
+  private final String prefix;
 
-  public WarehouseService(WarehouseMapper mapper, PermissionGuard guard, CreatorNames creatorNames, JdbcTemplate jdbc) {
+  WarehouseService(BaseMapper<W> mapper, PermissionGuard guard, CreatorNames creatorNames, JdbcTemplate jdbc,
+      String prefix) {
+    this.prefix = prefix;
     this.mapper = mapper;
     this.guard = guard;
     this.creatorNames = creatorNames;
     this.jdbc = jdbc;
   }
 
-  private CurrentIdentity requireAccess() {
+  abstract W newRow();
+  abstract void validateFields(WarehouseRequest request, Map<String, String> errors, boolean writing);
+
+  static boolean blank(String value) { return value == null || value.isBlank(); }
+
+  List<W> accessibleRows(List<W> rows, CurrentIdentity identity) { return rows; }
+
+  QueryWrapper<W> uniquenessScope(WarehouseRequest request) { return new QueryWrapper<>(); }
+
+  W profile(WarehouseRequest request) {
+    W row = newRow();
+    request.applyTo(row);
+    return row;
+  }
+
+  protected CurrentIdentity requireAccess() {
     CurrentIdentity identity = guard.identity();
     if (!"supply-chain".equals(identity.clientCode()) || identity.tenantId() != null
         || identity.storeId() != null || identity.accountId() == null) {
       throw new AccessDeniedException("仅供应链端可管理仓库");
     }
-    guard.requirePermission(PREFIX + "view");
+    guard.requirePermission(prefix + "view");
     DataScope.requireConfigured(identity);
     return identity;
   }
 
-  public List<Warehouse> list() {
+  public List<W> list() {
     CurrentIdentity identity = requireAccess();
-    var query = Wrappers.<Warehouse>lambdaQuery()
-        .eq(!DataScope.isAll(identity), Warehouse::getCreatedByAccountId, identity.accountId())
-        .orderByDesc(Warehouse::getCreatedAt)
-        .orderByDesc(Warehouse::getId);
-    return creatorNames.attachAll(mapper.selectList(query));
+    var query = new QueryWrapper<W>()
+        .eq(!DataScope.isAll(identity), "created_by_account_id", identity.accountId())
+        .orderByDesc("created_at", "id");
+    return creatorNames.attachAll(accessibleRows(mapper.selectList(query), identity));
   }
 
-  private CurrentIdentity requireProfileAccess(Long id) {
+  private CurrentIdentity requireProfileAccess(Long id, boolean writing) {
     CurrentIdentity identity = requireAccess();
-    guard.requirePermission(PREFIX + (id == null ? "create" : "edit"));
-    if (id != null) requireRow(id);
+    guard.requirePermission(prefix + (id == null ? "create" : "edit"));
+    if (id != null) requireRow(id, writing);
     return identity;
   }
 
   @Transactional(readOnly = true)
   public void checkProfile(Long id, WarehouseRequest request, Errors fields) {
-    requireProfileAccess(id);
+    requireProfileAccess(id, false);
     validateProfile(id, request, fields, false);
   }
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
-  public Warehouse create(WarehouseRequest request, Errors fields) {
-    CurrentIdentity identity = requireProfileAccess(null);
+  public W create(WarehouseRequest request, Errors fields) {
+    CurrentIdentity identity = requireProfileAccess(null, true);
     validateProfile(null, request, fields, true);
-    Warehouse row = request.toWarehouse();
+    W row = profile(request);
     row.setStatus("enabled");
     row.setCreatedByAccountId(identity.accountId());
     try {
@@ -85,11 +118,11 @@ public class WarehouseService {
   }
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
-  public Warehouse update(Long id, WarehouseRequest request, Errors fields) {
-    requireProfileAccess(id);
+  public W update(Long id, WarehouseRequest request, Errors fields) {
+    requireProfileAccess(id, true);
     validateProfile(id, request, fields, true);
     // Write only the profile so editing cannot overwrite a concurrent status change.
-    Warehouse changes = request.toWarehouse();
+    W changes = profile(request);
     changes.setId(id);
     try {
       mapper.updateById(changes);
@@ -114,19 +147,21 @@ public class WarehouseService {
       String key = "region".equals(error.getField()) ? "regionCode" : error.getField();
       messages.putIfAbsent(key, error.getDefaultMessage());
     }
-    if (writing && messages.isEmpty()) lockProfiles();
-    if (!messages.containsKey("code") && mapper.exists(Wrappers.<Warehouse>lambdaQuery()
-        .ne(id != null, Warehouse::getId, id).eq(Warehouse::getCode, request.code().strip()))) {
-      messages.put("code", "仓库编号已存在");
-    }
-    if (!messages.containsKey("name") && mapper.exists(Wrappers.<Warehouse>lambdaQuery()
-        .ne(id != null, Warehouse::getId, id).eq(Warehouse::getName, request.name().strip()))) {
-      messages.put("name", "仓库名称已存在");
+    validateFields(request, messages, writing);
+    if (!messages.containsKey("supplierId")) {
+      if (!blank(request.code()) && !messages.containsKey("code") && mapper.exists(uniquenessScope(request)
+          .ne(id != null, "id", id).eq("code", request.code().strip()))) {
+        messages.put("code", "仓库编号已存在");
+      }
+      if (!blank(request.name()) && !messages.containsKey("name") && mapper.exists(uniquenessScope(request)
+          .ne(id != null, "id", id).eq("name", request.name().strip()))) {
+        messages.put("name", "仓库名称已存在");
+      }
     }
     if (!messages.isEmpty()) throw new InvalidProfile(messages);
   }
 
-  private void lockProfiles() {
+  void lockProfiles() {
     // Legacy names can repeat. Serialize profile writes until commit without altering those rows.
     // READ_COMMITTED makes a writer that waited here see the previous writer's commit.
     String key = jdbc.queryForObject("SELECT CONCAT('zdm:warehouse:', LEFT(DATABASE(), 50))", String.class);
@@ -141,15 +176,19 @@ public class WarehouseService {
     });
   }
 
-  public Warehouse checkDelete(Long id) {
+  private W requireOperation(Long id, String action, boolean writing) {
     requireAccess();
-    guard.requirePermission(PREFIX + "delete");
-    return requireRow(id);
+    guard.requirePermission(prefix + action);
+    return requireRow(id, writing);
+  }
+
+  public W checkDelete(Long id) {
+    return requireOperation(id, "delete", false);
   }
 
   @Transactional
   public void delete(Long id) {
-    checkDelete(id);
+    requireOperation(id, "delete", true);
     try {
       if (mapper.deleteById(id) != 1) throw new OperationBlockedException("仓库不存在");
     } catch (DataIntegrityViolationException exception) {
@@ -157,26 +196,31 @@ public class WarehouseService {
     }
   }
 
-  public Warehouse checkStatus(Long id) {
-    requireAccess();
-    guard.requirePermission(PREFIX + "toggle-status");
-    return requireRow(id);
+  public W checkStatus(Long id) {
+    return requireOperation(id, "toggle-status", false);
   }
 
   @Transactional
-  public Warehouse changeStatus(Long id, String status) {
-    checkStatus(id);
-    Warehouse changes = new Warehouse();
+  public W changeStatus(Long id, String status) {
+    requireOperation(id, "toggle-status", true);
+    W changes = newRow();
     changes.setId(id);
     changes.setStatus(status);
     mapper.updateById(changes);
     return creatorNames.attach(requireRow(id));
   }
 
-  private Warehouse requireRow(Long id) {
-    Warehouse row = mapper.selectById(id);
+  private W requireRow(Long id) {
+    return requireRow(id, false);
+  }
+
+  private W requireRow(Long id, boolean writing) {
+    // A concurrent reassignment must not change the supplier scope between authorization and write.
+    W row = writing ? mapper.selectOne(new QueryWrapper<W>().eq("id", id).last("FOR UPDATE"))
+        : mapper.selectById(id);
     if (row == null) throw new IllegalArgumentException("仓库不存在");
     guard.requireData(row);
+    if (accessibleRows(List.of(row), guard.identity()).isEmpty()) throw new AccessDeniedException("无权访问该仓库");
     return row;
   }
 }
