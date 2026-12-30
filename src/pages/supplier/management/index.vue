@@ -41,11 +41,14 @@
         </section>
 
         <section class="table-card">
-          <AdminListToolbar :has-actions="canCreateSupplier"
+          <AdminListToolbar :has-actions="canCreateSupplier || canViewTypes"
             ><div class="toolbar-actions">
               <t-button v-if="canCreateSupplier" :theme="buttonTheme('create')" @click="openCreateDialog">
                 <template #icon><t-icon name="add" /></template>
                 新增
+              </t-button>
+              <t-button v-if="canViewTypes" :theme="buttonTheme('view')" variant="outline" @click="openSupplyTypes">
+                供货类型管理
               </t-button>
             </div></AdminListToolbar
           >
@@ -171,6 +174,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSupplierNavigation } from '../useSupplierNavigation';
 import { useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { usePendingAction } from '@/composables/usePendingAction';
@@ -272,6 +276,7 @@ const pagination = reactive({
   current: 1,
   pageSize: 10,
 });
+const { visible: canViewTypes, navigate: openSupplyTypes } = useSupplierNavigation({ searchForm, appliedSearchForm, pagination });
 
 const formRef = ref<FormInstanceFunctions>();
 const formDialogVisible = ref(false);

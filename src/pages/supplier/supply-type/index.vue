@@ -5,6 +5,12 @@
       <AdminSideMenu />
       <main class="page">
         <AdminListLayout>
+          <template v-if="canViewSuppliers" #notice>
+            <t-link :theme="buttonTheme('back')" hover="color" @click="returnToSuppliers">
+              <template #prefix-icon><t-icon name="arrow-left" /></template>
+              返回供应商管理
+            </t-link>
+          </template>
           <template #filters>
             <t-form
               class="zdm-admin-filter-form zdm-standard-query"
@@ -142,6 +148,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { useSupplierNavigation } from '../useSupplierNavigation';
 import { useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { checkSupplierSupplyTypeDelete } from '@/services/suppliers';
@@ -171,6 +178,7 @@ import {
   type SupplierSupplyTypeRecord,
 } from '@/services/suppliers';
 const operations = useOperationPreflight();
+const { visible: canViewSuppliers, navigate: returnToSuppliers } = useSupplierNavigation();
 const can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);
 const rows = ref<SupplierSupplyTypeRecord[]>([]);
 const page = ref(1);

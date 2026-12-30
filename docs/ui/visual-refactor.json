@@ -218,6 +218,24 @@
           "reason": "供应链商品管理下合并基础数据分组，工艺和原大板五个页面统一展开基础数据管理"
         },
         {
+          "before": "import {\n  adminMenuEntries,\n  hasMenuPermission,\n  type AdminMenuChild,\n",
+          "after": "import {\n  hasMenuPermission,\n  menuEntriesForUser,\n  supplierListPage,\n  supplierTypePage,\n  type AdminMenuChild,\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "      ? '/store/finished-stock-management'\n      : route.path,\n);\n",
+          "after": "      ? '/store/finished-stock-management'\n      : route.path === supplierTypePage.path && hasMenuPermission(loginUser.value, supplierListPage.permissionPrefix)\n        ? supplierListPage.path\n        : route.path,\n);\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "const visibleMenuEntries = computed<AdminMenuEntry[]>(() =>\n  adminMenuEntries\n    .map((entry) => {\n",
+          "after": "const visibleMenuEntries = computed<AdminMenuEntry[]>(() =>\n  menuEntriesForUser(loginUser.value)\n    .map((entry) => {\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
           "before": "",
           "after": "    if (route.meta.purchaseCost) requiredExpandedMenus.push('purchasing', 'purchase-cost');\n",
           "task": "077",
@@ -24800,6 +24818,30 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "      width=\"480px\"\n      :header=\"dialogMode === 'create' ? '新增' : '编辑'\"\n      :confirm-btn=\"{ loading: handleSubmitPending }\"\n",
           "after": "      width=\"480px\"\n      :header=\"dialogMode === 'create' ? '新增供应商' : '编辑供应商'\"\n      :confirm-btn=\"{ loading: handleSubmitPending }\"\n"
+        },
+        {
+          "before": "\n        <section class=\"table-card\">\n          <AdminListToolbar :has-actions=\"canCreateSupplier\"\n            ><div class=\"toolbar-actions\">\n              <t-button v-if=\"canCreateSupplier\" :theme=\"buttonTheme('create')\" @click=\"openCreateDialog\">\n",
+          "after": "\n        <section class=\"table-card\">\n          <AdminListToolbar :has-actions=\"canCreateSupplier || canViewTypes\"\n            ><div class=\"toolbar-actions\">\n              <t-button v-if=\"canCreateSupplier\" :theme=\"buttonTheme('create')\" @click=\"openCreateDialog\">\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "                新增\n              </t-button>\n            </div></AdminListToolbar\n          >\n",
+          "after": "                新增\n              </t-button>\n              <t-button v-if=\"canViewTypes\" :theme=\"buttonTheme('view')\" variant=\"outline\" @click=\"openSupplyTypes\">\n                供货类型管理\n              </t-button>\n            </div></AdminListToolbar\n          >\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "\n<script setup lang=\"ts\">\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n",
+          "after": "\n<script setup lang=\"ts\">\nimport { useSupplierNavigation } from '../useSupplierNavigation';\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "  pageSize: 10,\n});\n\nconst formRef = ref<FormInstanceFunctions>();\n",
+          "after": "  pageSize: 10,\n});\nconst { visible: canViewTypes, navigate: openSupplyTypes } = useSupplierNavigation({ searchForm, appliedSearchForm, pagination });\n\nconst formRef = ref<FormInstanceFunctions>();\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
         }
       ]
     },
@@ -25002,6 +25044,24 @@
           "after": "} from '@/services/suppliers';\nconst operations = useOperationPreflight();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\nconst rows = ref<SupplierSupplyTypeRecord[]>([]);\nconst page = ref(1);\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "        <AdminListLayout>\n          <template #filters>\n",
+          "after": "        <AdminListLayout>\n          <template v-if=\"canViewSuppliers\" #notice>\n            <t-link :theme=\"buttonTheme('back')\" hover=\"color\" @click=\"returnToSuppliers\">\n              <template #prefix-icon><t-icon name=\"arrow-left\" /></template>\n              返回供应商管理\n            </t-link>\n          </template>\n          <template #filters>\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport { useSupplierNavigation } from '../useSupplierNavigation';\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "const operations = useOperationPreflight();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\n",
+          "after": "const operations = useOperationPreflight();\nconst { visible: canViewSuppliers, navigate: returnToSuppliers } = useSupplierNavigation();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
         }
       ]
     },
@@ -25941,6 +26001,18 @@
           "after": "    const user = { ...createUser([]), roles: ['SUPER_ADMIN'] };\n    expect(isSuperAdmin(user)).toBe(true);\n    expect(hasPermission(user, 'admin.supplier-supply-type-management.edit')).toBe(false);\n    expect(hasPermission(user, 'admin.tenant.store-level-management.edit')).toBe(true);\n    expect(hasPermission({ ...user, clientCode: 'supply-chain' }, 'supply-chain.supplier-supply-type-management.edit')).toBe(true);\n  });\n});\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  isPlatformSuperAdmin,\n} from './adminPermissions';\n",
+          "after": "  isPlatformSuperAdmin,\n  menuEntriesForUser,\n  routePermissionPrefixMap,\n} from './adminPermissions';\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "describe('admin menu permissions', () => {\n  it('shows the parent page when the user owns a descendant view permission', () => {\n",
+          "after": "describe('admin menu permissions', () => {\n  it('keeps both supplier route guards independent under a single entry', () => {\n    const list = '/supplier-management';\n    const types = '/supplier-supply-type-management';\n    const listView = 'admin.supplier-management.view';\n    const typeView = 'supply-chain.supplier-supply-type-management.view';\n    expect(routePermissionPrefixMap[list]).toBe('admin.supplier-management');\n    expect(routePermissionPrefixMap[types]).toBe('supply-chain.supplier-supply-type-management');\n    for (const permissions of [[], [listView], [typeView], [listView, typeView]]) {\n      const user = { ...createUser(permissions), clientCode: 'supply-chain' as const };\n      const routes = menuEntriesForUser(user).flatMap((entry) =>\n        'path' in entry && [list, types].includes(entry.path) && hasMenuPermission(user, entry.permissionPrefix)\n          ? [[entry.label, entry.path]] : [],\n      );\n      const target = permissions.includes(listView) ? list : permissions.includes(typeView) ? types : '';\n      expect(routes).toEqual(target ? [['供应商管理', target]] : []);\n      expect(getFirstAccessiblePath(user)).toBe(target);\n      expect(hasMenuPermission(user, routePermissionPrefixMap[list])).toBe(permissions.includes(listView));\n      expect(hasMenuPermission(user, routePermissionPrefixMap[types])).toBe(permissions.includes(typeView));\n    }\n  });\n\n  it('shows the parent page when the user owns a descendant view permission', () => {\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
         }
       ]
     },
@@ -26124,6 +26196,30 @@
           "after": "  if (costLinks.some(link => link.permissionPrefix === prefix)) return hasPermission(user, prefix + '.view');\n",
           "task": "077",
           "reason": "077 三个成本价页分别登记操作日志，查看日志需有对应品类页面查看权限，保留保存权限及商品定价的独立授权。"
+        },
+        {
+          "before": "\nexport const adminMenuEntries: AdminMenuEntry[] = [\n",
+          "after": "\nexport const supplierListPage = {\n  path: '/supplier-management',\n  permissionPrefix: 'admin.supplier-management',\n};\nexport const supplierTypePage = {\n  path: '/supplier-supply-type-management',\n  permissionPrefix: 'supply-chain.supplier-supply-type-management',\n};\n\nexport const adminMenuEntries: AdminMenuEntry[] = [\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "  },\n  {\n    label: '供应商供货类型管理',\n    path: '/supplier-supply-type-management',\n    icon: 'tag',\n    permissionPrefix: 'supply-chain.supplier-supply-type-management',\n  },\n  {\n    label: '供应商管理',\n    path: '/supplier-management',\n    icon: 'usergroup',\n    permissionPrefix: 'admin.supplier-management',\n  },\n",
+          "after": "  },\n  {\n    label: '供应商管理',\n    icon: 'usergroup',\n    ...supplierListPage,\n  },\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "\nexport const routePermissionPrefixMap = Object.fromEntries(\n  adminMenuEntries.flatMap((entry) => {\n    if ('children' in entry) {\n",
+          "after": "\n// The subpage still has its own route guard even though it no longer has a sidebar item.\nexport const routePermissionPrefixMap = Object.fromEntries(\n  [...adminMenuEntries, supplierTypePage].flatMap((entry) => {\n    if ('children' in entry) {\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
+        },
+        {
+          "before": "\nexport function getFirstAccessiblePath(user: LoginUser) {\n  for (const entry of adminMenuEntries) {\n    if ('children' in entry) {\n",
+          "after": "\nexport function menuEntriesForUser(user: LoginUser) {\n  if (hasMenuPermission(user, supplierListPage.permissionPrefix) ||\n      !hasMenuPermission(user, supplierTypePage.permissionPrefix)) return adminMenuEntries;\n\n  return adminMenuEntries.map((entry) =>\n    'path' in entry && entry.path === supplierListPage.path ? { ...entry, ...supplierTypePage } : entry,\n  );\n}\n\nexport function getFirstAccessiblePath(user: LoginUser) {\n  for (const entry of menuEntriesForUser(user)) {\n    if ('children' in entry) {\n",
+          "task": "083",
+          "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
         }
       ]
     },
