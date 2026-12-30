@@ -129,7 +129,7 @@
   padding:12px;border:1px solid var(--tile-border);border-radius:var(--td-radius-default);background:var(--tile-bg);
   text-align:left;overflow-wrap:anywhere;cursor:pointer;
 }
-.site-checklist .target-option:hover {--tile-bg:var(--td-bg-color-container-hover);border-color:var(--tile-bg)}
+.site-checklist .target-option:hover {--tile-bg:var(--td-bg-color-container-hover);--tile-border:var(--tile-bg)}
 .site-checklist .target-option:has(.option-site[aria-pressed="true"]) {--tile-bg:var(--td-brand-color-light);--tile-border:var(--brand)}
 .site-checklist .option-site[aria-pressed="true"] {color:var(--brand)}
 /* The site button covers the tile. The pencil is an independent, focusable action above it. */
