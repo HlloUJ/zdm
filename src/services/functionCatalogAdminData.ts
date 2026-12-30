@@ -1,5 +1,5 @@
-import type { FunctionAction, FunctionModule } from './functionCatalog';
 import { supplyTypeModule } from './supplierTypePermissions';
+import type { FunctionAction, FunctionModule } from './functionCatalog';
 
 const productCategoryTabActions = (scope: string): FunctionAction[] => [
   { label: '新增一级分类', value: `${scope}.create-root` },

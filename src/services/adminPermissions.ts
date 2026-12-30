@@ -1,9 +1,9 @@
 import { costLinks } from './purchaseCostPages';
 import { canonicalBatchPermission } from './batchActionPermissions';
+import { supplyTypeModule } from './supplierTypePermissions';
 import { productAllViewPages, supervisedProductPages } from './productAllView';
 import { canPreviewStoreOrders } from './orderPrototypePreview';
 import { getUserFunctionAudience, isFunctionAllowedForAudience } from './functionAudience';
-import { supplyTypeModule } from './supplierTypePermissions';
 import type { LoginUser } from './auth';
 
 export interface AdminMenuItem {

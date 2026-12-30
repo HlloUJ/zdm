@@ -26,6 +26,7 @@ describe('admin menu permissions', () => {
   it('keeps both supplier route guards independent under a single entry', () => {
     const list = '/supplier-management';
     const types = '/supplier-supply-type-management';
+    const label = adminMenuEntries.find((entry) => 'path' in entry && entry.path === list)!.label;
     const listView = 'admin.supplier-management.view';
     const manageTypes = 'supply-chain.supplier-supply-type-management.manage';
     expect(routePermissionPrefixMap[list]).toBe('admin.supplier-management');
@@ -38,7 +39,7 @@ describe('admin menu permissions', () => {
           ? [[entry.label, entry.path]] : [],
       );
       const target = permissions.includes(listView) ? list : permissions.includes(manageTypes) ? types : '';
-      expect(routes).toEqual(target ? [['供应商管理', target]] : []);
+      expect(routes).toEqual(target ? [[label, target]] : []);
       expect(getFirstAccessiblePath(user)).toBe(target);
       expect(hasMenuPermission(user, routePermissionPrefixMap[list])).toBe(permissions.includes(listView));
       expect(hasMenuPermission(user, routePermissionPrefixMap[types])).toBe(permissions.includes(manageTypes));

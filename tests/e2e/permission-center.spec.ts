@@ -2,6 +2,7 @@ import { checkLoadingOnClick } from './button-loading';
 import { productWarehouseUrl } from './product-test-navigation';
 import { expect, test, type Locator } from '@playwright/test';
 
+import { verifiedFunctionCatalog } from '../../src/services/functionCatalogAdminData';
 import { installAdminApiMocks } from './admin-api-mocks';
 
 const storeCategoryCatalogActionLabels = ['查看', '新增一级分类', '新增下级', '编辑', '排序', '停用/启用', '删除'];
@@ -1412,9 +1413,10 @@ const supplierTypeGrants = ['admin.supplier-management.view', 'supply-chain.supp
 
 async function supplierTypeCheckbox(modules: Locator, matrix: Locator) {
   await expect(modules.getByText('供应商供货类型管理', { exact: true })).toHaveCount(0);
-  await modules.getByText('供应商管理', { exact: true }).click();
+  const supplier = verifiedFunctionCatalog.find((item) => item.value === 'admin.supplier-management')!;
+  await modules.getByText(supplier.label, { exact: true }).click();
   await expect(matrix.locator('tbody .permission-menu-cell')).toHaveText('一级菜单直达');
-  const row = matrix.locator('tbody tr').filter({ hasText: '供应商管理页' });
+  const row = matrix.locator('tbody tr').filter({ has: matrix.page().getByText(supplier.label + '页', { exact: true }) });
   await expect(row.locator('.permission-action-grid .t-checkbox')).toHaveText([
     '查看', '新增', '供货类型管理', '编辑', '停用/启用', '删除',
   ]);

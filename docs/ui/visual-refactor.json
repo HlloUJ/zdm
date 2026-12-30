@@ -26051,20 +26051,14 @@
           "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
         },
         {
-          "before": "    const listView = 'admin.supplier-management.view';\n    const typeView = 'supply-chain.supplier-supply-type-management.view';\n    expect(routePermissionPrefixMap[list]).toBe('admin.supplier-management');\n    expect(routePermissionPrefixMap[types]).toBe('supply-chain.supplier-supply-type-management');\n    for (const permissions of [[], [listView], [typeView], [listView, typeView]]) {\n      const user = { ...createUser(permissions), clientCode: 'supply-chain' as const };\n",
-          "after": "    const listView = 'admin.supplier-management.view';\n    const manageTypes = 'supply-chain.supplier-supply-type-management.manage';\n    expect(routePermissionPrefixMap[list]).toBe('admin.supplier-management');\n    expect(routePermissionPrefixMap[types]).toBe('supply-chain.supplier-supply-type-management');\n    for (const permissions of [[], [listView], [manageTypes], [listView, manageTypes],\n      [listView, 'supply-chain.supplier-supply-type-management.view']]) {\n      const user = { ...createUser(permissions), clientCode: 'supply-chain' as const };\n",
+          "before": "    const types = '/supplier-supply-type-management';\n    const listView = 'admin.supplier-management.view';\n    const typeView = 'supply-chain.supplier-supply-type-management.view';\n    expect(routePermissionPrefixMap[list]).toBe('admin.supplier-management');\n    expect(routePermissionPrefixMap[types]).toBe('supply-chain.supplier-supply-type-management');\n    for (const permissions of [[], [listView], [typeView], [listView, typeView]]) {\n      const user = { ...createUser(permissions), clientCode: 'supply-chain' as const };\n",
+          "after": "    const types = '/supplier-supply-type-management';\n    const label = adminMenuEntries.find((entry) => 'path' in entry && entry.path === list)!.label;\n    const listView = 'admin.supplier-management.view';\n    const manageTypes = 'supply-chain.supplier-supply-type-management.manage';\n    expect(routePermissionPrefixMap[list]).toBe('admin.supplier-management');\n    expect(routePermissionPrefixMap[types]).toBe('supply-chain.supplier-supply-type-management');\n    for (const permissions of [[], [listView], [manageTypes], [listView, manageTypes],\n      [listView, 'supply-chain.supplier-supply-type-management.view']]) {\n      const user = { ...createUser(permissions), clientCode: 'supply-chain' as const };\n",
           "task": "083",
           "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
         },
         {
-          "before": "      );\n      const target = permissions.includes(listView) ? list : permissions.includes(typeView) ? types : '';\n      expect(routes).toEqual(target ? [['供应商管理', target]] : []);\n",
-          "after": "      );\n      const target = permissions.includes(listView) ? list : permissions.includes(manageTypes) ? types : '';\n      expect(routes).toEqual(target ? [['供应商管理', target]] : []);\n",
-          "task": "083",
-          "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
-        },
-        {
-          "before": "      expect(hasMenuPermission(user, routePermissionPrefixMap[list])).toBe(permissions.includes(listView));\n      expect(hasMenuPermission(user, routePermissionPrefixMap[types])).toBe(permissions.includes(typeView));\n    }\n",
-          "after": "      expect(hasMenuPermission(user, routePermissionPrefixMap[list])).toBe(permissions.includes(listView));\n      expect(hasMenuPermission(user, routePermissionPrefixMap[types])).toBe(permissions.includes(manageTypes));\n    }\n",
+          "before": "      );\n      const target = permissions.includes(listView) ? list : permissions.includes(typeView) ? types : '';\n      expect(routes).toEqual(target ? [['供应商管理', target]] : []);\n      expect(getFirstAccessiblePath(user)).toBe(target);\n      expect(hasMenuPermission(user, routePermissionPrefixMap[list])).toBe(permissions.includes(listView));\n      expect(hasMenuPermission(user, routePermissionPrefixMap[types])).toBe(permissions.includes(typeView));\n    }\n",
+          "after": "      );\n      const target = permissions.includes(listView) ? list : permissions.includes(manageTypes) ? types : '';\n      expect(routes).toEqual(target ? [[label, target]] : []);\n      expect(getFirstAccessiblePath(user)).toBe(target);\n      expect(hasMenuPermission(user, routePermissionPrefixMap[list])).toBe(permissions.includes(listView));\n      expect(hasMenuPermission(user, routePermissionPrefixMap[types])).toBe(permissions.includes(manageTypes));\n    }\n",
           "task": "083",
           "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
         },
@@ -26288,8 +26282,8 @@
           "reason": "供应商管理承接供货类型入口，保留两页独立授权及返回时的列表位置"
         },
         {
-          "before": "import { getUserFunctionAudience, isFunctionAllowedForAudience } from './functionAudience';\nimport type { LoginUser } from './auth';\n",
-          "after": "import { getUserFunctionAudience, isFunctionAllowedForAudience } from './functionAudience';\nimport { supplyTypeModule } from './supplierTypePermissions';\nimport type { LoginUser } from './auth';\n",
+          "before": "import { canonicalBatchPermission } from './batchActionPermissions';\nimport { productAllViewPages, supervisedProductPages } from './productAllView';\n",
+          "after": "import { canonicalBatchPermission } from './batchActionPermissions';\nimport { supplyTypeModule } from './supplierTypePermissions';\nimport { productAllViewPages, supervisedProductPages } from './productAllView';\n",
           "task": "083",
           "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
         },
@@ -27470,8 +27464,8 @@
           "stage": "before-migrations"
         },
         {
-          "before": "import type { FunctionAction, FunctionModule } from './functionCatalog';\n\n",
-          "after": "import type { FunctionAction, FunctionModule } from './functionCatalog';\nimport { supplyTypeModule } from './supplierTypePermissions';\n\n",
+          "before": "import type { FunctionAction, FunctionModule } from './functionCatalog';\n",
+          "after": "import { supplyTypeModule } from './supplierTypePermissions';\nimport type { FunctionAction, FunctionModule } from './functionCatalog';\n",
           "task": "083",
           "reason": "供应链端将供货类型管理并入供应商管理，新增后单项授权，限制旧部分授权扩权"
         },

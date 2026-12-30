@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { verifiedFunctionCatalog } from '../../src/services/functionCatalogAdminData';
 import { installAdminApiMocks } from './admin-api-mocks';
 
+const supplierLabel = verifiedFunctionCatalog.find((item) => item.value === 'admin.supplier-management')!.label;
 const supplierView = 'admin.supplier-management.view';
 const typePrefix = 'supply-chain.supplier-supply-type-management';
 const manageTypes = `${typePrefix}.manage`;
@@ -26,7 +28,7 @@ test('返回供应商管理保留已查条件、待查输入与页码并加载�
   await page.route('**/api/admin/suppliers', route => route.fulfill({ json: { code: 0, data: suppliers } }));
   await page.goto(listPath);
   const menu = page.locator('.side-nav');
-  await expect(menu.getByText('供应商管理', { exact: true })).toBeVisible();
+  await expect(menu.getByText(supplierLabel, { exact: true })).toBeVisible();
   await expect(menu.getByText('供应商供货类型管理', { exact: true })).toHaveCount(0);
   await expect(page.locator('.toolbar-actions button')).toHaveText(['新增', '供货类型管理']);
   const name = page.getByPlaceholder('请输入供应商名称');
@@ -72,7 +74,7 @@ test('仅有供货类型管理权时供应商管理直达原类型页，不加�
   });
   await page.goto(listPath);
   await expect(page).toHaveURL(typesPath);
-  await expect(page.locator('.side-nav [data-menu-path="/supplier-supply-type-management"]')).toHaveText('供应商管理');
+  await expect(page.locator('.side-nav [data-menu-path="/supplier-supply-type-management"]')).toHaveText(supplierLabel);
   await expect(page.getByRole('row').filter({ hasText: '大板' })).toBeVisible();
   await expect(page.getByText('返回供应商管理', { exact: true })).toHaveCount(0);
   expect(requests).toEqual([]);
@@ -110,7 +112,7 @@ test('两项权限均未分配时不显示菜单，也不能从原地址访问',
     await page.goto(path);
     await expect(page).toHaveURL('/dashboard');
     await expect(page.locator('.side-nav')).toBeVisible();
-    await expect(page.locator('.side-nav').getByText('供应商管理', { exact: true })).toHaveCount(0);
+    await expect(page.locator('.side-nav').getByText(supplierLabel, { exact: true })).toHaveCount(0);
     await expect(page.locator('.side-nav').getByText('供应商供货类型管理', { exact: true })).toHaveCount(0);
   }
 });
