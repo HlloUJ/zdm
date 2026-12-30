@@ -625,6 +625,7 @@ async function selectedPicker() {
     await page.goto(new URL(link,output).href)
     await editor.locator('[data-plan="05"]').waitFor()
     await ready()
+    assert.equal((await editor.locator('.t-dialog__header-content').innerText()).trim(),'选择调入地点')
     assert.equal(await editor.locator('[data-site]').count(),16)
     assert.deepEqual(await editor.locator('[role="tab"]').allTextContents(),
       ['全部16','平台仓库2','合伙人门店6','内部供应商2','外部供应商6'])
@@ -726,7 +727,7 @@ async function locationLabels() {
   await open('#finished',1184,860)
   await click(actions(table),'入库')
   const link=receipt.locator('[data-add-site]')
-  assert.equal((await link.innerText()).trim(),'选择存储地点')
+  assert.equal((await link.innerText()).trim(),'添加存储地点')
   assert.ok(await receipt.locator('.browser-heading').evaluate(heading=>
     [...heading.children].every(child=>child.scrollWidth<=child.clientWidth+1 && child.getBoundingClientRect().height<=26)))
   await link.click()
@@ -736,10 +737,10 @@ async function locationLabels() {
   await click(actions(table),'调拨')
   assert.match(await transfer.locator('.browser-heading h3').innerText(),/^调出地点/)
   assert.match(await transfer.locator('.alloc-title h3').innerText(),/^调入地点/)
-  assert.equal((await transfer.locator('[data-add-target]').innerText()).trim(),'选择调入地点')
+  assert.equal((await transfer.locator('[data-add-target]').innerText()).trim(),'添加调入地点')
   await openPicker()
-  assert.equal((await editor.locator('.t-dialog__header-content').innerText()).trim(),'添加调入地点')
-  console.log('1184 × 860 入库与调拨五处文案、入库入口单行显示及选择弹框通过')
+  assert.equal((await editor.locator('.t-dialog__header-content').innerText()).trim(),'选择调入地点')
+  console.log('1184 × 860 入库与调拨添加入口、地点选择弹框标题及入库入口单行显示通过')
 }
 
 async function views() {

@@ -864,7 +864,7 @@ async function checkTenant(){
 async function checkColumns(modal) {
   assert.match(await modal.locator('.browser-heading h3').innerText(),/^调出地点/)
   assert.match(await modal.locator('.alloc-title h3').innerText(),/^调入地点/)
-  assert.equal((await modal.locator('[data-add-target]').innerText()).trim(),'选择调入地点')
+  assert.equal((await modal.locator('[data-add-target]').innerText()).trim(),'添加调入地点')
   const layout=await modal.evaluate(d=>{
     const rect=q=>d.querySelector(q).getBoundingClientRect()
     const left=rect('.site-browser'), middle=rect('.alloc-origin'), right=rect('.alloc-destinations')

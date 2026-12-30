@@ -166,7 +166,7 @@ async function submit() {
           <div class="browser-heading">
             <h3>存储地点<span class="site-count">{{ rows.length }} 处</span></h3>
             <t-link theme="primary" hover="color" data-add-site href="#" @click.prevent="adding = true">
-              <template #prefix-icon><AddIcon/></template>{{ SitePicker ? '选择存储地点' : '新增地点' }}
+              <template #prefix-icon><AddIcon/></template>{{ SitePicker ? '添加存储地点' : '新增地点' }}
             </t-link>
           </div>
           <div ref="list" class="site-options" role="group" aria-label="选择存储地点">
