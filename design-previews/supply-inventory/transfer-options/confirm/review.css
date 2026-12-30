@@ -1,0 +1,101 @@
+/* All five alternatives use the same product summary and native confirmation actions. */
+.transfer-review {
+  --soft:var(--td-bg-color-secondarycontainer);
+  --over:var(--td-bg-color-secondarycontainer-hover);
+  --surface:var(--td-bg-color-container);
+  --emphasis:var(--td-font-mark-medium);
+  container-type:inline-size;
+}
+.transfer-review [data-out] {font:var(--td-font-title-large); color:var(--brand)}
+.transfer-review [data-amount] {font:var(--td-font-title-medium)}
+.transfer-review [data-source]:hover {background:var(--over)}
+.transfer-review .storage-supplier {font:var(--small); color:var(--muted)}
+.transfer-review [data-source] {overflow-wrap:anywhere}
+.transfer-review .alloc-review-scroll {outline-offset:-2px}
+
+/* 01. Each horizontal band is a source. The right hand side reads across in pairs. */
+.shipment-list {--origin:29%; border-block-end:1px solid var(--rule)}
+.shipment-list > * {display:grid; grid-template-columns:var(--origin) minmax(0,1fr)}
+.shipment-head {position:sticky; top:0; z-index:1; background:var(--soft); color:var(--muted)}
+.shipment-head span {padding:10px 16px}
+.shipment-head span:last-child {padding-left:24px}
+.shipment-list > section + section {border-top:1px solid var(--rule)}
+.shipment-origin {display:flex; flex-direction:column; justify-content:center; align-items:start; gap:6px; padding:18px 16px; font:var(--td-font-title-medium)}
+.shipment-origin > :last-child {display:flex; align-items:center; gap:8px; color:var(--muted); font:var(--small)}
+.shipment-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:6px 16px 6px 24px; gap:0 38px; border-left:1px solid var(--rule)}
+.shipment-grid [data-in] {display:flex; justify-content:space-between; gap:16px; align-items:center; padding:14px 0}
+.shipment-grid [data-in]:nth-child(n+3) {border-top:1px dashed var(--rule)}
+.shipment-grid [data-amount] {text-align:right}
+
+/* 02. One cell per intersection. Totals are aligned with their respective axes. */
+.flow-matrix {border-collapse:separate; border-spacing:0; width:100%; table-layout:fixed}
+.flow-matrix col:first-child {width:18%}
+.flow-matrix col:last-child {width:11%}
+.flow-matrix :is(th,td) {padding:13px 6px; text-align:center; border-bottom:1px solid var(--rule); font:inherit; vertical-align:middle; overflow-wrap:anywhere}
+.flow-matrix tr > :first-child:not(thead tr + tr > th) {text-align:left; padding-left:16px}
+.flow-matrix thead {position:sticky;top:0;z-index:1;background:var(--soft);color:var(--muted)}
+.flow-matrix thead th {padding-block:9px}
+.flow-matrix thead tr + tr th {font:var(--emphasis);color:var(--ink)}
+.flow-matrix :is(thead tr:first-child,tbody tr,tfoot tr) > :first-child {border-right:1px solid var(--rule)}
+.flow-matrix :is(thead tr:first-child,tbody tr,tfoot tr) > :last-child {border-left:1px solid var(--rule)}
+.flow-matrix tbody th,.flow-matrix tfoot th {font:var(--emphasis)}
+.flow-matrix tbody [data-out] {font:var(--td-font-title-medium)}
+.flow-matrix .matrix-empty {color:var(--td-text-color-disabled)}
+.flow-matrix tfoot {background:var(--soft)}
+.flow-matrix tfoot td {font:var(--td-font-title-medium)}
+.flow-matrix tfoot td:last-child {color:var(--brand)}
+
+/* 03. Independent packing lists share their first baseline, but end with their last item. */
+.by-warehouse {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; align-items:start}
+.by-warehouse section {border:1px solid var(--rule); border-radius:var(--td-radius-medium); overflow:hidden}
+.by-warehouse .warehouse-title {padding:14px 16px 12px; background:var(--soft); min-height:104px; box-sizing:border-box}
+.by-warehouse .warehouse-title > div,.by-warehouse [data-in],.warehouse-caption {display:flex; align-items:center; justify-content:space-between; gap:10px}
+.by-warehouse .warehouse-title > div:first-child,.warehouse-caption {color:var(--muted); font:var(--small)}
+.by-warehouse .warehouse-title > div + div {font:var(--td-font-title-medium); margin-top:6px; align-items:baseline}
+.by-warehouse [data-out] {font:var(--td-font-headline-small)}
+.warehouse-caption {padding:14px 16px 2px}
+.by-warehouse [data-in] {margin:0 16px; padding:12px 0}
+.by-warehouse [data-in] + [data-in] {border-top:1px dashed var(--rule)}
+.by-warehouse section:hover .warehouse-title {background:transparent}
+
+/* 04. The scale is shared across all sources. One unit always occupies one track. */
+.distribution-bars section {padding:16px 12px 20px; border-top:1px solid var(--rule)}
+.bar-origin,.bar-total,.bar-track [data-in] {display:flex; align-items:center; gap:10px}
+.bar-origin {margin-bottom:10px; font:var(--td-font-title-medium)}
+.bar-origin > :first-child,.bar-total,.bar-track [data-in] > :last-child {font:var(--td-font-body-medium); color:var(--muted); flex:none}
+.bar-total {margin-left:auto}
+.bar-track {display:grid; grid-template-columns:repeat(var(--quantity),minmax(0,1fr)); gap:6px}
+.bar-track [data-in] {grid-column:span var(--amount); justify-content:space-between; background:var(--td-brand-color-light); padding:12px 14px; font:var(--emphasis);border-radius:var(--td-radius-default)}
+.bar-track [data-in] > :last-child {display:flex;align-items:center;gap:5px;font:var(--small)}
+.bar-track [data-amount] {color:var(--td-brand-color-active)}
+
+/* 05. Familiar merged cells with short separators only inside each group. */
+.grouped-routes col:nth-child(1),.grouped-routes col:nth-child(3) {width:32%}
+.grouped-routes col:nth-child(2),.grouped-routes col:nth-child(4) {width:18%}
+.grouped-routes thead th {white-space:nowrap}
+.grouped-routes :is(th,td) {padding-inline:16px}
+.grouped-routes .num:is([rowspan],thead th:nth-child(2)) {border-right:1px solid var(--rule);padding-right:24px}
+.grouped-routes td[rowspan] + td,.grouped-routes tr + tr td:first-child,.grouped-routes thead th:nth-child(3) {padding-left:24px}
+.grouped-routes tbody [data-amount] {font:var(--emphasis)}
+.grouped-routes tbody [data-out] {font:var(--td-font-title-medium)}
+.grouped-routes tbody td {padding-block:10px}
+
+@container (max-width:820px) {
+  .bar-track [data-in] {flex-wrap:wrap; gap:4px 8px; padding:8px 10px}
+  .flow-matrix :is(th,td) {padding-inline:4px}
+  .flow-matrix thead tr + tr th {font:var(--td-font-mark-small)}
+  .by-warehouse {gap:12px}
+}
+@container (max-width:660px) {
+  .shipment-list {--origin:36%}
+  .shipment-grid {grid-template-columns:minmax(0,1fr);padding:4px 12px}
+  .shipment-grid [data-in] + [data-in] {border-top:1px dashed var(--rule)}
+  .shipment-grid [data-in] {padding:8px 0}
+  .by-warehouse {grid-template-columns:1fr}
+  .by-warehouse .warehouse-title {min-height:0}
+  .bar-track [data-in] {flex-direction:column; align-items:start}
+  .flow-matrix {font:var(--small)}
+  .flow-matrix tr > :first-child:not(thead tr + tr > th) {padding-left:4px}
+  .grouped-routes :is(th,td,.num[rowspan]) {padding-inline:6px}
+  .grouped-routes thead th {white-space:normal}
+}

@@ -10,10 +10,11 @@ const combined = process.argv.includes('--combined')
 const issue = process.argv.includes('--issue')
 const transfer = process.argv.includes('--transfer')
 const multi = process.argv.includes('--multi-transfer')
+const options = process.argv.includes('--transfer-options')
 const complete = process.argv.includes('--complete')
 const incomingReview = process.argv.includes('--transfer-incoming')
 const confirmPreview = incomingReview || process.argv.includes('--transfer-confirm')
-const directory = confirmPreview ? '../transfer-confirm' : complete ? '../complete' : multi ? '../list-transfer-multi' : transfer ? '../list-transfer' : issue ? '../list-issue' : combined ? '../combined' : '.'
+const directory = options ? '../transfer-options' : confirmPreview ? '../transfer-confirm' : complete ? '../complete' : multi ? '../list-transfer-multi' : transfer ? '../list-transfer' : issue ? '../list-issue' : combined ? '../combined' : '.'
 const outputFile = incomingReview ? 'review/incoming.html' : flows ? 'review/flows.html' : 'review/index.html'
 const root = resolve(here, '../../..')
 const read = (file) => readFile(resolve(here, file), 'utf8')
@@ -48,12 +49,27 @@ const bundle = await build({
 const output = (Array.isArray(bundle) ? bundle[0] : bundle).output
 const css = output.find(i => i.fileName.endsWith('.css')).source
 const js = output.find(i => i.type === 'chunk').code
-const doc = '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8">'
+const head = '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8">'
   + '<meta name="viewport" content="width=device-width, initial-scale=1">'
   + '<meta http-equiv="Content-Security-Policy" content="connect-src \'none\';img-src data: blob:;font-src data:;object-src \'none\';base-uri \'none\'">'
-  + '<title>装点猫 · 商品库存 · '+(incomingReview?'确认调拨 · 按调出地点汇总':confirmPreview?'调拨明细与库存变化':complete?'完整设计稿':multi?'多地点调拨':transfer?'列表调拨':issue?'列表出库':combined?'库存管理 01 与购买变更 02':flows?'货主与仓库':'库存列表')+'</title><style>' + css.replace(/<\/style/gi,'<\\/style')
-  + '</style></head><body><div id="app"></div><script>' + js.replace(/<\/script/gi,'<\\/script')
-  + '</script></body></html>'
 await mkdir(resolve(here,directory,'review'),{recursive:true})
-await writeFile(resolve(here,directory,outputFile), doc)
-console.log('已生成独立预览 '+resolve(here,directory,outputFile), (Buffer.byteLength(doc)/1024/1024).toFixed(1)+' MB')
+if (options) {
+  // Two local review links share the same offline resources and list backdrop.
+  const dir=resolve(here,directory,'review')
+  await writeFile(resolve(dir,'options.css'),css)
+  await writeFile(resolve(dir,'options.js'),js)
+  for(const [key,title] of [['confirm','确认调拨'],['picker','添加调入地点']]) {
+    const html=head+'<title>装点猫 · '+title+
+      '</title><link rel="stylesheet" href="./options.css"></head><body data-dialog="'+key+
+      '"><div id="app"></div><script src="./options.js"></script></body></html>'
+    await writeFile(resolve(dir,key+'.html'),html)
+    console.log('已生成独立预览 '+resolve(dir,key+'.html'))
+  }
+} else {
+  const doc=head
+    + '<title>装点猫 · 商品库存 · '+(incomingReview?'确认调拨 · 按调出地点汇总':confirmPreview?'调拨明细与库存变化':complete?'完整设计稿':multi?'多地点调拨':transfer?'列表调拨':issue?'列表出库':combined?'库存管理 01 与购买变更 02':flows?'货主与仓库':'库存列表')+'</title><style>' + css.replace(/<\/style/gi,'<\\/style')
+    + '</style></head><body><div id="app"></div><script>' + js.replace(/<\/script/gi,'<\\/script')
+    + '</script></body></html>'
+  await writeFile(resolve(here,directory,outputFile), doc)
+  console.log('已生成独立预览 '+resolve(here,directory,outputFile), (Buffer.byteLength(doc)/1024/1024).toFixed(1)+' MB')
+}
