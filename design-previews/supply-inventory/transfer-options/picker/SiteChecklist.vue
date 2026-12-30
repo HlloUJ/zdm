@@ -10,22 +10,14 @@ const emit=defineEmits<{toggle:[item:Choice];edit:[item:Choice];clear:[];'update
 const types=['仓库','门店','租户','供应商'] as const
 const tabs=['全部',...types] as const
 const active=ref<typeof tabs[number]>('全部')
-const groups=computed(()=>types.map(category=>{
-  const sites=props.locations.filter(item=>item.category===category)
-  return {category,sites,items:sites.filter(item=>matches(item,props.query))}
-}))
+const groups=computed(()=>types.map(category=>({
+  category,items:props.locations.filter(item=>item.category===category && matches(item,props.query))
+})))
 const shown=computed(()=>groups.value.filter(group=>active.value==='全部'||group.category===active.value))
 const count=(tab:string)=>groups.value.reduce((n,g)=>n+(tab==='全部'||g.category===tab?g.items.length:0),0)
-const size=computed(()=>shown.value.reduce((n,g)=>n+g.sites.length,0))
 const work=ref<HTMLElement>()
 const list=ref<HTMLElement>()
 const results=ref<HTMLElement>()
-const searchHeight=ref<string>()
-// Keep the search field still during typing. A new tab sizes itself to its content.
-watch(()=>!!props.query,searching=>{
-  searchHeight.value=searching && work.value ? work.value.clientHeight+'px' : undefined
-})
-watch(active,()=>{searchHeight.value=undefined})
 watch([active,()=>props.query],()=>{
   if(results.value) results.value.scrollTop=0
 })
@@ -46,7 +38,7 @@ async function moveTab(event:KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="work" class="target-work site-checklist" :data-compact="size<=2 || undefined" :style="{height:searchHeight}">
+  <div ref="work" class="target-work site-checklist">
     <div class="site-catalog">
       <div class="site-toolbar">
         <div class="site-tabs" role="tablist" aria-label="调入地点分类" @keydown="moveTab">

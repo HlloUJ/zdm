@@ -174,6 +174,7 @@ async function bounds(width,height){
   const metrics=await sizes()
   const [w,h,y,x,,overflow]=metrics
   const inset=width>991?48:16
+  assert.deepEqual([w,h],[Math.min(1476,width-2*inset),Math.min(764,height-96)],'弹框仅在窗口不足时缩小')
   assert.ok(y>=48 && x>=inset && !overflow && w<=width-2*inset && h<=height-96, width+' × '+height+' '+metrics)
   const fits=await form.evaluate(dialog=>{
     const rect=node=>node.getBoundingClientRect()
@@ -198,7 +199,33 @@ async function checkTiles(columns){
   }))
   assert.ok(cards.length)
   assert.equal(cards.filter(card=>card[1]===cards[0][1]).length,columns)
-  assert.ok(cards.every(([, ,width,height,border])=>width===244 && height===116 && border==='1px'),JSON.stringify(cards))
+  assert.ok(cards.every(([, ,width,height,border])=>width===256 && height===116 && border==='1px'),JSON.stringify(cards))
+}
+
+async function checkCatalogLayout(){
+  const layout=await form.locator('.site-catalog').evaluate(catalog=>{
+    const target=selector=>catalog.querySelector(selector)
+    const box=selector=>target(selector).getBoundingClientRect()
+    const tabs=box('.t-tabs__nav-item-wrapper')
+    const last=catalog.querySelectorAll('[data-site]')[3].getBoundingClientRect()
+    const address=target('.option-address')
+    const range=document.createRange()
+    range.selectNodeContents(address)
+    const title=getComputedStyle(target('.option-site'))
+    return {
+      edges:[box('[data-site]').left-tabs.left,last.right-box('.site-search .t-input').right],
+      border:getComputedStyle(catalog).borderWidth,
+      tabLine:getComputedStyle(target('.t-tabs__nav-container'),'::after').display,
+      searchLine:getComputedStyle(target('.site-search')).borderBottomWidth,
+      name:[title.fontSize,title.fontWeight,title.whiteSpace,title.overflowWrap],
+      fullLine:range.getClientRects()[0].width>=address.clientWidth*0.85,
+      units:[...address.querySelectorAll('.address-unit')].map(el=>[el.textContent,el.clientHeight]),
+    }
+  })
+  assert.deepEqual(layout,{
+    edges:[0,0],border:'0px',tabLine:'none',searchLine:'0px',
+    name:['12px','600','normal','anywhere'],fullLine:true,units:[['A 区',20],['8 号库',20]],
+  })
 }
 
 async function checkTileFeedback(){
@@ -231,6 +258,7 @@ async function checklist(){
   await form.locator('.site-checklist').waitFor()
   const initial=await bounds(1745,860)
   await checkTiles(4)
+  await checkCatalogLayout()
   await checkTileFeedback()
   assert.equal(await selected.count(),0)
   assert.deepEqual(await form.locator('[role="tab"]').evaluateAll(tabs=>tabs.map(el=>el.firstChild.textContent.trim())),
@@ -243,14 +271,15 @@ async function checklist(){
     assert.equal(await tab(type).getAttribute('aria-selected'),'true')
     assert.equal(await form.locator('[data-site]').count(),n)
     await checkTiles(Math.min(n,4))
+    assert.deepEqual((await sizes()).slice(0,4),initial.slice(0,4))
     const record=site(form,siteName)
     await record.click()
     assert.equal(await selected.last().locator('.picked-address').innerText(),await record.locator('.option-address').innerText())
   }
   await tab('仓库').click()
-  const small=await bounds(1745,860)
+  const warehouse=await bounds(1745,860)
   await checkTiles(2)
-  assert.ok(small[0]<initial[0] && small[1]<initial[1],initial+' / '+small)
+  assert.deepEqual(warehouse.slice(0,4),initial.slice(0,4))
   assert.equal(await selected.count(),3)
   assert.equal(await form.locator('[data-site]').count(),2)
   assert.equal(await form.locator('.edit-site-address').count(),0)
@@ -331,8 +360,12 @@ async function checklist(){
   assert.equal(await addressDialog.count(),0)
   await tab('全部').click()
   const search=form.locator('.site-search input')
+  await search.fill('无匹配地点')
+  await form.getByText('未找到匹配的调入地点',{exact:true}).waitFor()
+  assert.deepEqual((await sizes()).slice(0,4),initial.slice(0,4))
   await search.fill('海星路')
   await checkTiles(1)
+  assert.deepEqual((await sizes()).slice(0,4),initial.slice(0,4))
   assert.equal(await form.locator('[data-site]').count(),1)
   assert.equal(await pending.locator('.option-address').innerText(),revised)
   await search.fill('')
@@ -341,6 +374,7 @@ async function checklist(){
   await tab('仓库').press('Home')
   assert.equal(await tab('全部').getAttribute('aria-selected'),'true')
   for(const name of ['厦门周转仓','泉州旗舰店','厦门湖里店','晋江万达店','南安成品仓','水头成品库']) await site(form,name).click()
+  assert.deepEqual((await sizes()).slice(0,4),initial.slice(0,4))
   for(const [w,h] of [[1440,900],[1366,768],[1184,808],[1024,680],[820,680],[680,710]]){
     await bounds(w,h)
     if(w>=1366) {
@@ -354,7 +388,7 @@ async function checklist(){
   await button(form,'确认添加').click()
   await form.waitFor({state:'hidden'})
   await page.getByText('已添加 7 处调入地点',{exact:true}).waitFor()
-  console.log('05 四列固定尺寸、细边框悬停点选、跨分类保留、手填地址铅笔编辑与取消、两栏同步与搜索、键盘操作、7 处添加及弹框尺寸通过',initial.slice(0,2),small.slice(0,2))
+  console.log('05 固定弹框、四列边缘对齐、名称字号和地址换行、悬停点选、手填地址编辑与取消、跨分类搜索、键盘操作和 7 处添加通过',initial.slice(0,2),warehouse.slice(0,2))
 }
 
 async function manualAddress(){

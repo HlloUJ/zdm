@@ -67,7 +67,7 @@ const choices=computed(()=>{
 const filtered=computed(()=>choices.value.filter(item=>(!only.value || ids.value.has(item.id)) && matches(item,query.value)))
 const width=computed(()=>{
   if(!checklist.value) return 'min('+(manual.value?656:plan.value.width)+'px, 94vw)'
-  return 'min(var(--picker-span, '+plan.value.width+'px), var(--picker-max))'
+  return 'min('+plan.value.width+'px, var(--picker-max))'
 })
 const sections=computed(()=>categories.map(category=>({
   category, items:filtered.value.filter(item=>item.category===category),
