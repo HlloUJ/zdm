@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { checkGroups, exampleGroups, transitGroups, exchangeGroups } from '../transfer-confirm/checkGroups.mjs'
 
 // Only the offline composition is opened. All requests to real services are blocked.
 const output = new URL('review/', import.meta.url)
@@ -44,9 +45,7 @@ const receipt = el('.receipt-dialog:visible')
 const issue = el('.list-issue-dialog:visible')
 const transfer = el('.allocation-dialog:visible')
 const review = el('.zdm-admin-confirm-dialog:visible').filter({ has: el('[data-review]') })
-const receiver = name => review.locator('tbody[data-receiver="'+name+'"]')
-const reviewHeaders = ['调入地点','调出地点','购买状态 / 供货方','调出数量','调入地库存变化']
-const flow = name => receiver(name).locator('.stock-flow b').allInnerTexts()
+const sourceGroup = name => review.locator('tbody[data-source="'+name+'"]')
 const change = el('.purchase-dialog:visible')
 const actions = id => el('[data-actions="' + id + '"]')
 const click = (root, name) => root.getByText(name, {exact:true}).click()
@@ -75,26 +74,31 @@ async function shot(name) {
 }
 async function checkStorage(root,supplier,site,layout='stack') {
   const fields=root.locator('.alloc-storage')
-  assert.deepEqual(await fields.locator(':scope > .alloc-sub, .storage-supplier > span:first-child, .storage-site').allInnerTexts(),
-    ['供应商',supplier,'货物存放地',site])
-  const visual=await fields.evaluate(group=>{
-    const [label,owner,place,name]=group.children
+  const inline=layout==='inline'
+  assert.deepEqual(await fields.locator(':scope > span').allInnerTexts(),
+    inline ? ['供应商',supplier,'货物存放地',site] : [site,supplier])
+  const visual=await fields.evaluate((group,inline)=>{
+    const name=group.querySelector('.storage-site')
+    const owner=group.querySelector('.storage-supplier')
     const rect=node=>node.getBoundingClientRect()
-    const secondary=getComputedStyle(name)
-    const below=(caption,value)=>rect(value).top>=rect(caption).bottom && Math.abs(rect(value).left-rect(caption).left)<1
+    const place=getComputedStyle(name), organisation=getComputedStyle(owner)
     const beside=(caption,value)=>rect(value).left>rect(caption).right && rect(value).top<rect(caption).bottom
     return {
-      stacked:below(label,owner) && below(place,name) && rect(place).top>rect(owner).bottom,
-      inline:beside(label,owner) && beside(place,name) && rect(place).top>=rect(owner).bottom-1,
-      fullLine:rect(name).height<=parseFloat(secondary.lineHeight)+1 && rect(owner).height<=parseFloat(getComputedStyle(owner).lineHeight)+1,
+      position:inline
+        ? beside(group.children[0],owner) && beside(group.children[2],name) && rect(name).top>=rect(owner).bottom-1
+        : rect(owner).top>=rect(name).bottom,
       aligned:Math.abs(rect(owner).left-rect(name).left)<1,
-      primaryColor:secondary.color===getComputedStyle(owner).color && secondary.color!==getComputedStyle(place).color,
-      secondary:secondary.fontSize===getComputedStyle(label).fontSize &&
-        parseFloat(secondary.fontSize)<parseFloat(getComputedStyle(owner).fontSize),
+      colors:inline
+        ? place.color===organisation.color && place.color!==getComputedStyle(group.firstChild).color
+        : place.color===getComputedStyle(group).color && place.color!==organisation.color,
+      sizes:inline
+        ? parseFloat(place.fontSize)<parseFloat(organisation.fontSize)
+        : parseFloat(place.fontSize)>parseFloat(organisation.fontSize),
+      fullLine:rect(name).height<=parseFloat(place.lineHeight)+1 && rect(owner).height<=parseFloat(organisation.lineHeight)+1,
       fits:[group,...group.children].every(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1),
     }
-  })
-  assert.deepEqual(visual,{stacked:layout==='stack',inline:layout==='inline',fullLine:true,aligned:true,primaryColor:true,secondary:true,fits:true})
+  },inline)
+  assert.deepEqual(visual,{position:true,aligned:true,colors:true,sizes:true,fullLine:true,fits:true})
 }
 
 async function add(site,supplier) {
@@ -150,16 +154,13 @@ async function supplierLocations() {
   await newest.first().fill('1')
   await submit(transfer,'调拨')
   await review.waitFor()
-  assert.deepEqual(await flow(factory),['25','+1','26','−1','25'])
-  assert.deepEqual(await flow(supplier+' · '+other),['0','+1','1','0','1'])
+  await checkGroups(review,[[home,1,[[factory,1]]],[factory,1,[[supplier+' · '+other,1]]]])
   for (const width of [1024,1745]) {
     await page.setViewportSize({width,height:860})
     await ready()
-    await checkStorage(receiver(factory).locator('th'),supplier,factory)
-    await checkStorage(receiver(supplier+' · '+other).locator('th'),supplier,other)
-    await checkStorage(review.locator('tr[data-source="'+factory+'"] td:first-of-type'),supplier,factory)
-    assert.equal(await receiver(factory).locator('.alloc-review-address').innerText(),address)
-    assert.equal(await receiver(factory).locator('.alloc-blue').innerText(),'+1')
+    await checkStorage(sourceGroup(home).locator('.receiver'),supplier,factory)
+    await checkStorage(sourceGroup(factory).locator('.receiver'),supplier,other)
+    await checkStorage(sourceGroup(factory).locator('th'),supplier,factory)
     assert.ok(await review.locator('.alloc-review-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
   }
   await shot('confirm-supplier')
@@ -168,7 +169,16 @@ async function supplierLocations() {
   await transfer.locator('[data-origin="'+factory+'"]').click()
   await checkStorage(title,supplier,factory)
   assert.equal(await transfer.locator('[data-origin]').count(),4)
-  console.log('调出详情和确认表上下排版，调入卡片左右排版，存放地全名用黑色次级字号，同一供应商的不同仓库独立计数')
+  console.log('调出详情和确认表均突出存放地，供应商在下方，调入卡片保留左右排版，同一供应商不同仓库独立计数')
+
+  await open('#finished/transfer',1745,860)
+  await transfer.locator('[data-origin="'+factory+'"]').click()
+  await add('泉州旗舰店')
+  await newest.first().fill('1')
+  await newest.last().fill('1')
+  await submit(transfer,'调拨')
+  await checkGroups(review,[[factory,2,[['泉州旗舰店',2]]]])
+  await shot('confirm-single')
 }
 
 async function checkErrorButtons() {
@@ -280,12 +290,7 @@ async function integrated() {
   await submit(transfer,'调拨')
   await review.waitFor()
   assert.deepEqual(await numbers(review.locator('.sums b,.sums strong')), [2,2,5])
-  assert.equal(await review.locator('.incoming-review tbody[data-receiver]').count(),2)
-  assert.equal(await review.locator('.purchase-part:visible').count(),4)
-  assert.deepEqual(await receiver(warehouse).locator('.route-amount').allInnerTexts(),['2','2'])
-  assert.deepEqual(await receiver(warehouse).locator('.part-amount').allInnerTexts(),['1','1'])
-  assert.deepEqual(await flow(warehouse),['0','+4','4','0','4'])
-  assert.deepEqual(await flow(store),['0','+1','1','0','1'])
+  await checkGroups(review,[[home,3,[[warehouse,2],[store,1]]],[factory,2,[[warehouse,2]]]])
   assert.doesNotMatch(await review.innerText(),/备注|分车装运|分开清点/)
   await close(review,'确认调拨')
   assert.deepEqual(await totals(table), [36,5,31])
@@ -334,7 +339,7 @@ async function integrated() {
   await newest.first().fill('2')
   await submit(transfer,'调拨')
   await review.waitFor()
-  assert.deepEqual(await flow(warehouse),['0','+2','2','0','2'])
+  await checkGroups(review,[[home,2,[[warehouse,2]]]])
   assert.equal(await review.locator('.sums > span').last().innerText(),'合计调拨 2')
   await close(review,'确认调拨')
   assert.deepEqual(await totals(base),[79,12,67])
@@ -398,33 +403,22 @@ async function views() {
   await review.waitFor()
   await ready()
   assert.deepEqual(await numbers(review.locator('.sums b,.sums strong')),[2,3,5])
-  assert.deepEqual(await flow(warehouse),['6','+2','8','−2','6'])
+  await checkGroups(review,transitGroups)
   await close(review,'取消')
   assert.equal(await newest.first().inputValue(),'1')
 
   await open('?sample=confirm-origin#finished/transfer-mixed',1440,808)
   await review.waitFor()
-  assert.deepEqual(await flow(warehouse),['6','+2','8','−2','6'])
+  await checkGroups(review,transitGroups)
 
   await open('?sample=confirm-incoming#finished/transfer-mixed',1425,860)
   await review.waitFor()
   await ready()
-  assert.equal(await review.locator('table').count(),1)
+  await checkGroups(review,exampleGroups)
   assert.deepEqual(await review.locator('.sums > span').allInnerTexts(),['调出 3 处','调入 4 处','合计调拨 26'])
-  assert.deepEqual(await review.locator('thead th').allInnerTexts(),reviewHeaders)
-  assert.deepEqual(await flow(warehouse),['0','+10','10','0','10'])
-  assert.deepEqual(await flow('泉州旗舰店'),['2','+1','3','−2','1'])
-  assert.deepEqual(await flow(home),['8','+14','22','−5','17'])
-  assert.equal(await review.locator('td.balance [data-after]').count(),4)
-  assert.equal(await review.locator('tbody button').count(),0)
-  assert.deepEqual(await review.locator('.alloc-review-origin .alloc-blue').allInnerTexts(),['+10','+1','+1','+14'])
-  assert.deepEqual(await review.locator('td.balance .stock-flow').first().locator('span').evaluateAll(
-    labels=>labels.map(label=>label.firstChild.textContent)),['原库存','调入','调入后','调出','最终库存'])
   await compare(review,'../transfer-confirm/review/incoming.png',24)
   await shot('confirm')
-  assert.deepEqual(await review.locator('.route-amount:visible').allInnerTexts(),['3','7','1','1','2','12'])
-  assert.deepEqual(await review.locator('.part-amount:visible').allInnerTexts(),['2','5','2','10'])
-  const group = receiver(warehouse)
+  const group = sourceGroup(home)
   await group.locator('.route-amount').last().hover()
   assert.ok(await group.locator('th,td').evaluateAll(cells =>
     cells.length > 1 && cells.every(cell => getComputedStyle(cell).backgroundColor === 'rgb(238, 238, 238)')))
@@ -435,7 +429,10 @@ async function views() {
   const frame = await review.boundingBox()
   assert.equal(frame.y,48)
   assert.equal(frame.height,680-96)
-  assert.equal(await review.locator('.purchase-part').count(),15)
+  await checkGroups(review)
+  assert.deepEqual(await numbers(review.locator('.sums b,.sums strong')),[3,7,20])
+  assert.deepEqual(await numbers(review.locator('tbody .source-amount')),[6,2,12])
+  assert.equal(await review.locator('tbody tr[data-receiver]').count(),14)
   assert.ok(await area.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
   assert.equal(await review.locator('.t-pagination').count(),0)
   assert.ok(await area.evaluate(e=>getComputedStyle(e).scrollbarWidth==='none' && e.scrollHeight>e.clientHeight))
@@ -493,15 +490,7 @@ async function singleDestination() {
 // An equal exchange changes neither site's closing stock, even though both receive one item.
 async function checkEqualExchange() {
   const flagship = '泉州旗舰店'
-  const exchangeRows = async () => {
-    assert.deepEqual(await review.locator('thead th').allInnerTexts(),reviewHeaders)
-    assert.deepEqual(await review.locator('.alloc-review-origin span:first-child').allInnerTexts(),[flagship,home])
-    assert.deepEqual(await review.locator('td.balance .received b').allInnerTexts(),['3','9'])
-    assert.deepEqual(await flow(flagship),['2','+1','3','−1','2'])
-    assert.deepEqual(await flow(home),['8','+1','9','−1','8'])
-    assert.deepEqual(await review.locator('tr[data-source]').evaluateAll(rows=>rows.map(r=>r.dataset.source)),[home,flagship])
-    assert.deepEqual(await review.locator('.route-amount:visible').allInnerTexts(),['1','1'])
-  }
+  const exchangeRows = () => checkGroups(review,exchangeGroups)
   await open('?sample=confirm-exchange#finished/transfer-mixed',1745,860)
   await exchangeRows()
   await open('#finished/transfer',1745,860)
@@ -539,14 +528,7 @@ async function checkAvailableTransfer() {
   await review.waitFor()
   assert.deepEqual(await numbers(review.locator('.sums b,.sums strong')),[2,4,8])
   assert.equal(await review.locator('.sums > span').last().innerText(),'合计调拨 8')
-  assert.deepEqual(await review.locator('.alloc-blue').allInnerTexts(),['+1','+2','+3','+2'])
-  assert.deepEqual(await review.locator('td.balance .received b').allInnerTexts(),['1','4','3','10'])
-  assert.deepEqual(await flow(warehouse),['0','+1','1','0','1'])
-  assert.deepEqual(await flow(flagship),['2','+2','4','−2','2'])
-  assert.deepEqual(await flow(store),['0','+3','3','0','3'])
-  assert.deepEqual(await flow(home),['8','+2','10','−6','4'])
-  assert.deepEqual(await review.locator('.route-amount:visible').allInnerTexts(),['1','2','3','2'])
-  assert.doesNotMatch(await review.locator('table').innerText(),/张/)
+  await checkGroups(review,[[home,6,[[warehouse,1],[flagship,2],[store,3]]],[flagship,2,[[home,2]]]])
   await shot('confirm-available')
   await close(review,'确认调拨')
   await click(actions(table),'调拨')

@@ -51,7 +51,7 @@ const js = output.find(i => i.type === 'chunk').code
 const doc = '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8">'
   + '<meta name="viewport" content="width=device-width, initial-scale=1">'
   + '<meta http-equiv="Content-Security-Policy" content="connect-src \'none\';img-src data: blob:;font-src data:;object-src \'none\';base-uri \'none\'">'
-  + '<title>装点猫 · 商品库存 · '+(incomingReview?'确认调拨 · 按调入地点汇总':confirmPreview?'调拨明细与库存变化':complete?'完整设计稿':multi?'多地点调拨':transfer?'列表调拨':issue?'列表出库':combined?'库存管理 01 与购买变更 02':flows?'货主与仓库':'库存列表')+'</title><style>' + css.replace(/<\/style/gi,'<\\/style')
+  + '<title>装点猫 · 商品库存 · '+(incomingReview?'确认调拨 · 按调出地点汇总':confirmPreview?'调拨明细与库存变化':complete?'完整设计稿':multi?'多地点调拨':transfer?'列表调拨':issue?'列表出库':combined?'库存管理 01 与购买变更 02':flows?'货主与仓库':'库存列表')+'</title><style>' + css.replace(/<\/style/gi,'<\\/style')
   + '</style></head><body><div id="app"></div><script>' + js.replace(/<\/script/gi,'<\\/script')
   + '</script></body></html>'
 await mkdir(resolve(here,directory,'review'),{recursive:true})
