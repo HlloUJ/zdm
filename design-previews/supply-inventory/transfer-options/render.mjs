@@ -99,6 +99,7 @@ async function checkConfirm(root,id){
   assert.notEqual(colors[0],colors[1])
   assert.equal(colors[1],colors[2])
 }
+const pickerConfirmation=id=>id==='05'?'确认选择':'确认添加'
 async function checkPicker(root,id){
   const groups=id==='05' ? [['平台仓库',2],['合伙人门店',6],['内部供应商',2],['外部供应商',6]] : [['仓库',1],['门店',2],['供应商',6],['租户',8]]
   assert.equal(await root.locator('[data-site]').count(),id==='05'?16:17)
@@ -133,9 +134,9 @@ async function checkPicker(root,id){
     await root.getByText('显示全部',{exact:true}).click()
   }
   await root.getByText('清空',{exact:true}).click()
-  assert.ok(await button(root,'确认添加').isDisabled())
+  assert.ok(await button(root,pickerConfirmation(id)).isDisabled())
   for(const label of ['厦门周转仓','泉州旗舰店','水头成品库','晋江万达店']) await site(root,label).click()
-  assert.ok(await button(root,'确认添加').isEnabled())
+  assert.ok(await button(root,pickerConfirmation(id)).isEnabled())
   if(id==='05') {
     assert.equal(await root.getByText('其他地址',{exact:true}).count(),0)
     assert.equal(await root.locator('.target-from,.target-top,.t-checkbox,input[type="checkbox"]').count(),0)
@@ -325,7 +326,7 @@ async function checklist(){
   assert.equal(await withoutAddress.locator('.option-address').innerText(),'暂未登记地址')
   assert.equal(await toggle.getAttribute('aria-haspopup'),null)
   assert.doesNotMatch(await form.innerText(),/补充详细地址|修改详细地址/)
-  assert.ok(await button(form,'确认添加').isDisabled())
+  assert.ok(await button(form,'确认选择').isDisabled())
   const additions=['厦门湖里店','晋江配件库','厦门集美店','洛江配件库']
   for(const name of additions) await site(form,name).click()
   // Restore the top of the catalog after the last row scrolls into the automation's focus area.
@@ -364,7 +365,7 @@ async function checklist(){
   await form.getByText('清空',{exact:true}).click()
   await toggle.press('Space')
   assert.deepEqual(await order(),[missing])
-  assert.ok(await button(form,'确认添加').isEnabled())
+  assert.ok(await button(form,'确认选择').isEnabled())
   await ready()
   await captureDialog(form,'picker-05-source')
   await tab('全部').click()
@@ -412,7 +413,7 @@ async function checklist(){
     assert.equal(await selected.count(),7)
     assert.ok(await form.locator('.picked-list').evaluate(node=>node.clientHeight>0 && node.scrollHeight>node.clientHeight))
   }
-  await button(form,'确认添加').click()
+  await button(form,'确认选择').click()
   await form.waitFor({state:'hidden'})
   await page.getByText('已添加 7 处调入地点',{exact:true}).waitFor()
   console.log('05 固定弹框、四列对齐、地址右边距、已选倒序、重选置顶与滚动、悬停点选、未登记地址直接选择与移除、跨分类搜索、键盘操作和 7 处添加通过',initial.slice(0,2),warehouse.slice(0,2))
@@ -447,7 +448,7 @@ try {
       await ready()
       const compact=await sizes()
       assert.ok(compact[2]>=47 && compact[3]>=29 && compact[5]<=1,name+id+' '+compact)
-      const main=name==='confirm'?'确认调拨':'确认添加'
+      const main=name==='confirm'?'确认调拨':pickerConfirmation(id)
       await button(modal,main).click()
       await modal.waitFor({state:'hidden'})
       await page.getByText(name==='confirm'?'已模拟确认调拨，合计 10':'已添加 4 处调入地点',{exact:true}).waitFor()

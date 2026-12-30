@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { AdminFormDialog } from '@/components/foundation'
-import { formConfirmation, operationConfirmation } from '@/components/foundation/actions/confirmation'
+import { operationConfirmation } from '@/components/foundation/actions/confirmation'
 import type { useDraft } from '../../list-transfer-multi/draft'
 import type { ReceiptPickerScope } from '../../receipt-split/registry'
 import type { Destination } from '../../simple/receive'
@@ -16,7 +16,7 @@ const emit=defineEmits<{close:[addedId?:number]; add:[destinations:Destination[]
 const picked=defineModel<Choice[]>('picked',{default:()=>[]})
 const query=defineModel<string>('query',{default:''})
 const placeLabel=props.receipt?'入库地点':'调入地点'
-const action=props.receipt?formConfirmation('create'):operationConfirmation('添加')
+const action=operationConfirmation('选择')
 const width='min('+checklistPlan.width+'px, var(--picker-max))'
 
 // Both actions use the same source records. Only the exclusions differ.
@@ -50,7 +50,7 @@ function confirm(){
 
 <template>
   <AdminFormDialog visible :header="receipt?'选择存储地点':'选择调入地点'" :data="{query}" form-layout="custom"
-    :confirmation="action" :confirm-function="receipt?'create':'submit'" :confirm-btn="{disabled:!picked.length}"
+    :confirmation="action" confirm-function="submit" :confirm-btn="{disabled:!picked.length}"
     dialog-class-name="target-dialog" :width="width" close-on-overlay-click @close="emit('close')" @confirm="confirm">
     <section class="target-picker" :data-plan="checklistPlan.id">
       <SiteChecklist :place-label="placeLabel" :locations="choices" :picked="picked" :selected="ids"

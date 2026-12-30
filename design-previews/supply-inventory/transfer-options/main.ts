@@ -13,7 +13,7 @@ import { picker } from './plans'
 if (new URLSearchParams(location.search).has('plan')) {
   // Reuse the list as a backdrop. Never register these components in the complete preview.
   history.replaceState(null, '', '#finished/transfer')
-  Object.assign(buttons.confirmationActions, { 添加:'添加' })
+  Object.assign(buttons.confirmationActions, { 添加:'添加', 选择:'选择' })
   createCombinedInventory().provide(listIssueKey,IssueDialog).provide(listTransferKey,picker ? ComparisonPicker : Confirmation).mount('#app')
 } else {
   stockPreview(Compare).mount('#app')
