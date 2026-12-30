@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { Tabs as TTabs, TabPanel as TTabPanel } from 'tdesign-vue-next'
-import { CloseIcon } from 'tdesign-icons-vue-next'
+import { CloseIcon, SearchIcon } from 'tdesign-icons-vue-next'
 import { matches, type Choice } from './directory'
-import LocationOption from './LocationOption.vue'
 
 const props=defineProps<{locations:Choice[]; picked:Choice[]; selected:Set<string>; query:string}>()
-const emit=defineEmits<{toggle:[item:Choice];clear:[];clearQuery:[]}>()
+const emit=defineEmits<{toggle:[item:Choice];clear:[];'update:query':[value:string]}>()
 const types=['仓库','门店','租户','供应商'] as const
 const tabs=['全部',...types] as const
 const active=ref<typeof tabs[number]>('全部')
@@ -48,27 +47,42 @@ async function moveTab(event:KeyboardEvent) {
 <template>
   <div ref="work" class="target-work site-checklist" :data-compact="size<=2 || undefined" :style="{height:searchHeight}">
     <div class="site-catalog">
-      <div class="site-tabs" role="tablist" aria-label="调入地点分类" @keydown="moveTab">
-        <TTabs v-model="active">
-          <TTabPanel v-for="tab in tabs" :key="tab" :value="tab">
-            <template #label>
-              <span role="tab" :aria-selected="active===tab" :tabindex="active===tab?0:-1" aria-controls="site-results">
-                {{tab}}<span aria-hidden="true">{{count(tab)}}</span>
-              </span>
-            </template>
-          </TTabPanel>
-        </TTabs>
+      <div class="site-toolbar">
+        <div class="site-tabs" role="tablist" aria-label="调入地点分类" @keydown="moveTab">
+          <TTabs v-model="active">
+            <TTabPanel v-for="tab in tabs" :key="tab" :value="tab">
+              <template #label>
+                <span role="tab" :aria-selected="active===tab" :tabindex="active===tab?0:-1" aria-controls="site-results">
+                  {{tab}}<span aria-hidden="true">{{count(tab)}}</span>
+                </span>
+              </template>
+            </TTabPanel>
+          </TTabs>
+        </div>
+        <div class="site-search" @keydown.enter.prevent>
+          <t-input :value="query" clearable aria-label="搜索调入地点" placeholder="请输入地点名称/供应商/租户/地址"
+            @change="emit('update:query',String($event ?? ''))">
+            <template #prefix-icon><SearchIcon/></template>
+          </t-input>
+        </div>
       </div>
       <div id="site-results" class="target-scroll" role="tabpanel" ref="results" :aria-label="active">
         <div v-if="count(active)" class="catalog-items">
           <div v-for="group in shown" :key="group.category" :data-section="group.category">
-            <LocationOption v-for="item in group.items" :key="item.id" :item="item" :checked="selected.has(item.id)"
-              address :show-category="active==='全部'" @toggle="emit('toggle',item)"/>
+            <button v-for="item in group.items" :key="item.id" type="button" class="target-option"
+              :data-site="item.target.site" :data-owner="item.owner" :aria-pressed="selected.has(item.id)"
+              :aria-haspopup="item.target.address?.trim()?undefined:'dialog'" @click="emit('toggle',item)">
+              <span class="option-site">{{item.target.site}}</span>
+              <span v-if="active==='全部'" class="option-category">{{item.category}}</span>
+              <span v-if="item.owner" class="option-unit">{{item.owner}}</span>
+              <span v-if="item.target.address?.trim()" class="option-address">{{item.target.address}}</span>
+              <span v-else class="option-address needs-address">点击补充详细地址</span>
+            </button>
           </div>
         </div>
         <div v-else class="target-empty">
           <span>{{query?'未找到匹配的调入地点':'暂无可选的调入地点'}}</span>
-          <t-link v-if="query || active!=='全部'" theme="primary" href="#" @click.prevent="active='全部';emit('clearQuery')">显示全部</t-link>
+          <t-link v-if="query || active!=='全部'" theme="primary" href="#" @click.prevent="active='全部';emit('update:query','')">显示全部</t-link>
         </div>
       </div>
     </div>

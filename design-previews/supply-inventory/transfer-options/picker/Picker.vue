@@ -67,7 +67,7 @@ const choices=computed(()=>{
 const filtered=computed(()=>choices.value.filter(item=>(!only.value || ids.value.has(item.id)) && matches(item,query.value)))
 const width=computed(()=>{
   if(!checklist.value) return 'min('+(manual.value?656:plan.value.width)+'px, 94vw)'
-  return manual.value ? 'min(656px, var(--picker-max))' : 'min(var(--picker-span, '+plan.value.width+'px), var(--picker-max))'
+  return 'min(var(--picker-span, '+plan.value.width+'px), var(--picker-max))'
 })
 const sections=computed(()=>categories.map(category=>({
   category, items:filtered.value.filter(item=>item.category===category),
@@ -107,7 +107,10 @@ watch([plan,query,only,manual],async()=>{
   followScroll()
 },{immediate:true})
 watch(plan,next=>{
-  if(next.id==='05') only.value=false
+  if(next.id==='05') {
+    only.value=false
+    manual.value=false
+  }
   pending.value=undefined
 })
 function keepAddress(address:string) {
@@ -146,7 +149,7 @@ function confirm(){
     dialog-class-name="target-dialog" :width="width" :close-on-esc-keydown="!pending"
     :close-on-overlay-click="!pending" @close="!pending && emit('close')" @confirm="confirm">
     <section class="target-picker" :data-plan="plan.id">
-      <div class="target-top" @keydown.enter="preventSearchSubmit">
+      <div v-if="!checklist" class="target-top" @keydown.enter="preventSearchSubmit">
         <div class="target-from">调出位置 <strong>{{from}}</strong></div>
         <t-input v-if="!manual" v-model="query" clearable aria-label="搜索调入地点"
           placeholder="请输入地点名称/供应商/租户/地址">
@@ -173,7 +176,7 @@ function confirm(){
 
       <template v-else>
         <SiteChecklist v-if="checklist" :locations="choices" :picked="picked" :selected="ids"
-          :query="query" @clear-query="query=''" @toggle="toggle" @clear="clear"/>
+          v-model:query="query" @toggle="toggle" @clear="clear"/>
         <div v-else class="target-work" ref="workspace" :style="{height:searchHeight}">
           <nav v-if="plan.id==='04' && filtered.length" class="target-index" aria-label="定位分类">
             <t-button v-for="s in sections" :key="s.category" variant="text" :aria-current="active===s.category?'location':undefined"
