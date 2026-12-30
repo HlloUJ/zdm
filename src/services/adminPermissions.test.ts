@@ -27,20 +27,21 @@ describe('admin menu permissions', () => {
     const list = '/supplier-management';
     const types = '/supplier-supply-type-management';
     const listView = 'admin.supplier-management.view';
-    const typeView = 'supply-chain.supplier-supply-type-management.view';
+    const manageTypes = 'supply-chain.supplier-supply-type-management.manage';
     expect(routePermissionPrefixMap[list]).toBe('admin.supplier-management');
     expect(routePermissionPrefixMap[types]).toBe('supply-chain.supplier-supply-type-management');
-    for (const permissions of [[], [listView], [typeView], [listView, typeView]]) {
+    for (const permissions of [[], [listView], [manageTypes], [listView, manageTypes],
+      [listView, 'supply-chain.supplier-supply-type-management.view']]) {
       const user = { ...createUser(permissions), clientCode: 'supply-chain' as const };
       const routes = menuEntriesForUser(user).flatMap((entry) =>
         'path' in entry && [list, types].includes(entry.path) && hasMenuPermission(user, entry.permissionPrefix)
           ? [[entry.label, entry.path]] : [],
       );
-      const target = permissions.includes(listView) ? list : permissions.includes(typeView) ? types : '';
+      const target = permissions.includes(listView) ? list : permissions.includes(manageTypes) ? types : '';
       expect(routes).toEqual(target ? [['供应商管理', target]] : []);
       expect(getFirstAccessiblePath(user)).toBe(target);
       expect(hasMenuPermission(user, routePermissionPrefixMap[list])).toBe(permissions.includes(listView));
-      expect(hasMenuPermission(user, routePermissionPrefixMap[types])).toBe(permissions.includes(typeView));
+      expect(hasMenuPermission(user, routePermissionPrefixMap[types])).toBe(permissions.includes(manageTypes));
     }
   });
 
@@ -130,7 +131,7 @@ describe('super administrator identity', () => {
     expect(isSuperAdmin(user)).toBe(false);
     expect(hasPermission(user, 'admin.supplier-supply-type-management.edit')).toBe(false);
     expect(hasPermission(user, 'admin.tenant.store-level-management.edit')).toBe(true);
-    expect(hasPermission({ ...user, clientCode: 'supply-chain' }, 'supply-chain.supplier-supply-type-management.edit')).toBe(true);
+    expect(hasPermission({ ...user, clientCode: 'supply-chain' }, 'supply-chain.supplier-supply-type-management.manage')).toBe(true);
     expect(hasMenuPermission(user, 'admin.supplier-supply-type-management')).toBe(false);
   });
 
@@ -139,7 +140,7 @@ describe('super administrator identity', () => {
     expect(isSuperAdmin(user)).toBe(true);
     expect(hasPermission(user, 'admin.supplier-supply-type-management.edit')).toBe(false);
     expect(hasPermission(user, 'admin.tenant.store-level-management.edit')).toBe(true);
-    expect(hasPermission({ ...user, clientCode: 'supply-chain' }, 'supply-chain.supplier-supply-type-management.edit')).toBe(true);
+    expect(hasPermission({ ...user, clientCode: 'supply-chain' }, 'supply-chain.supplier-supply-type-management.manage')).toBe(true);
   });
 });
 

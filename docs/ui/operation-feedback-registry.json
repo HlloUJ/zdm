@@ -1617,7 +1617,7 @@
       }
     },
     "src/pages/supplier/supply-type/index.vue": {
-      "script": "ebc7ffaab574fa8809f107357bec5c8be7b9eb681376231eca1f6390e0c67995",
+      "script": "ff04b93fc8396d1548faf10df7dbeb805b179a885f60a23f4c9a200ca16a4fd7",
       "actions": {
         "cancel → closeStatusDialog": "view",
         "cancel → deleting = undefined": "view",
@@ -11515,7 +11515,7 @@
     },
     "src/pages/supplier/supply-type/index.vue": {
       "baseSha256": "879b1e12bf5b8d24b18fa7b5d226fd0025097fa73105fd80a7da7624bb3a3f78",
-      "patchCount": 20,
+      "patchCount": 26,
       "patches": [
         {
           "stage": "before-migrations",
@@ -11608,6 +11608,30 @@
         {
           "before": "const operations = useOperationPreflight();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\n",
           "after": "const operations = useOperationPreflight();\nconst { visible: canViewSuppliers, navigate: returnToSuppliers } = useSupplierNavigation();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\n"
+        },
+        {
+          "before": "          <template #toolbar>\n            <AdminListToolbar :has-actions=\"can('create')\">\n              <t-button :theme=\"buttonTheme('create')\" @click=\"openForm()\"\n",
+          "after": "          <template #toolbar>\n            <AdminListToolbar :has-actions=\"canManageTypes\">\n              <t-button :theme=\"buttonTheme('create')\" @click=\"openForm()\"\n"
+        },
+        {
+          "before": "                ><t-space size=\"medium\">\n                  <t-link v-if=\"can('edit')\" :theme=\"buttonTheme('edit')\" hover=\"color\" @click=\"openForm(row)\"\n                    >编辑</t-link\n",
+          "after": "                ><t-space size=\"medium\">\n                  <t-link v-if=\"canManageTypes\" :theme=\"buttonTheme('edit')\" hover=\"color\" @click=\"openForm(row)\"\n                    >编辑</t-link\n"
+        },
+        {
+          "before": "                  <t-link\n                    v-if=\"can('toggle-status')\"\n                    :theme=\"buttonTheme(row.status === 'enabled' ? 'disable' : 'enable')\"\n",
+          "after": "                  <t-link\n                    v-if=\"canManageTypes\"\n                    :theme=\"buttonTheme(row.status === 'enabled' ? 'disable' : 'enable')\"\n"
+        },
+        {
+          "before": "                  >\n                  <t-link v-if=\"can('delete')\" :theme=\"buttonTheme('delete')\" hover=\"color\" :disabled=\"operations.pending(`delete:${row.id}`)\"\n                    @click=\"openDelete(row)\"\n",
+          "after": "                  >\n                  <t-link v-if=\"canManageTypes\" :theme=\"buttonTheme('delete')\" hover=\"color\" :disabled=\"operations.pending(`delete:${row.id}`)\"\n                    @click=\"openDelete(row)\"\n"
+        },
+        {
+          "before": "import { getLoginUser } from '@/services/auth';\nimport { hasPermission } from '@/services/adminPermissions';\n",
+          "after": "import { getLoginUser } from '@/services/auth';\nimport { supplyTypeModule } from '@/services/supplierTypePermissions';\nimport { hasPermission } from '@/services/adminPermissions';\n"
+        },
+        {
+          "before": "const { visible: canViewSuppliers, navigate: returnToSuppliers } = useSupplierNavigation();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\nconst rows = ref<SupplierSupplyTypeRecord[]>([]);\n",
+          "after": "const { visible: canViewSuppliers, navigate: returnToSuppliers } = useSupplierNavigation();\nconst canManageTypes = computed(() => hasPermission(getLoginUser(), supplyTypeModule.permission));\nconst rows = ref<SupplierSupplyTypeRecord[]>([]);\n"
         }
       ]
     },
@@ -19172,6 +19196,12 @@
       "beforeChanges": {
         "src/components/AdminSideMenu.vue": "619be6262a5cd1e9a39d3265d529f0b979be97ee73d7c2390555c000e54cd352"
       }
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/supplier/SupplierSupplyTypeController.java",
+      "sha256": "c596429b690584241146bdc9dc03e209fc56541ab98d5fc4ab48f9951865ade5",
+      "pages": {},
+      "beforeChanges": {}
     }
   ]
 }

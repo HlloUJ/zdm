@@ -3,6 +3,7 @@ import { canonicalBatchPermission } from './batchActionPermissions';
 import { productAllViewPages, supervisedProductPages } from './productAllView';
 import { canPreviewStoreOrders } from './orderPrototypePreview';
 import { getUserFunctionAudience, isFunctionAllowedForAudience } from './functionAudience';
+import { supplyTypeModule } from './supplierTypePermissions';
 import type { LoginUser } from './auth';
 
 export interface AdminMenuItem {
@@ -35,7 +36,7 @@ export const supplierListPage = {
 };
 export const supplierTypePage = {
   path: '/supplier-supply-type-management',
-  permissionPrefix: 'supply-chain.supplier-supply-type-management',
+  permissionPrefix: supplyTypeModule.prefix,
 };
 
 export const adminMenuEntries: AdminMenuEntry[] = [
@@ -295,6 +296,7 @@ export function isPlatformSuperAdmin(user: LoginUser) {
 }
 
 export function hasMenuPermission(user: LoginUser, prefix?: string) {
+  if (prefix === supplierTypePage.permissionPrefix) return hasPermission(user, supplyTypeModule.permission);
   if (canPreviewStoreOrders(user, prefix)) return true;
   if (prefix === 'admin.permission-management.terminal-function-allocation') return isPlatformSuperAdmin(user);
   if (!prefix) return isSuperAdmin(user) || user.permissions.includes('all');

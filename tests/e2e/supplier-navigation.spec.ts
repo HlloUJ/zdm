@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { installAdminApiMocks } from './admin-api-mocks';
 
 const supplierView = 'admin.supplier-management.view';
-const typeView = 'supply-chain.supplier-supply-type-management.view';
+const typePrefix = 'supply-chain.supplier-supply-type-management';
+const manageTypes = `${typePrefix}.manage`;
 const listPath = '/supplier-management';
 const typesPath = '/supplier-supply-type-management';
 
@@ -17,7 +18,7 @@ async function useSupplierPermissions(page: Page, permissions: string[]) {
 }
 
 test('返回供应商管理保留已查条件、待查输入与页码并加载最新供货类型', async ({ page }) => {
-  await useSupplierPermissions(page, [supplierView, typeView, 'admin.supplier-management.create']);
+  await useSupplierPermissions(page, [supplierView, manageTypes, 'admin.supplier-management.create']);
   const suppliers = Array.from({ length: 12 }, (_, i) => ({
     id: i + 1, name: i === 0 ? '其他企业' : '测试企业' + i, supplyTypeIds: [1], supplyTypes: [{ id: 1, name: '大板' }],
     contactName: '李先生', contactPhone: '15900000001', status: 'enabled',
@@ -38,7 +39,9 @@ test('返回供应商管理保留已查条件、待查输入与页码并加载�
   await expect(page).toHaveURL(typesPath);
   await expect(menu.locator('[data-menu-path="/supplier-management"]')).toHaveClass(/t-is-active/);
   await expect(page.getByRole('row').filter({ hasText: '大板' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '新增', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '新增', exact: true })).toBeVisible();
+  const typeRow = page.getByRole('row').filter({ hasText: '大板' });
+  await expect(typeRow.locator('.t-link')).toHaveText(['编辑', '停用', '删除']);
   await page.route('**/api/admin/supplier-supply-types', route => route.fulfill({
     json: { code: 0, data: [{ id: 1, name: '大板', status: 'enabled' }, { id: 3, name: '新类型', status: 'enabled' }] },
   }));
@@ -61,8 +64,8 @@ test('只有供应商查看权限仍可筛选类型，原类型地址不能越�
   await expect(page.locator('.t-select-option:visible').filter({ hasText: '大板' })).toBeVisible();
 });
 
-test('仅有类型查看权时供应商管理直达原类型页，不加载供应商数据', async ({ page }) => {
-  await useSupplierPermissions(page, [typeView]);
+test('仅有供货类型管理权时供应商管理直达原类型页，不加载供应商数据', async ({ page }) => {
+  await useSupplierPermissions(page, [manageTypes]);
   const requests: string[] = [];
   page.on('request', request => {
     if (new URL(request.url()).pathname === '/api/admin/suppliers') requests.push(request.url());
@@ -75,8 +78,8 @@ test('仅有类型查看权时供应商管理直达原类型页，不加载供�
   expect(requests).toEqual([]);
 });
 
-test('两页只读时仍可从操作栏进入，浏览器返回供应商页', async ({ page }) => {
-  await useSupplierPermissions(page, [supplierView, typeView]);
+test('供货类型管理不授予供应商新增权限，浏览器可返回供应商页', async ({ page }) => {
+  await useSupplierPermissions(page, [supplierView, manageTypes]);
   await page.goto(listPath);
   await expect(page.getByRole('button', { name: '新增', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '供货类型管理', exact: true }).click();
@@ -85,8 +88,16 @@ test('两页只读时仍可从操作栏进入，浏览器返回供应商页', as
   await expect(page.getByText('装点猫大板供应商', { exact: true })).toBeVisible();
 });
 
-test('从原供货类型地址直接访问时，返回仍进入供应商管理', async ({ page }) => {
-  await useSupplierPermissions(page, [supplierView, typeView]);
+test('旧的部分类型授权不能进入管理页', async ({ page }) => {
+  await useSupplierPermissions(page, [supplierView, `${typePrefix}.view`, `${typePrefix}.create`]);
+  await page.goto(typesPath);
+  await expect(page).toHaveURL(listPath);
+  await expect(page.getByRole('button', { name: '供货类型管理' })).toHaveCount(0);
+});
+
+test('旧完整权限从原类型地址直接访问时，返回仍进入供应商管理', async ({ page }) => {
+  const legacy = ['view', 'create', 'edit', 'toggle-status', 'delete'].map((action) => `${typePrefix}.${action}`);
+  await useSupplierPermissions(page, [supplierView, ...legacy]);
   await page.goto(typesPath);
   await page.getByText('返回供应商管理', { exact: true }).click();
   await expect(page).toHaveURL(listPath);

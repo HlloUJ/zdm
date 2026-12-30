@@ -49,7 +49,7 @@
             </t-form>
           </template>
           <template #toolbar>
-            <AdminListToolbar :has-actions="can('create')">
+            <AdminListToolbar :has-actions="canManageTypes">
               <t-button :theme="buttonTheme('create')" @click="openForm()"
                 ><template #icon><t-icon name="add" /></template>新增</t-button
               >
@@ -66,17 +66,17 @@
               >
               <template #operation="{ row }"
                 ><t-space size="medium">
-                  <t-link v-if="can('edit')" :theme="buttonTheme('edit')" hover="color" @click="openForm(row)"
+                  <t-link v-if="canManageTypes" :theme="buttonTheme('edit')" hover="color" @click="openForm(row)"
                     >编辑</t-link
                   >
                   <t-link
-                    v-if="can('toggle-status')"
+                    v-if="canManageTypes"
                     :theme="buttonTheme(row.status === 'enabled' ? 'disable' : 'enable')"
                     hover="color"
                     @click="openStatusDialog(row)"
                     >{{ row.status === 'enabled' ? '停用' : '启用' }}</t-link
                   >
-                  <t-link v-if="can('delete')" :theme="buttonTheme('delete')" hover="color" :disabled="operations.pending(`delete:${row.id}`)"
+                  <t-link v-if="canManageTypes" :theme="buttonTheme('delete')" hover="color" :disabled="operations.pending(`delete:${row.id}`)"
                     @click="openDelete(row)"
                     ><template #prefix-icon>
                       <span class="row-loading-slot">
@@ -168,6 +168,7 @@ import {
   adminFeedback,
 } from '@/components/foundation';
 import { getLoginUser } from '@/services/auth';
+import { supplyTypeModule } from '@/services/supplierTypePermissions';
 import { hasPermission } from '@/services/adminPermissions';
 import {
   listSupplierSupplyTypes,
@@ -179,7 +180,7 @@ import {
 } from '@/services/suppliers';
 const operations = useOperationPreflight();
 const { visible: canViewSuppliers, navigate: returnToSuppliers } = useSupplierNavigation();
-const can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);
+const canManageTypes = computed(() => hasPermission(getLoginUser(), supplyTypeModule.permission));
 const rows = ref<SupplierSupplyTypeRecord[]>([]);
 const page = ref(1);
 const size = ref(10);

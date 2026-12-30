@@ -1408,6 +1408,40 @@ test('rejects platform allocation access with legacy view permission', async ({ 
   await expect(page.locator('.side-nav').getByText('终端功能分配', { exact: true })).toHaveCount(0);
 });
 
+const supplierTypeGrants = ['admin.supplier-management.view', 'supply-chain.supplier-supply-type-management.manage'];
+
+async function supplierTypeCheckbox(modules: Locator, matrix: Locator) {
+  await expect(modules.getByText('供应商供货类型管理', { exact: true })).toHaveCount(0);
+  await modules.getByText('供应商管理', { exact: true }).click();
+  await expect(matrix.locator('tbody .permission-menu-cell')).toHaveText('一级菜单直达');
+  const row = matrix.locator('tbody tr').filter({ hasText: '供应商管理页' });
+  await expect(row.locator('.permission-action-grid .t-checkbox')).toHaveText([
+    '查看', '新增', '供货类型管理', '编辑', '停用/启用', '删除',
+  ]);
+  return row.getByRole('checkbox', { name: '供货类型管理', exact: true });
+}
+
+test('供应链终端在供应商新增后下放单个供货类型管理权限，保存后可回显', async ({ page }) => {
+  await page.goto(productWarehouseUrl('/terminal-function-allocation'));
+  const main = page.getByRole('main');
+  const open = async () => {
+    await main.locator('.terminal-tabs').getByText('供应链协同系统', { exact: true }).click();
+    return supplierTypeCheckbox(main.locator('.permission-module-list'), main.locator('.permission-matrix'));
+  };
+  const checkbox = await open();
+  await main.getByRole('button', { name: '清空全部', exact: true }).click();
+  await expect(checkbox).not.toBeChecked();
+  await main.getByText('供货类型管理', { exact: true }).click();
+  const saved = page.waitForRequest(
+    (r) => r.method() === 'PUT' && r.url().endsWith('/terminal-function-policies/supply-chain'),
+  );
+  await main.getByRole('button', { name: '确认保存', exact: true }).click();
+  expect((await saved).postDataJSON().functionPermissions.split(',').sort()).toEqual(supplierTypeGrants);
+  await expect(page.getByText('修改成功', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(await open()).toBeChecked();
+});
+
 test('allocates supply chain employee and role management and persists selection', async ({ page }) => {
   await page.goto(productWarehouseUrl('/terminal-function-allocation'));
   const main = page.getByRole('main');
@@ -1495,6 +1529,9 @@ test('supply chain manages its own roles independently of creation source', asyn
   );
   await page.route('**/api/admin/roles/permission-scope**', route =>
     route.fulfill({json:{code:0,data:{audience:'supply-chain',functionPermissions:'all'}}}));
+  await page.route('**/api/admin/roles/301**', (route) => route.fulfill({
+    json: { code: 0, data: { id: 301, name: '供应链自建角色', ...route.request().postDataJSON() } },
+  }));
   await page.route(/\/api\/admin\/roles\?clientCode=supply-chain$/, (route) =>
     route.fulfill({
       contentType: 'application/json',
@@ -1596,16 +1633,13 @@ test('supply chain manages its own roles independently of creation source', asyn
     '停用/启用',
     '删除',
   ]);
-  await roleModuleList.getByText('供应商供货类型管理', { exact: true }).click();
-  await expect(roleMatrix.locator('tbody .permission-menu-cell').first()).toHaveText('一级菜单直达');
-  const supplierPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '供应商供货类型管理' });
-  await expect(supplierPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
-    '查看',
-    '新增',
-    '编辑',
-    '停用/启用',
-    '删除',
-  ]);
+  const checkbox = await supplierTypeCheckbox(roleModuleList, roleMatrix);
+  await expect(checkbox).not.toBeChecked();
+  await roleMatrix.getByText('供货类型管理', { exact: true }).click();
+  await expect(checkbox).toBeChecked();
+  const saved = page.waitForRequest((r) => r.method() === 'PUT' && r.url().includes('/api/admin/roles/301'));
+  await permissionDialog.getByRole('button', { name: '确认配置权限', exact: true }).click();
+  expect((await saved).postDataJSON().functionPermissions.split(',').sort()).toEqual(supplierTypeGrants);
 });
 
 test('platform roles stay on its own client and supply-chain administrators have account operations', async ({

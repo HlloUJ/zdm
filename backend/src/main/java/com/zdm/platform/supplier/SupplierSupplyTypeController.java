@@ -1,5 +1,7 @@
 package com.zdm.platform.supplier;
 
+import static com.zdm.platform.common.FunctionPermissionNormalizer.MANAGE_SUPPLIER_SUPPLY_TYPES;
+
 import com.zdm.platform.common.ApiResponse;
 import com.zdm.platform.security.PermissionGuard;
 import jakarta.validation.Valid;
@@ -17,7 +19,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/supplier-supply-types")
 public class SupplierSupplyTypeController {
-  private static final String PREFIX = "supply-chain.supplier-supply-type-management";
   private final SupplierSupplyTypeService service;
   private final PermissionGuard permissionGuard;
 
@@ -30,7 +31,7 @@ public class SupplierSupplyTypeController {
 
   @GetMapping
   public ApiResponse<List<SupplierSupplyType>> list() {
-    if (permissionGuard.hasView(PREFIX)) {
+    if (permissionGuard.hasPermission(MANAGE_SUPPLIER_SUPPLY_TYPES)) {
       return ApiResponse.ok(permissionGuard.filterData(service.listTypes()));
     }
     permissionGuard.requireView("admin.supplier-management");
@@ -39,7 +40,7 @@ public class SupplierSupplyTypeController {
 
   @PostMapping
   public ApiResponse<SupplierSupplyType> create(@Valid @RequestBody SupplierSupplyType type) {
-    permissionGuard.requirePermission(PREFIX + ".create");
+    permissionGuard.requirePermission(MANAGE_SUPPLIER_SUPPLY_TYPES);
     return ApiResponse.ok(service.createType(type));
   }
 
@@ -47,7 +48,7 @@ public class SupplierSupplyTypeController {
   public ApiResponse<SupplierSupplyType> update(
       @PathVariable Long id,
       @Valid @RequestBody SupplierSupplyType type) {
-    permissionGuard.requirePermission(PREFIX + ".edit");
+    permissionGuard.requirePermission(MANAGE_SUPPLIER_SUPPLY_TYPES);
     return ApiResponse.ok(service.updateType(id, type));
   }
 
@@ -55,20 +56,20 @@ public class SupplierSupplyTypeController {
   public ApiResponse<SupplierSupplyType> updateStatus(
       @PathVariable Long id,
       @Valid @RequestBody SupplierStatusRequest request) {
-    permissionGuard.requirePermission(PREFIX + ".toggle-status");
+    permissionGuard.requirePermission(MANAGE_SUPPLIER_SUPPLY_TYPES);
     return ApiResponse.ok(service.updateStatus(id, request.status()));
   }
 
   @GetMapping("/{id}/delete-check")
   public ApiResponse<Boolean> deleteTypeCheck(@PathVariable Long id) {
-    permissionGuard.requirePermission(PREFIX + ".delete");
+    permissionGuard.requirePermission(MANAGE_SUPPLIER_SUPPLY_TYPES);
     service.deleteTypeCheck(id);
     return ApiResponse.ok(true);
   }
 
   @DeleteMapping("/{id}")
   public ApiResponse<Boolean> delete(@PathVariable Long id) {
-    permissionGuard.requirePermission(PREFIX + ".delete");
+    permissionGuard.requirePermission(MANAGE_SUPPLIER_SUPPLY_TYPES);
     service.deleteType(id);
     return ApiResponse.ok(true);
   }
