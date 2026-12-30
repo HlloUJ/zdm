@@ -15,17 +15,17 @@ const groups=computed(()=>types.map(category=>({
 })))
 const shown=computed(()=>groups.value.filter(group=>active.value==='全部'||group.category===active.value))
 const count=(tab:string)=>groups.value.reduce((n,g)=>n+(tab==='全部'||g.category===tab?g.items.length:0),0)
+// Reverse the review list only. The draft keeps its insertion order.
+const newestFirst=computed(()=>props.picked.slice().reverse())
 const work=ref<HTMLElement>()
 const list=ref<HTMLElement>()
 const results=ref<HTMLElement>()
 watch([active,()=>props.query],()=>{
   if(results.value) results.value.scrollTop=0
 })
-watch(()=>props.picked.length,async(n,previous)=>{
-  if(n<=previous) return
-  await nextTick()
-  if(list.value) list.value.scrollTop=list.value.scrollHeight
-})
+watch(()=>props.picked.length,(n,previous)=>{
+  if(n>previous && list.value) list.value.scrollTop=0
+},{flush:'post'})
 async function moveTab(event:KeyboardEvent) {
   const index=tabs.indexOf(active.value)
   const delta=event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0
@@ -89,7 +89,7 @@ async function moveTab(event:KeyboardEvent) {
       </div>
       <div v-if="!picked.length" class="target-empty">暂未选择调入地点</div>
       <div v-else ref="list" class="picked-list">
-        <div v-for="item in picked" :key="item.id" :data-picked="item.target.site">
+        <div v-for="item in newestFirst" :key="item.id" :data-picked="item.target.site">
           <div>
             <strong>{{item.target.site}}</strong>
             <small v-if="item.owner">{{item.owner}}</small>

@@ -209,8 +209,17 @@ async function checkCatalogLayout(){
     const tabs=box('.t-tabs__nav-item-wrapper')
     const last=catalog.querySelectorAll('[data-site]')[3].getBoundingClientRect()
     const address=target('.option-address')
-    const range=document.createRange()
-    range.selectNodeContents(address)
+    const margins=new Set()
+    for(const el of catalog.querySelectorAll('.option-address')){
+      const rect=el.getBoundingClientRect()
+      const lineHeight=parseFloat(getComputedStyle(el).lineHeight)
+      if(rect.height<=lineHeight) continue
+      const range=document.createRange()
+      range.selectNodeContents(el)
+      const firstLine=[...range.getClientRects()].filter(part=>part.top<rect.top+lineHeight/2)
+      const right=Math.max(...firstLine.map(part=>part.right))
+      margins.add(Math.round(el.closest('[data-site]').getBoundingClientRect().right-right))
+    }
     const title=getComputedStyle(target('.option-site'))
     return {
       edges:[box('[data-site]').left-tabs.left,last.right-box('.site-search .t-input').right],
@@ -218,13 +227,13 @@ async function checkCatalogLayout(){
       tabLine:getComputedStyle(target('.t-tabs__nav-container'),'::after').display,
       searchLine:getComputedStyle(target('.site-search')).borderBottomWidth,
       name:[title.fontSize,title.fontWeight,title.whiteSpace,title.overflowWrap],
-      fullLine:range.getClientRects()[0].width>=address.clientWidth*0.85,
+      firstLineInsets:[...margins],
       units:[...address.querySelectorAll('.address-unit')].map(el=>[el.textContent,el.clientHeight]),
     }
   })
   assert.deepEqual(layout,{
     edges:[0,0],border:'0px',tabLine:'none',searchLine:'0px',
-    name:['12px','600','normal','anywhere'],fullLine:true,units:[['A 区',20],['8 号库',20]],
+    name:['12px','600','normal','anywhere'],firstLineInsets:[13],units:[['A 区',20],['8 号库',20]],
   })
 }
 
@@ -253,6 +262,7 @@ async function checklist(){
   const pending=site(form,missing)
   const toggle=pending.locator('.option-site')
   const selected=form.locator('.picked-list [data-picked]')
+  const order=()=>selected.evaluateAll(nodes=>nodes.map(node=>node.dataset.picked))
   await page.setViewportSize(normal)
   await page.goto(base('picker-05'))
   await form.locator('.site-checklist').waitFor()
@@ -266,6 +276,17 @@ async function checklist(){
   assert.equal(await form.locator('.option-address:not(.needs-address)').count(),17)
   assert.equal(await form.locator('.needs-address').count(),1)
   assert.ok(await button(form,'确认添加').isDisabled())
+  const additions=['厦门湖里店','晋江配件库','厦门集美店','洛江配件库']
+  for(const name of additions) await site(form,name).click()
+  // Restore the top of the catalog after the last row scrolls into the automation's focus area.
+  await form.locator('#site-results').evaluate(node=>node.scrollTop=0)
+  await ready()
+  assert.deepEqual(await order(),additions.slice().reverse())
+  await captureDialog(form,'picker-05-order')
+  await button(form,'移除晋江配件库').click()
+  await site(form,'晋江配件库').click()
+  assert.deepEqual(await order(),['晋江配件库','洛江配件库','厦门集美店','厦门湖里店'])
+  await form.getByText('清空',{exact:true}).click()
   for(const [type,n,siteName] of [['门店',2,'泉州旗舰店'],['租户',8,'晋江万达店'],['供应商',6,'水头成品库']]){
     await tab(type).click()
     assert.equal(await tab(type).getAttribute('aria-selected'),'true')
@@ -274,13 +295,13 @@ async function checklist(){
     assert.deepEqual((await sizes()).slice(0,4),initial.slice(0,4))
     const record=site(form,siteName)
     await record.click()
-    assert.equal(await selected.last().locator('.picked-address').innerText(),await record.locator('.option-address').innerText())
+    assert.equal(await selected.first().locator('.picked-address').innerText(),await record.locator('.option-address').innerText())
   }
   await tab('仓库').click()
   const warehouse=await bounds(1745,860)
   await checkTiles(2)
   assert.deepEqual(warehouse.slice(0,4),initial.slice(0,4))
-  assert.equal(await selected.count(),3)
+  assert.deepEqual(await order(),['水头成品库','晋江万达店','泉州旗舰店'])
   assert.equal(await form.locator('[data-site]').count(),2)
   assert.equal(await form.locator('.edit-site-address').count(),0)
   await pending.click()
@@ -375,6 +396,14 @@ async function checklist(){
   assert.equal(await tab('全部').getAttribute('aria-selected'),'true')
   for(const name of ['厦门周转仓','泉州旗舰店','厦门湖里店','晋江万达店','南安成品仓','水头成品库']) await site(form,name).click()
   assert.deepEqual((await sizes()).slice(0,4),initial.slice(0,4))
+  const list=form.locator('.picked-list')
+  await selected.last().scrollIntoViewIfNeeded()
+  assert.ok(await list.evaluate(node=>node.scrollTop>0))
+  await site(form,'洛江配件库').click()
+  await ready()
+  assert.equal(await selected.first().getAttribute('data-picked'),'洛江配件库')
+  assert.equal(await list.evaluate(node=>node.scrollTop),0)
+  await button(form,'移除洛江配件库').click()
   for(const [w,h] of [[1440,900],[1366,768],[1184,808],[1024,680],[820,680],[680,710]]){
     await bounds(w,h)
     if(w>=1366) {
@@ -388,7 +417,7 @@ async function checklist(){
   await button(form,'确认添加').click()
   await form.waitFor({state:'hidden'})
   await page.getByText('已添加 7 处调入地点',{exact:true}).waitFor()
-  console.log('05 固定弹框、四列边缘对齐、名称字号和地址换行、悬停点选、手填地址编辑与取消、跨分类搜索、键盘操作和 7 处添加通过',initial.slice(0,2),warehouse.slice(0,2))
+  console.log('05 固定弹框、四列对齐、地址右边距、已选倒序、重选置顶与滚动、悬停点选、手填地址编辑与取消、跨分类搜索、键盘操作和 7 处添加通过',initial.slice(0,2),warehouse.slice(0,2))
 }
 
 async function manualAddress(){

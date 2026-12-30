@@ -141,7 +141,9 @@
 .site-checklist .option-site:focus-visible::after {outline:2px solid var(--td-brand-color-hover);outline-offset:-2px}
 .site-checklist .option-category {font:var(--small);color:var(--muted)}
 .site-checklist .option-unit {grid-column:1/-1;margin-top:2px}
-.site-checklist .option-address {grid-column:1/-1;margin-top:6px}
+.site-checklist .option-address {
+  grid-column:1/-1;margin-top:6px;text-align:justify;text-align-last:start;
+}
 .site-checklist :is(.option-address,.picked-address) {font:var(--small);color:var(--muted);text-wrap:pretty;overflow-wrap:anywhere}
 .site-checklist .address-unit {display:inline-block;max-width:100%;vertical-align:top}
 .site-checklist .needs-address {color:var(--brand)}
