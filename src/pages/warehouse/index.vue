@@ -485,7 +485,7 @@ async function save() {
 }
 
 function confirmationName(row: Warehouse) {
-  return storeTab.value ? row.name || row.code || row.address : warehouseLabel(row);
+  return kind.value === 'internal-supplier' ? row.name || row.code || row.address : warehouseLabel(row);
 }
 
 const target = ref<Warehouse>();
