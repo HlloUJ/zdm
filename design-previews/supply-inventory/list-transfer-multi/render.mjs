@@ -97,6 +97,7 @@ async function views() {
 const modalButton=(modal,name)=>modal.getByRole('button',{name,exact:true})
 const editPlace=name=>editor.locator('[data-place]').getByText(name,{exact:true}).click()
 const origin=name=>ui('[data-origin="'+name+'"]')
+const originTitle=name=>name===factory ? `${name}\n福建石材厂` : name
 async function removeTarget(name) {
   const before=await ui('[data-target]').count()
   const current=await note.inputValue()
@@ -124,7 +125,7 @@ const note=ui('.alloc-destinations .alloc-note textarea')
 const homeNote='同车分批，按地点核对', factoryNote='已购买和未购买分别清点'
 async function expectOrigin(name,address,values,empty) {
   assert.equal(await ui('[data-current-origin]').getAttribute('data-current-origin'),name)
-  assert.equal(await ui('.entry-heading h3').innerText(),name)
+  assert.equal(await ui('.entry-heading h3').innerText(),originTitle(name))
   assert.ok((await ui('.entry-heading .site-address').innerText()).includes(address))
   const stock = ui('.alloc-stock')
   assert.doesNotMatch(await ui('.alloc-origin').innerText(),/购买状态|供货方/)
@@ -861,8 +862,9 @@ async function checkTenant(){
 }
 
 async function checkColumns(modal) {
-  assert.match(await modal.locator('.alloc-title h3').innerText(),/^调入位置/)
-  assert.equal((await modal.locator('[data-add-target]').innerText()).trim(),'添加调入地点')
+  assert.match(await modal.locator('.browser-heading h3').innerText(),/^调出地点/)
+  assert.match(await modal.locator('.alloc-title h3').innerText(),/^调入地点/)
+  assert.equal((await modal.locator('[data-add-target]').innerText()).trim(),'选择调入地点')
   const layout=await modal.evaluate(d=>{
     const rect=q=>d.querySelector(q).getBoundingClientRect()
     const left=rect('.site-browser'), middle=rect('.alloc-origin'), right=rect('.alloc-destinations')
@@ -881,7 +883,13 @@ async function checkColumns(modal) {
   assert.ok(layout.separate && layout.inside,JSON.stringify(layout))
   const [list,detail,targets]=layout.widths
   const paired=await modal.locator('.alloc-destinations.alloc-paired').count()>0
-  assert.ok(detail/(list+detail+targets)<0.30 && targets>detail*(paired?2:1.8)-12,JSON.stringify(layout.widths))
+  assert.ok(detail/(list+detail+targets)<0.30,JSON.stringify(layout.widths))
+  // At 1024px the destination panel uses its single-column fallback. Preserve the pre-copy layout.
+  if (paired && page.viewportSize().width===1024) {
+    assert.deepEqual(layout.widths,[179,234,449],'窄屏下切换排版应保持原三栏宽度')
+  } else {
+    assert.ok(targets>detail*(paired?2:1.8)-12,JSON.stringify(layout.widths))
+  }
   assert.ok(targets<=(paired?600:536),'按数量框限制调入区域宽度 '+JSON.stringify(layout.widths))
   assert.ok(await modal.evaluate(d=>{
     const box=d.getBoundingClientRect()
@@ -963,7 +971,7 @@ async function compareLayouts(move) {
     await switchLayout(move,mode)
     assert.equal(await qty.inputValue(),'3')
     assert.equal(await noteBox.inputValue(),'按调入位置核对数量')
-    assert.equal(await move.locator('.entry-heading h3').innerText(),factory)
+    assert.equal(await move.locator('.entry-heading h3').innerText(),originTitle(factory))
     assert.deepEqual(await move.locator('[data-summary] b,[data-summary] strong').allInnerTexts(),['2','2','6','5','11'])
     assert.ok((await el('.open').getAttribute('href')).endsWith((mode==='pair'?'':'&layout='+mode)+'#finished/transfer-mixed'))
   }

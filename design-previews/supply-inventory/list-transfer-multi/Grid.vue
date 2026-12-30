@@ -14,7 +14,7 @@ const s=computed(()=>b.current)
     <t-empty title="暂无调入地点"/>
   </div>
   <div v-else class="alloc-incoming alloc-scroll" :data-layout="destinationLayout"
-    :aria-label="s.name+'的调入位置及数量'" role="group">
+    :aria-label="s.name+'的调入地点及数量'" role="group">
     <div v-if="destinationLayout==='table'" class="alloc-column-head" aria-hidden="true">
       <span>位置名称</span><span>调拨数量</span><span>小计</span>
     </div>

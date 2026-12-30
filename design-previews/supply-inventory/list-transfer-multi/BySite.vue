@@ -21,8 +21,8 @@ const stockGroups=computed(()=>stockTypes.map(type=>({
 </script>
 <template>
   <div class="split-workspace alloc-split">
-    <section class="site-browser" aria-label="调出位置">
-      <div class="browser-heading"><h3>调出位置<span class="site-count">{{b.sites.length}} 处</span></h3></div>
+    <section class="site-browser" aria-label="调出地点">
+      <div class="browser-heading"><h3>调出地点<span class="site-count">{{b.sites.length}} 处</span></h3></div>
       <div class="site-options">
         <button v-for="s of b.sites" :key="s.name" type="button" class="site-option" :data-origin="s.name"
           :aria-current="s.name===site.name?'true':undefined" :disabled="!s.limit"
@@ -41,7 +41,7 @@ const stockGroups=computed(()=>stockTypes.map(type=>({
         </button>
       </div>
     </section>
-    <section class="entry-panel alloc-origin" :key="site.name" :data-current-origin="site.name" aria-label="调出位置详情">
+    <section class="entry-panel alloc-origin" :key="site.name" :data-current-origin="site.name" aria-label="调出地点详情">
       <div class="entry-heading">
         <div class="entry-identity">
           <div class="entry-name">
@@ -70,9 +70,9 @@ const stockGroups=computed(()=>stockTypes.map(type=>({
         </div>
       </section>
     </section>
-    <section class="entry-panel alloc-destinations" :class="{ 'alloc-paired':paired }" :key="'to-'+site.name" :aria-label="site.name+'的调入位置和备注'">
+    <section class="entry-panel alloc-destinations" :class="{ 'alloc-paired':paired }" :key="'to-'+site.name" :aria-label="site.name+'的调入地点和备注'">
       <div class="alloc-between alloc-title">
-        <h3>调入位置<span class="site-count">{{b.shown.length}} 处</span></h3>
+        <h3>调入地点<span class="site-count">{{b.shown.length}} 处</span></h3>
         <AddTarget/>
       </div>
       <Grid/>

@@ -5,6 +5,6 @@ const b=useAllocation()
 </script>
 <template>
   <t-link data-add-target theme="primary" hover="color" href="#" @click.prevent="b.openTarget()">
-    <template #prefixIcon><AddIcon/></template>添加调入地点
+    <template #prefixIcon><AddIcon/></template>选择调入地点
   </t-link>
 </template>
