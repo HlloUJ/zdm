@@ -19,7 +19,7 @@ const modal=page.locator('.t-dialog:visible')
 const go=(name,id)=>page.goto(base(name)+'?plan='+id+(name==='picker'?'&sample=selected':''))
 const button=(root,name)=>root.getByRole('button',{name,exact:true})
 const site=(root,label)=>root.locator('[data-site="'+label+'"]')
-const chosen=root=>root.locator('[data-site][aria-pressed="true"],[data-site] input:checked')
+const chosen=root=>root.locator('[data-site] [aria-pressed="true"],[data-site] input:checked')
 const sample=[
   ['装点猫中心仓',4,[['厦门周转仓',1],['泉州旗舰店',1],['厦门湖里店',1],['福建石材厂仓库',1]]],
   ['泉州旗舰店',2,[['厦门湖里店',1],['装点猫中心仓',1]]],
@@ -123,7 +123,7 @@ async function checkPicker(root,id){
   if(id==='05') {
     assert.equal(await root.getByText('其他地址',{exact:true}).count(),0)
     assert.equal(await root.locator('.target-from,.target-top,.t-checkbox,input[type="checkbox"]').count(),0)
-    assert.equal(await root.locator('[data-site][aria-pressed="true"]').count(),4)
+    assert.equal(await root.locator('[data-site] [aria-pressed="true"]').count(),4)
   } else {
     await root.getByText('其他地址',{exact:true}).click()
     assert.ok(await button(root,'确认添加').isDisabled())
@@ -198,14 +198,15 @@ async function checkTiles(columns){
   }))
   assert.ok(cards.length)
   assert.equal(cards.filter(card=>card[1]===cards[0][1]).length,columns)
-  assert.ok(cards.every(([, ,width,height,border])=>width===208 && height===98 && border==='0px'),JSON.stringify(cards))
+  assert.ok(cards.every(([, ,width,height,border])=>width===244 && height===116 && border==='1px'),JSON.stringify(cards))
 }
 
 async function checkTileFeedback(){
   const item=site(form,'泉州东海店')
   const color=()=>item.evaluate(el=>getComputedStyle(el).backgroundColor)
   const idle=await color()
-  await item.locator('.option-address').hover()
+  const trigger=item.locator('.option-site')
+  await item.hover()
   const hover=await color()
   assert.notEqual(hover,idle)
   await item.click()
@@ -213,9 +214,9 @@ async function checkTileFeedback(){
   const selected=await color()
   assert.notEqual(selected,idle)
   assert.notEqual(selected,hover)
-  assert.equal(await item.getAttribute('aria-pressed'),'true')
-  await item.press('Space')
-  assert.equal(await item.getAttribute('aria-pressed'),'false')
+  assert.equal(await trigger.getAttribute('aria-pressed'),'true')
+  await trigger.press('Space')
+  assert.equal(await trigger.getAttribute('aria-pressed'),'false')
   assert.equal(await color(),idle)
   assert.equal(await form.locator('[data-picked]').count(),0)
 }
@@ -223,6 +224,7 @@ async function checkTileFeedback(){
 async function checklist(){
   const missing='泉州备货仓'
   const pending=site(form,missing)
+  const toggle=pending.locator('.option-site')
   const selected=form.locator('.picked-list [data-picked]')
   await page.setViewportSize(normal)
   await page.goto(base('picker-05'))
@@ -251,13 +253,14 @@ async function checklist(){
   assert.ok(small[0]<initial[0] && small[1]<initial[1],initial+' / '+small)
   assert.equal(await selected.count(),3)
   assert.equal(await form.locator('[data-site]').count(),2)
+  assert.equal(await form.locator('.edit-site-address').count(),0)
   await pending.click()
   await addressDialog.waitFor()
   assert.equal(await selected.count(),3)
   assert.ok(await button(addressDialog,'确认保存').isDisabled())
   await button(addressDialog,'取消').click()
   await addressDialog.waitFor({state:'hidden'})
-  assert.equal(await pending.getAttribute('aria-pressed'),'false')
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false')
   assert.equal(await selected.count(),3)
   await pending.click()
   await page.keyboard.press('Escape')
@@ -282,11 +285,48 @@ async function checklist(){
   const saved='福建省泉州市丰泽区'+street
   assert.equal(await pending.locator('.option-address').innerText(),saved)
   assert.equal(await selected.locator('.picked-address').innerText(),saved)
-  assert.equal(await pending.getAttribute('aria-pressed'),'true')
+  assert.equal(await toggle.getAttribute('aria-pressed'),'true')
   await ready()
   await captureDialog(form,'picker-05-filled')
+  const leftPen=button(pending,'修改'+missing+'的详细地址')
+  const rightPen=button(selected,'修改'+missing+'的详细地址')
+  assert.equal(await form.locator('.edit-site-address').count(),2)
+  for(const pen of [leftPen,rightPen]){
+    assert.ok(await pen.evaluate(node=>{
+      const icon=node.querySelector('svg')
+      const {width,height}=icon.getBoundingClientRect()
+      const text=getComputedStyle(node.parentElement)
+      return width===parseFloat(text.fontSize) && height===width && getComputedStyle(icon).color===text.color
+    }),'铅笔尺寸和颜色应与地址文字一致')
+  }
+  await leftPen.click()
+  await addressDialog.getByText('修改详细地址',{exact:true}).waitFor()
+  assert.equal(await field.inputValue(),street)
+  assert.ok(await button(addressDialog,'确认保存').isEnabled())
+  await field.fill('临时改动')
+  await button(addressDialog,'取消').click()
+  await addressDialog.waitFor({state:'hidden'})
+  assert.equal(await pending.locator('.option-address').innerText(),saved)
+  assert.equal(await selected.locator('.picked-address').innerText(),saved)
+  await rightPen.click()
+  assert.equal(await field.inputValue(),street)
+  const revisedStreet='东海街道海星路 28 号 3 号库'
+  const revised='福建省泉州市丰泽区'+revisedStreet
+  await field.fill(revisedStreet)
+  await button(addressDialog,'确认保存').click()
+  await addressDialog.waitFor({state:'hidden'})
+  assert.equal(await selected.count(),1)
+  assert.equal(await toggle.getAttribute('aria-pressed'),'true')
+  assert.equal(await pending.locator('.option-address').innerText(),revised)
+  assert.equal(await selected.locator('.picked-address').innerText(),revised)
   await button(form,'移除'+missing).click()
   assert.equal(await selected.count(),0)
+  await leftPen.click()
+  assert.equal(await field.inputValue(),revisedStreet)
+  await button(addressDialog,'确认保存').click()
+  await addressDialog.waitFor({state:'hidden'})
+  assert.equal(await selected.count(),0)
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false')
   await pending.click()
   assert.equal(await addressDialog.count(),0)
   await tab('全部').click()
@@ -294,22 +334,27 @@ async function checklist(){
   await search.fill('海星路')
   await checkTiles(1)
   assert.equal(await form.locator('[data-site]').count(),1)
-  assert.equal(await pending.locator('.option-address').innerText(),saved)
+  assert.equal(await pending.locator('.option-address').innerText(),revised)
   await search.fill('')
   await tab('全部').press('ArrowRight')
   assert.equal(await tab('仓库').getAttribute('aria-selected'),'true')
   await tab('仓库').press('Home')
   assert.equal(await tab('全部').getAttribute('aria-selected'),'true')
   for(const name of ['厦门周转仓','泉州旗舰店','厦门湖里店','晋江万达店','南安成品仓','水头成品库']) await site(form,name).click()
-  for(const [w,h] of [[1440,900],[1184,808],[1024,680],[820,680],[680,710]]){
+  for(const [w,h] of [[1440,900],[1366,768],[1184,808],[1024,680],[820,680],[680,710]]){
     await bounds(w,h)
+    if(w>=1366) {
+      const firstRow=await form.locator('.catalog-items [data-site]').evaluateAll(tiles=>
+        tiles.filter(tile=>tile.offsetTop===tiles[0].offsetTop).length)
+      assert.equal(firstRow,4,w+' 像素宽度下应保留四列')
+    }
     assert.equal(await selected.count(),7)
     assert.ok(await form.locator('.picked-list').evaluate(node=>node.clientHeight>0 && node.scrollHeight>node.clientHeight))
   }
   await button(form,'确认添加').click()
   await form.waitFor({state:'hidden'})
   await page.getByText('已添加 7 处调入地点',{exact:true}).waitFor()
-  console.log('05 四列固定尺寸、无框悬停点选、跨分类保留、地址补填与搜索、键盘操作、7 处添加及弹框尺寸通过',initial.slice(0,2),small.slice(0,2))
+  console.log('05 四列固定尺寸、细边框悬停点选、跨分类保留、手填地址铅笔编辑与取消、两栏同步与搜索、键盘操作、7 处添加及弹框尺寸通过',initial.slice(0,2),small.slice(0,2))
 }
 
 async function manualAddress(){

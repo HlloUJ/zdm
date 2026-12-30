@@ -3,9 +3,10 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Tabs as TTabs, TabPanel as TTabPanel } from 'tdesign-vue-next'
 import { CloseIcon, SearchIcon } from 'tdesign-icons-vue-next'
 import { matches, type Choice } from './directory'
+import AddressText from './AddressText.vue'
 
 const props=defineProps<{locations:Choice[]; picked:Choice[]; selected:Set<string>; query:string}>()
-const emit=defineEmits<{toggle:[item:Choice];clear:[];'update:query':[value:string]}>()
+const emit=defineEmits<{toggle:[item:Choice];edit:[item:Choice];clear:[];'update:query':[value:string]}>()
 const types=['仓库','门店','租户','供应商'] as const
 const tabs=['全部',...types] as const
 const active=ref<typeof tabs[number]>('全部')
@@ -69,15 +70,18 @@ async function moveTab(event:KeyboardEvent) {
       <div id="site-results" class="target-scroll" role="tabpanel" ref="results" :aria-label="active">
         <div v-if="count(active)" class="catalog-items">
           <div v-for="group in shown" :key="group.category" :data-section="group.category">
-            <button v-for="item in group.items" :key="item.id" type="button" class="target-option"
-              :data-site="item.target.site" :data-owner="item.owner" :aria-pressed="selected.has(item.id)"
-              :aria-haspopup="item.target.address?.trim()?undefined:'dialog'" @click="emit('toggle',item)">
-              <span class="option-site">{{item.target.site}}</span>
+            <div v-for="item in group.items" :key="item.id" class="target-option"
+              :data-site="item.target.site" :data-owner="item.owner">
+              <button type="button" class="option-site" :aria-pressed="selected.has(item.id)"
+                :aria-label="[item.target.site,active==='全部'?item.category:'',item.owner,item.target.address || '点击补充详细地址'].filter(Boolean).join(' ')"
+                :aria-haspopup="item.target.address?.trim()?undefined:'dialog'" @click="emit('toggle',item)">
+                {{item.target.site}}
+              </button>
               <span v-if="active==='全部'" class="option-category">{{item.category}}</span>
               <span v-if="item.owner" class="option-unit">{{item.owner}}</span>
-              <span v-if="item.target.address?.trim()" class="option-address">{{item.target.address}}</span>
+              <AddressText v-if="item.target.address?.trim()" class="option-address" :item="item" @edit="emit('edit',item)"/>
               <span v-else class="option-address needs-address">点击补充详细地址</span>
-            </button>
+            </div>
           </div>
         </div>
         <div v-else class="target-empty">
@@ -101,7 +105,7 @@ async function moveTab(event:KeyboardEvent) {
           <t-button shape="square" variant="text" theme="default" size="small" :aria-label="'移除'+item.target.site" @click="emit('toggle',item)">
             <template #icon><CloseIcon/></template>
           </t-button>
-          <small class="picked-address">{{item.target.address}}</small>
+          <AddressText class="picked-address" :item="item" @edit="emit('edit',item)"/>
         </div>
       </div>
     </aside>

@@ -20,7 +20,7 @@ import { chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel } from '@/util
 import { lookup } from '../../receipt/locations'
 import OrganisationSelect from '../../receipt/OrganisationSelect.vue'
 import { usePlan } from '../plans'
-import { categories, directory, matches, choice, type Choice } from './directory'
+import { categories, directory, matches, choice, type AddressParts, type Choice } from './directory'
 import LocationOption from './LocationOption.vue'
 import SiteChecklist from './SiteChecklist.vue'
 import SiteAddress from './SiteAddress.vue'
@@ -113,12 +113,15 @@ watch(plan,next=>{
   }
   pending.value=undefined
 })
-function keepAddress(address:string) {
+function keepAddress(parts:AddressParts) {
   const item=pending.value
   if(!item) return
-  item.target.address=address
+  const firstEntry=!item.manualAddress
+  item.manualAddress=parts
+  item.target.address=getChinaRegionLabel(parts.region)+parts.street
   pending.value=undefined
-  if(!ids.value.has(item.id)) toggle(item)
+  // Editing an existing address never changes the selection.
+  if(firstEntry && !ids.value.has(item.id)) toggle(item)
 }
 function toggle(item:Choice){
   if(ids.value.has(item.id)) picked.value=picked.value.filter(other=>other.id!==item.id)
@@ -176,7 +179,7 @@ function confirm(){
 
       <template v-else>
         <SiteChecklist v-if="checklist" :locations="choices" :picked="picked" :selected="ids"
-          v-model:query="query" @toggle="toggle" @clear="clear"/>
+          v-model:query="query" @toggle="toggle" @edit="pending=$event" @clear="clear"/>
         <div v-else class="target-work" ref="workspace" :style="{height:searchHeight}">
           <nav v-if="plan.id==='04' && filtered.length" class="target-index" aria-label="定位分类">
             <t-button v-for="s in sections" :key="s.category" variant="text" :aria-current="active===s.category?'location':undefined"

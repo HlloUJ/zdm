@@ -98,8 +98,8 @@
 
 /* 05. The category results and the persistent selection scroll independently. */
 .target-dialog,.site-address-dialog {--picker-max:calc(100vw - 96px)}
-.target-dialog:has(.site-checklist[data-compact]) {--picker-span:800px}
-.site-checklist {gap:20px}
+.target-dialog:has(.site-checklist[data-compact]) {--picker-span:956px}
+.site-checklist {--picked-width:320px;--tile-gap:16px;--list-pad:20px;gap:24px}
 .site-catalog,.target-picked {
   display:flex;flex-direction:column;min-height:0;min-width:0;
   box-sizing:border-box;border:1px solid var(--td-component-border);border-radius:var(--td-radius-medium);
@@ -111,56 +111,78 @@
 .site-tabs [role="tab"] {display:inline-flex;gap:6px;align-items:baseline}
 .site-tabs [role="tab"] span {font:var(--small);font-variant-numeric:tabular-nums}
 .site-tabs [role="tab"]:focus-visible {outline:2px solid var(--td-brand-color-hover);outline-offset:3px}
-.site-search {display:flex;align-items:center;width:288px;padding-right:12px;border-bottom:1px solid var(--rule)}
-.site-checklist .target-scroll {flex:1 1 auto;scroll-padding-block:8px}
+.site-search {display:flex;align-items:center;width:308px;padding-right:var(--list-pad);border-bottom:1px solid var(--rule)}
+.site-checklist .target-scroll {flex:1 1 auto;scroll-padding-block:16px}
 .catalog-items {
   /* Reserve empty tracks so a short category or a single match keeps the same footprint. */
-  display:grid;grid-template-columns:repeat(auto-fill,min(100%,208px));
-  grid-auto-rows:minmax(98px,auto);gap:8px;padding:8px 12px;
+  display:grid;grid-template-columns:repeat(auto-fill,min(100%,var(--tile-width,244px)));
+  grid-auto-rows:minmax(116px,auto);gap:var(--tile-gap);padding:16px var(--list-pad);
 }
 .catalog-items [data-section] {display:contents}
 .site-checklist .target-option {
-  display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;
   align-content:start;align-items:baseline;box-sizing:border-box;
-  padding:6px 12px;border:0;border-radius:var(--td-radius-default);background:transparent;
-  text-align:left;font:inherit;overflow-wrap:anywhere;cursor:pointer;
+  padding:12px 16px;border:1px solid var(--rule);border-radius:var(--td-radius-default);background:var(--paper);
+  text-align:left;overflow-wrap:anywhere;cursor:pointer;
 }
-.site-checklist .target-option:hover {background:var(--td-bg-color-container-hover)}
-.site-checklist .target-option[aria-pressed="true"] {background:var(--td-brand-color-light)}
-.site-checklist .target-option[aria-pressed="true"] .option-site {color:var(--brand)}
-.site-checklist .target-option:focus-visible {outline:2px solid var(--td-brand-color-hover);outline-offset:-2px}
-.site-checklist .option-site {font:var(--td-font-mark-medium)}
+.site-checklist .target-option:hover {background:var(--td-bg-color-container-hover);border-color:var(--brand)}
+.site-checklist .target-option:has(.option-site[aria-pressed="true"]) {background:var(--td-brand-color-light);border-color:var(--brand)}
+.site-checklist .option-site[aria-pressed="true"] {color:var(--brand)}
+/* The site button covers the tile. The pencil is an independent, focusable action above it. */
+.site-checklist .option-site {
+  position:static;margin:0;padding:0;border:0;background:transparent;cursor:pointer;text-align:left;
+  font:var(--td-font-mark-medium);overflow-wrap:anywhere;
+}
+.site-checklist .option-site::after {content:'';position:absolute;inset:0;border-radius:var(--td-radius-default)}
+.site-checklist .option-site:focus-visible {outline:none}
+.site-checklist .option-site:focus-visible::after {outline:2px solid var(--td-brand-color-hover);outline-offset:-2px}
 .site-checklist .option-category {font:var(--small);color:var(--muted)}
-.site-checklist .option-unit {grid-column:1/-1;margin:0}
-.site-checklist .option-address {grid-column:1/-1;margin-top:4px}
-.site-checklist :is(.option-address,.picked-address) {text-wrap:balance;overflow-wrap:anywhere}
+.site-checklist .option-unit {grid-column:1/-1;margin-top:2px}
+.site-checklist .option-address {grid-column:1/-1;margin-top:6px}
+.site-checklist :is(.option-address,.picked-address) {font:var(--small);color:var(--muted);text-wrap:balance;overflow-wrap:anywhere}
 .site-checklist .needs-address {color:var(--brand)}
+.edit-site-address {
+  position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
+  width:20px;height:18px;padding:0;margin-left:2px;border:0;border-radius:var(--td-radius-default);
+  background:transparent;font:inherit;color:var(--muted);cursor:pointer;
+}
+.edit-site-address:is(:hover,:focus-visible) {color:var(--brand);background:var(--td-bg-color-container-hover)}
+.edit-site-address:focus-visible {outline:2px solid var(--td-brand-color-hover)}
 @container catalog (max-width:700px) {
   .site-toolbar {flex-direction:column}
-  .site-search {width:auto;padding:8px 12px;border-bottom:0}
+  .site-search {width:auto;padding:10px var(--list-pad) 4px;border-bottom:0}
 }
 @container catalog (max-width:420px) {
   .site-tabs [role="tab"] span {display:none}
 }
-.target-picked {flex:0 0 clamp(256px,25%,320px);background:var(--soft)}
-.picked-head {flex:none;justify-content:space-between;min-height:48px;padding:0 16px;border-bottom:1px solid var(--rule)}
-.picked-list {padding:16px;display:flex;flex-direction:column;gap:12px}
+.target-picked {flex:0 0 var(--picked-width);background:var(--soft)}
+.picked-head {flex:none;justify-content:space-between;min-height:48px;padding:0 20px;border-bottom:1px solid var(--rule)}
+.picked-list {padding:16px;display:flex;flex-direction:column;gap:16px}
 .picked-list > div {
   display:grid;grid-template-columns:1fr auto;align-items:start;gap:6px 8px;
-  padding:12px;background:var(--paper);border:1px solid var(--rule);
+  padding:14px 16px;background:var(--paper);border:1px solid var(--rule);
   border-radius:var(--td-radius-default);overflow-wrap:anywhere;
 }
-.target-picked small {display:block}
+.target-picked small {display:block;margin-top:2px}
 .target-picked .picked-address {grid-column:1/-1}
 .target-picked .target-empty {flex:1;min-height:96px;font:var(--small)}
 .t-dialog.site-address-dialog {max-height:calc(100dvh - 96px);display:flex;flex-direction:column}
 .site-address-dialog > .t-dialog__body {min-height:0;overflow-y:auto;scrollbar-width:none}
 .address-location {overflow-wrap:anywhere}
 .address-location small {display:block;font:var(--td-font-body-small);color:var(--td-text-color-secondary)}
+@media(max-width:1571px) {
+  /* At laptop widths the frame, list padding, gaps and selected column use 420px in total. */
+  .target-dialog:has(.site-checklist) {
+    --picker-span:1396px;
+    --tile-width:clamp(208px,calc((var(--picker-max) - 420px) / 4),244px);
+  }
+  .target-dialog:has(.site-checklist[data-compact]) {--picker-span:calc(396px + 2 * var(--tile-width))}
+  .site-checklist {--picked-width:264px;--tile-gap:12px;--list-pad:16px;gap:20px}
+}
 @media(max-width:991px) {
   .target-dialog,.site-address-dialog {--picker-max:calc(100vw - 32px)}
 }
-@container(max-width:920px) {
+@container(max-width:740px) {
   .site-checklist {gap:16px}
   .picked-list {padding:12px}
 }

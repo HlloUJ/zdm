@@ -3,7 +3,11 @@ import type { Destination } from '../../simple/receive'
 
 export const categories = ['仓库','门店','供应商','租户'] as const
 export type Category = typeof categories[number]
-export type Choice = { id:string; category:Category; owner:string; target:Destination }
+export type AddressParts = { region:string; street:string }
+export type Choice = {
+  id:string; category:Category; owner:string; target:Destination
+  manualAddress?:AddressParts
+}
 
 // Keep the existing organisation key. Tenant locations share the supplier storage type in the draft.
 export function choice(category:Category, owner:string, target:Destination):Choice {

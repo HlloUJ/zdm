@@ -4,20 +4,21 @@ import { Cascader as TCascader } from 'tdesign-vue-next'
 import { AdminFormDialog } from '@/components/foundation'
 import { formConfirmation } from '@/components/foundation/actions/confirmation'
 import { chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel } from '@/utils/chinaRegions'
-import type { Choice } from './directory'
+import type { AddressParts, Choice } from './directory'
 
-defineProps<{location:Choice}>()
-const emit=defineEmits<{save:[address:string];cancel:[]}>()
-const form=reactive({region:'',street:''})
+const props=defineProps<{location:Choice}>()
+const emit=defineEmits<{save:[parts:AddressParts];cancel:[]}>()
+const previous=props.location.manualAddress
+const form=reactive({region:previous?.region ?? '',street:previous?.street ?? ''})
 const region=computed(()=>getChinaRegionLabel(form.region))
 const disabled=computed(()=>!region.value || !form.street.trim())
 function save(){
-  if(!disabled.value) emit('save',region.value+form.street.trim())
+  if(!disabled.value) emit('save',{region:form.region,street:form.street.trim()})
 }
 </script>
 
 <template>
-  <AdminFormDialog visible header="补充详细地址" dialog-class-name="site-address-dialog" :data="form"
+  <AdminFormDialog visible :header="previous?'修改详细地址':'补充详细地址'" dialog-class-name="site-address-dialog" :data="form"
     width="min(480px, var(--picker-max))" :confirmation="formConfirmation('edit')" confirm-function="submit"
     :confirm-btn="{disabled}" close-on-overlay-click @close="emit('cancel')" @confirm="save">
     <t-form-item label="调入地点">

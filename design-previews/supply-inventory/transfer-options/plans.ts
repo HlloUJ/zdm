@@ -8,7 +8,7 @@ export const layouts=picker ? [
   { id:'02', label:'分类分栏', width:940 },
   { id:'03', label:'按单位对照', width:820 },
   { id:'04', label:'地址明细', width:1020 },
-  { id:'05', label:'已选清单', width:1280 },
+  { id:'05', label:'已选清单', width:1476 },
 ] : [
   allocationList,
   { id:'02', label:'收发矩阵', width:1008 },
