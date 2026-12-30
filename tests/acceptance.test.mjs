@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -263,6 +263,101 @@ function stagedDependency(t) {
   const pin = ['--depends-on', 'source', revision];
   return { ...f, parent, revision, proof, child, head, reviewed, pin, publish };
 }
+
+function frontendRework(t, extra) {
+  const f = fixture(t);
+  const file = 'src/tabs.ts';
+  const parent = f.task('source');
+  mkdirSync(join(parent, 'src'));
+  const pin = f.commit(parent, file, 'a, b, c');
+  const initial = reviewedPreview(f, parent, 'ref:before');
+  const child = f.task('dependent', pin);
+  const peer = f.commit(child, file, 'a, d, b, c');
+  const childProof = reviewedPreview(f, child, 'ref:child');
+  const publish = (dir, args, proof) => acceptance(dir, 'publish', args, f.runtimeFactory, () => proof.evidence);
+  publish(parent, [], initial);
+  const before = publish(child, ['--depends-on', 'source', pin], childProof);
+  const head = f.commit(parent, file, 'a, c, b');
+  const source = reviewedPreview(f, parent, 'ref:after');
+  const dir = f.task('combination', peer);
+  const merge = spawnSync('git', ['merge', '--no-commit', head], { cwd: dir, encoding: 'utf8' });
+  assert.equal(merge.status, 1, merge.stderr);
+  if (extra) {
+    writeFileSync(join(dir, 'common.txt'), 'unexpected');
+    f.git(dir, 'add', 'common.txt');
+  }
+  const combined = f.commit(dir, file, 'a, d, c, b');
+  const joint = reviewedPreview(f, dir, 'ref:joint');
+  const args = ['--resolve-with', 'dependent', peer, dir, combined];
+  const apply = (options = args, runtime = f.runtimeFactory) =>
+    acceptance(parent, 'publish', options, runtime, path => (path === dir ? joint : source).evidence);
+  return { ...f, parent, child, peer, before, head, initial, childProof, source, combined, dir, joint, args, apply, file };
+}
+
+test('verified frontend resolution preserves individual versions, unrelated tasks and both integration orders', t => {
+  for (const first of ['source', 'dependent']) {
+    const f = frontendRework(t);
+    assert.throws(() => f.apply([]), /前置版本不匹配/);
+    const active = f.apply();
+    assert.deepEqual(active.tasks.map(task => task.revision), [f.head, f.peer]);
+    assert.equal(active.verifiedPairs[0].revision, f.combined);
+    assert.equal(f.command(f.parent, 'verify').revision, f.head);
+    assert.equal(f.command(f.child, 'verify').revision, f.peer);
+    const unrelated = f.task('separate');
+    f.commit(unrelated, 'other.txt', 'unrelated');
+    f.command(unrelated, 'publish');
+    assert.equal(readFileSync(join(f.preview, f.file), 'utf8'), 'a, d, c, b');
+    assert.equal(readFileSync(join(f.preview, 'other.txt'), 'utf8'), 'unrelated');
+    f.git(f.main, 'merge', '--no-ff', first, '-m', 'Integrate one task');
+    f.updateMain();
+    assert.equal(f.command(f.main, 'sync').verifiedPairs.length, 1);
+    assert.equal(readFileSync(join(f.preview, f.file), 'utf8'), 'a, d, c, b');
+    f.git(f.main, 'merge', '--no-ff', 'combination', '-m', 'Fixture incorporates both heads');
+    f.updateMain();
+    const after = f.command(f.main, 'sync');
+    assert.equal(after.verifiedPairs, undefined);
+    assert.deepEqual(after.tasks.map(task => task.branch), ['separate']);
+  }
+});
+
+test('a resolution cannot supply a third change or change the exact peer, merge, or workspace', t => {
+  const changed = frontendRework(t, true);
+  assert.throws(() => changed.apply(), /前端文件冲突/);
+  const f = frontendRework(t);
+  assert.throws(() => f.apply([...f.args, 'extra']), /请使用/);
+  assert.throws(() => f.apply(f.args.with(1, 'missing')), /纯前端返工/);
+  assert.throws(() => f.apply(f.args.with(2, f.head)), /父提交/);
+  assert.throws(() => f.apply(f.args.with(4, f.peer)), /父提交/);
+  writeFileSync(join(f.dir, 'untracked'), 'not verified');
+  assert.throws(() => f.apply(), /未保存改动/);
+  assert.deepEqual(f.command(f.main, 'status'), f.before);
+  assert.deepEqual(changed.command(changed.main, 'status'), changed.before);
+});
+
+test('rework rechecks the joint evidence and restores the old preview even if a receipt changes during reload', t => {
+  const f = frontendRework(t);
+  f.rejectNext();
+  assert.throws(() => f.apply(), /已恢复上一个验收版本/);
+  const runtime = () => ({
+    ...f.runtimeFactory(),
+    reload() { writeFileSync(f.joint.log, 'changed'); },
+  });
+  assert.throws(() => f.apply(f.args, runtime), /原始开发证据不符[\s\S]*已恢复上一个验收版本/);
+  assert.deepEqual(f.command(f.main, 'status'), f.before);
+  assert.equal(f.git(f.preview, 'rev-parse', 'HEAD'), f.before.revision);
+  assert.throws(() => f.apply(), /原始开发证据不符/);
+});
+
+test('a saved resolution never substitutes for a changed source or an invalid original receipt', t => {
+  const f = frontendRework(t);
+  const before = f.apply();
+  f.commit(f.parent, f.file, 'later version');
+  assert.throws(() => f.command(f.parent, 'publish'), /组合版本发生变化/);
+  writeFileSync(f.initial.log, 'changed');
+  assert.throws(() => f.command(f.child, 'verify'), /原始开发证据不符/);
+  assert.throws(() => f.command(f.main, 'sync'), /原始开发证据不符/);
+  assert.deepEqual(f.command(f.main, 'status'), before);
+});
 
 test('explicitly pinned, verified 5274 dependencies survive sync and become independent after parent integration', t => {
   const f = stagedDependency(t);
