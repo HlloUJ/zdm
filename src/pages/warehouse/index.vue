@@ -5,8 +5,11 @@
       <AdminSideMenu />
       <main class="page">
         <AdminListPage
-          v-if="can('view')"
+          v-if="activeTab"
+          :key="kind"
           v-model:filter-values="filters"
+          :tabs="tabs"
+          :active-tab="kind"
           :filters="fields"
           filter-layout="adaptive-grid"
           :actions="can('create') ? [{ id: 'create', label: '新增', icon: 'add', function: 'create' }] : []"
@@ -19,11 +22,14 @@
             tableLayout: 'fixed',
             pagination,
           }"
+          @tab-change="changeTab"
           @search="search"
           @reset="reset"
           @page-change="changePage"
           @action="openEditor()"
         >
+          <template #code="{ row }">{{ row.code || '-' }}</template>
+          <template #name="{ row }">{{ row.name || '-' }}</template>
           <template #manager="{ row }">{{ row.manager || '-' }}</template>
           <template #contactPhone="{ row }">{{ row.contactPhone || '-' }}</template>
           <template #createdByName="{ row }">{{ row.createdByName || '-' }}</template>
@@ -81,10 +87,26 @@
       @update:visible="closeEditor"
       @confirm="save"
     >
-      <t-form-item label="仓库名称" name="name" required-mark v-bind="feedback.field('name', draft.name)">
+      <t-form-item
+        v-if="supplierTab"
+        label="所属供应商"
+        name="supplierId"
+        required-mark
+        v-bind="feedback.field('supplierId', draft.supplierId)"
+      >
+        <t-select
+          v-model="draft.supplierId"
+          :options="supplierOptions"
+          :loading="supplierRequest.pending.value"
+          clearable
+          filterable
+          placeholder="请选择所属供应商"
+        />
+      </t-form-item>
+      <t-form-item label="仓库名称" name="name" :required-mark="!supplierTab" v-bind="feedback.field('name', draft.name)">
         <t-input v-model="draft.name" clearable :maxlength="80" placeholder="请输入仓库名称" />
       </t-form-item>
-      <t-form-item label="仓库编号" name="code" required-mark v-bind="feedback.field('code', draft.code)">
+      <t-form-item label="仓库编号" name="code" :required-mark="!supplierTab" v-bind="feedback.field('code', draft.code)">
         <t-input v-model="draft.code" clearable :maxlength="40" placeholder="请输入仓库编号" />
       </t-form-item>
       <t-form-item label="省市区" name="regionCode" required-mark v-bind="feedback.field('regionCode', draft.regionCode)">
@@ -105,10 +127,10 @@
       >
         <t-input v-model="draft.detailAddress" clearable :maxlength="200" placeholder="请输入详细地址" />
       </t-form-item>
-      <t-form-item label="仓库负责人" name="manager" required-mark v-bind="feedback.field('manager', draft.manager)">
+      <t-form-item label="仓库负责人" name="manager" :required-mark="!supplierTab" v-bind="feedback.field('manager', draft.manager)">
         <t-input v-model="draft.manager" clearable :maxlength="80" placeholder="请输入仓库负责人" />
       </t-form-item>
-      <t-form-item label="联系电话" name="contactPhone" required-mark v-bind="feedback.field('contactPhone', draft.contactPhone)">
+      <t-form-item label="联系电话" name="contactPhone" :required-mark="!supplierTab" v-bind="feedback.field('contactPhone', draft.contactPhone)">
         <t-input v-model="draft.contactPhone" type="tel" clearable :maxlength="40" placeholder="请输入联系电话" />
       </t-form-item>
       <t-form-item label="备注" name="remark" v-bind="feedback.field('remark', draft.remark)">
@@ -121,7 +143,7 @@
       :action="target.status === 'enabled' ? '停用' : '启用'"
       :function="target.status === 'enabled' ? 'disable' : 'enable'"
       object-type="仓库"
-      :object-name="target.name + '（' + target.code + '）'"
+      :object-name="warehouseLabel(target)"
       :loading="saving"
       @update:visible="closeStatus"
       @confirm="confirmStatus"
@@ -132,7 +154,7 @@
       action="删除"
       function="delete"
       object-type="仓库"
-      :object-name="deleting.name + '（' + deleting.code + '）'"
+      :object-name="warehouseLabel(deleting)"
       :loading="saving"
       :close-on-overlay-click="!saving"
       :close-on-esc-keydown="!saving"
@@ -163,6 +185,7 @@ import { useContentRequest } from '@/composables/useContentRequest';
 import { useOperationPreflight } from '@/composables/useOperationPreflight';
 import { hasPermission } from '@/services/adminPermissions';
 import { getLoginUser } from '@/services/auth';
+import { warehouseTabs } from '@/services/functionCatalogSupplyData';
 import {
   changeWarehouseStatus,
   checkWarehouseDelete,
@@ -171,7 +194,10 @@ import {
   deleteWarehouse,
   listWarehouses,
   saveWarehouse,
+  warehouseLabel,
+  warehouseSupplierOptions,
   type Warehouse,
+  type WarehouseKind,
   type WarehouseProfile,
 } from '@/services/warehouses';
 import { chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel } from '@/utils/chinaRegions';
@@ -180,19 +206,32 @@ import { useFormFeedback } from '@/utils/formValidation';
 import { useServerFields } from '@/utils/serverFieldValidation';
 import { rejectFormSubmission } from '@/utils/submitValidation';
 
-const can = (action: string) => hasPermission(getLoginUser(), 'supply-chain.warehouse-management.' + action);
-const fields: ListFilter[] = [
+const tabs = computed(() => warehouseTabs.filter(tab => hasPermission(getLoginUser(), tab.prefix + '.view')));
+const selected = ref<WarehouseKind>('platform');
+const activeTab = computed(() => tabs.value.find(tab => tab.value === selected.value) ?? tabs.value[0]);
+const kind = computed(() => activeTab.value?.value ?? 'platform');
+const supplierTab = computed(() => kind.value === 'supplier');
+const can = (action: string) => Boolean(activeTab.value && hasPermission(getLoginUser(), activeTab.value.prefix + '.' + action));
+
+function changeTab(value: string | number) {
+  const tab = tabs.value.find(item => item.value === value);
+  if (tab) selected.value = tab.value;
+}
+
+const fields = computed<ListFilter[]>(() => [
   { key: 'keyword', label: '仓库', searchScope: '仓库名称/编号' },
+  ...(supplierTab.value ? [{ key: 'supplierName', label: '所属供应商' }] : []),
   { key: 'manager', label: '仓库负责人' },
   { key: 'contactPhone', label: '联系电话' },
   {
     key: 'status', label: '启用状态', kind: 'select',
     options: [{ label: '启用', value: 'enabled' }, { label: '停用', value: 'disabled' }],
   },
-];
+]);
 const columns = computed<PrimaryTableCol[]>(() => {
   const result: PrimaryTableCol[] = [
     listRowNumberColumn(),
+    ...(supplierTab.value ? [{ colKey: 'supplierName', title: '所属供应商', width: 180, ellipsis: true }] : []),
     { colKey: 'code', title: '仓库编号', width: 140, ellipsis: true },
     { colKey: 'name', title: '仓库名称', width: 170, ellipsis: true },
     { colKey: 'address', title: '仓库地址', minWidth: 220, ellipsis: { placement: 'bottom' } },
@@ -209,7 +248,7 @@ const columns = computed<PrimaryTableCol[]>(() => {
   return result;
 });
 const content = useContentRequest();
-const operations = useOperationPreflight();
+const operations = useOperationPreflight(() => kind.value);
 const rows = ref<Warehouse[]>([]);
 const filters = ref<FilterValues>({});
 const applied = ref<FilterValues>({});
@@ -218,10 +257,12 @@ const pageSize = ref(10);
 const filtered = computed(() => {
   const text = (key: string) => String(applied.value[key] ?? '').trim().toLowerCase();
   const keyword = text('keyword');
+  const supplier = text('supplierName');
   const manager = text('manager');
   const phone = text('contactPhone');
   return rows.value.filter(row =>
     (row.name.toLowerCase().includes(keyword) || row.code.toLowerCase().includes(keyword)) &&
+    (!supplier || row.supplierName?.toLowerCase().includes(supplier)) &&
     row.manager.toLowerCase().includes(manager) && row.contactPhone.includes(phone) &&
     (!applied.value.status || row.status === applied.value.status),
   );
@@ -244,7 +285,7 @@ function changePage(info: PageInfo) {
 async function reload() {
   const request = content.start();
   try {
-    const data = await listWarehouses();
+    const data = await listWarehouses(kind.value);
     if (request.current()) rows.value = data;
   } catch (error) {
     if (request.current()) adminFeedback.error(getSafeErrorMessage(error, '仓库列表加载失败'));
@@ -267,7 +308,14 @@ const editor = ref<InstanceType<typeof AdminFormDialog>>();
 const visible = ref(false);
 const editingId = ref<number>();
 const saving = ref(false);
+let saveVersion = 0;
+function startSaving() {
+  const version = ++saveVersion;
+  saving.value = true;
+  return () => { if (version === saveVersion) saving.value = false; };
+}
 const profile = (row?: Warehouse): WarehouseProfile => ({
+  ...(supplierTab.value ? { supplierId: row?.supplierId } : {}),
   name: row?.name ?? '', code: row?.code ?? '',
   regionCode: row?.regionCode ?? '', detailAddress: row?.detailAddress ?? row?.address ?? '',
   manager: row?.manager ?? '', contactPhone: row?.contactPhone ?? '', remark: row?.remark ?? '',
@@ -279,22 +327,48 @@ const beginFeedback = useServerFields(
   (key, message) => feedback.reject(key, draft.value[key as keyof WarehouseProfile], message),
   undefined, feedback.clearField,
 );
+const supplierRequest = useContentRequest();
+const supplierOptions = ref<{ label: string; value: number; disabled?: boolean }[]>([]);
+
+async function loadSuppliers(row?: Warehouse) {
+  const request = supplierRequest.start();
+  supplierOptions.value = [];
+  try {
+    const options = await warehouseSupplierOptions();
+    if (!request.current()) return;
+    supplierOptions.value = options.map(({ id, name }) => ({ label: name, value: id }));
+    if (row?.supplierId && !options.some(option => option.id === row.supplierId)) {
+      supplierOptions.value.push({ label: row.supplierName + '（不可用）', value: row.supplierId, disabled: true });
+    }
+  } catch (error) {
+    if (request.current()) adminFeedback.error(getSafeErrorMessage(error, '供应商加载失败'));
+  } finally {
+    request.finish();
+  }
+}
+
 function openEditor(row?: Warehouse) {
   operations.select('editor');
   editingId.value = row?.id;
   draft.value = profile(row);
+  if (supplierTab.value) void loadSuppliers(row);
   visible.value = true;
 }
 function closeEditor(value: boolean) {
-  if (!value && !saving.value) visible.value = false;
+  if (!value && !saving.value) {
+    supplierRequest.cancel();
+    visible.value = false;
+  }
 }
 function missingFields(submitted: WarehouseProfile) {
   const missing = new Map<keyof WarehouseProfile, string>();
+  if (supplierTab.value && !submitted.supplierId) missing.set('supplierId', '请选择所属供应商');
   if (!getChinaRegionLabel(submitted.regionCode)) missing.set('regionCode', '请选择省市区');
+  if (!submitted.detailAddress.trim()) missing.set('detailAddress', '请输入详细地址');
+  if (supplierTab.value) return missing;
   const required = {
     name: '仓库名称',
     code: '仓库编号',
-    detailAddress: '详细地址',
     manager: '仓库负责人',
     contactPhone: '联系电话',
   } as const;
@@ -316,19 +390,19 @@ async function save() {
       if (draft.value[key] === submitted[key]) feedback.reject(key, submitted[key], message);
     }
   }
-  saving.value = true;
+  const finishSaving = startSaving();
   try {
     if (missing.size) {
       // Check entered identifiers without sending an incomplete form to a write endpoint.
-      if (submitted.name.trim() || submitted.code.trim()) await checkWarehouseProfile(submitted, id);
+      if (submitted.name.trim() || submitted.code.trim()) await checkWarehouseProfile(kind.value, submitted, id);
       if (!current()) return;
       showMissing();
       return rejectFormSubmission(editor.value);
     }
-    const result = await saveWarehouse(submitted, id);
+    const result = await saveWarehouse(kind.value, submitted, id);
     if (!current()) return;
     visible.value = false;
-    adminFeedback.actionSuccess({ action: id ? '编辑' : '新增', target: result.name });
+    adminFeedback.actionSuccess({ action: id ? '编辑' : '新增', target: result.name || warehouseLabel(result) });
     if (!id) page.value = 1;
     await reload();
   } catch (error) {
@@ -338,14 +412,14 @@ async function save() {
       adminFeedback.error(getSafeErrorMessage(error, missing.size ? '仓库校验失败' : '保存仓库失败'));
     }
   } finally {
-    saving.value = false;
+    finishSaving();
   }
 }
 
 const target = ref<Warehouse>();
 function checkStatus(row: Warehouse) {
-  return operations.check('status:' + row.id, () => checkWarehouseStatus(row.id), (fresh) => {
-    if (fresh.status !== row.status) {
+  return operations.check('status:' + row.id, () => checkWarehouseStatus(kind.value, row.id), (fresh) => {
+    if (fresh.status !== row.status || (supplierTab.value && !sameWarehouse(fresh, row))) {
       adminFeedback.warning('仓库状态已变化，请重新操作');
       return reload();
     }
@@ -359,26 +433,30 @@ async function confirmStatus() {
   const row = target.value;
   if (!row || saving.value) return;
   await operations.execute('status:' + row.id, async (current) => {
-    saving.value = true;
+    const finishSaving = startSaving();
     try {
       const status = row.status === 'enabled' ? 'disabled' : 'enabled';
-      await changeWarehouseStatus(row.id, status);
+      await changeWarehouseStatus(kind.value, row.id, status);
       if (!current()) return;
       target.value = undefined;
-      adminFeedback.actionSuccess({ action: status === 'enabled' ? '启用' : '停用', target: row.name });
+      adminFeedback.actionSuccess({ action: status === 'enabled' ? '启用' : '停用', target: row.name || warehouseLabel(row) });
       await reload();
     } catch (error) {
       if (current()) adminFeedback.error(getSafeErrorMessage(error, '更新仓库状态失败'));
     } finally {
-      saving.value = false;
+      finishSaving();
     }
   });
 }
 
 const deleting = ref<Warehouse>();
+function sameWarehouse(fresh: Warehouse | undefined, row: Warehouse) {
+  return fresh?.id === row.id && fresh.name === row.name && fresh.code === row.code &&
+    fresh.supplierId === row.supplierId && (!row.supplierId || fresh.address === row.address);
+}
 function checkDelete(row: Warehouse) {
-  return operations.check('delete:' + row.id, () => checkWarehouseDelete(row.id), (fresh) => {
-    if (fresh?.id !== row.id || fresh.name !== row.name || fresh.code !== row.code) {
+  return operations.check('delete:' + row.id, () => checkWarehouseDelete(kind.value, row.id), (fresh) => {
+    if (!sameWarehouse(fresh, row)) {
       adminFeedback.warning('仓库资料已变化，请重新操作');
       return reload();
     }
@@ -392,31 +470,35 @@ async function confirmDelete() {
   const row = deleting.value;
   if (!row || saving.value) return;
   await operations.execute('delete:' + row.id, async (current) => {
-    saving.value = true;
+    const finishSaving = startSaving();
     try {
-      const removed = await deleteWarehouse(row.id);
+      const removed = await deleteWarehouse(kind.value, row.id);
       if (!current()) return;
       if (removed !== true) {
         adminFeedback.error('删除仓库失败');
         return;
       }
       deleting.value = undefined;
-      adminFeedback.deleted(row.name);
+      adminFeedback.deleted(row.name || warehouseLabel(row));
       await reload();
     } catch (error) {
-      if (current()) adminFeedback.actionError({ action: '删除', target: row.name, error });
+      if (current()) adminFeedback.actionError({ action: '删除', target: row.name || warehouseLabel(row), error });
     } finally {
-      saving.value = false;
+      finishSaving();
     }
   });
 }
 
-watch(getLoginUser, () => {
+watch([getLoginUser, kind], () => {
   content.cancel();
+  supplierRequest.cancel();
+  supplierOptions.value = [];
   rows.value = [];
+  draft.value = profile();
   visible.value = false;
   target.value = undefined;
   deleting.value = undefined;
-  if (can('view')) void reset();
+  saving.value = false;
+  if (activeTab.value) void reset();
 }, { immediate: true });
 </script>

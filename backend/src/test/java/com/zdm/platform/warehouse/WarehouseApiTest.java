@@ -339,4 +339,122 @@ class WarehouseApiTest extends SpringContainerTestSupport {
     sqlSession.clearCache();
     mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isForbidden());
   }
+
+  private static final String SUPPLIER = "/api/admin/supplier-warehouses";
+  private static final String SUPPLIER_ALL = ALL.replace(PREFIX, PREFIX + "supplier.");
+  private static final String ADDRESS = """
+      {"supplierId":99101,"regionCode":"440113","region":"广东省广州市番禺区","detailAddress":"一号园",
+       "status":"disabled","createdByAccountId":99,"storeId":1,"tenantId":1}
+      """;
+
+  private void allowSupplierWarehouses() {
+    jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'",
+        ALL + "," + SUPPLIER_ALL);
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", ALL + "," + SUPPLIER_ALL);
+    jdbc.update("""
+        INSERT INTO suppliers(id,name,owner_scope,owner_id,status,created_by_account_id) VALUES
+        (99101,'甲供应商','platform',0,'enabled',1),(99102,'乙供应商','platform',0,'enabled',2),
+        (99103,'停用供应商','platform',0,'disabled',1),(99104,'已删除供应商','platform',0,'enabled',1)
+        """);
+    jdbc.update("UPDATE suppliers SET deleted_at=NOW(6) WHERE id=99104");
+    jdbc.update("""
+        INSERT INTO suppliers(id,name,owner_scope,owner_id,tenant_id,store_id,status,created_by_account_id)
+        VALUES (99105,'门店供应商','store',1,1,1,'enabled',1)
+        """);
+    sqlSession.clearCache();
+  }
+
+  private JsonNode addSupplierWarehouse(String body) throws Exception {
+    var response = mvc.perform(post(SUPPLIER).header("Authorization", token).contentType("application/json")
+        .content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("enabled"))
+        .andExpect(jsonPath("$.data.createdByAccountId").value(1)).andReturn().getResponse();
+    return json.readTree(response.getContentAsByteArray()).get("data");
+  }
+
+  @Test
+  void supplierAddressesCanRepeatBlankFieldsAndNeverEnterThePlatformDirectory() throws Exception {
+    var platform = create();
+    allowSupplierWarehouses();
+    var first = addSupplierWarehouse(ADDRESS);
+    var second = addSupplierWarehouse(ADDRESS.replace("一号园", "二号园"));
+    assertThat(first.path("supplierName").asText()).isEqualTo("甲供应商");
+    assertThat(first.path("address").asText()).isEqualTo("广东省广州市番禺区一号园");
+    assertThat(first.path("id")).isNotEqualTo(second.path("id"));
+    String item = SUPPLIER + "/" + first.get("id").asLong();
+    mvc.perform(get(item + "/status-check").header("Authorization", token))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.supplierId").value(99101));
+    mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
+        .content("{\"status\":\"disabled\",\"supplierId\":99102}"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.supplierId").value(99101));
+    String named = PROFILE.replace("{", "{\"supplierId\":99101,");
+    mvc.perform(put(item).header("Authorization", token).contentType("application/json").content(named))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("disabled"))
+        .andExpect(jsonPath("$.data.code").value("GZ-01"));
+    for (var op : java.util.List.of(post(SUPPLIER), post(SUPPLIER + "/profile-check"))) {
+      mvc.perform(op.header("Authorization", token).contentType("application/json").content(named))
+          .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[*].field")
+              .value(org.hamcrest.Matchers.containsInAnyOrder("name", "code")));
+    }
+    addSupplierWarehouse(named.replace("99101", "99102"));
+    var cleared = mvc.perform(put(item).header("Authorization", token).contentType("application/json")
+        .content(ADDRESS.replace("99101", "99102"))).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.supplierName").value("乙供应商"));
+    for (String field : java.util.List.of("code", "name", "contactPhone", "manager")) {
+      cleared.andExpect(jsonPath("$.data." + field).value(""));
+    }
+    mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
+        .content("{\"status\":\"enabled\"}")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("enabled"));
+    mvc.perform(get(item + "/delete-check").header("Authorization", token)).andExpect(status().isOk());
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isOk());
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isBadRequest());
+    mvc.perform(get(SUPPLIER).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.length()").value(2));
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.length()").value(1))
+        .andExpect(jsonPath("$.data[0].id").value(platform.get("id").asLong()));
+  }
+
+  @Test
+  void supplierSelectionChecksOwnerDataScopeAndBothPermissionLayers() throws Exception {
+    mvc.perform(get(SUPPLIER).header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(get(SUPPLIER + "/supplier-options").header("Authorization", token)).andExpect(status().isForbidden());
+    allowSupplierWarehouses();
+    String foreign = SUPPLIER + "/" + addSupplierWarehouse(ADDRESS.replace("99101", "99102")).get("id").asLong();
+    String item = SUPPLIER + "/" + addSupplierWarehouse(ADDRESS).get("id").asLong();
+    jdbc.update("UPDATE employees SET data_permission='self' WHERE id=990000");
+    sqlSession.clearCache();
+    mvc.perform(get(SUPPLIER + "/supplier-options").header("Authorization", token))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data[*].name").value(org.hamcrest.Matchers.hasItem("甲供应商")))
+        .andExpect(jsonPath("$.data[*].name").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("乙供应商"))))
+        .andExpect(jsonPath("$.data[*].contactPhone").doesNotExist());
+    mvc.perform(get(SUPPLIER).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[*].supplierId").value(org.hamcrest.Matchers.contains(99101)));
+    for (String id : java.util.List.of("99102", "99103", "99104", "99105", "99999")) {
+      for (var op : java.util.List.of(post(SUPPLIER), post(SUPPLIER + "/profile-check"), put(item))) {
+        mvc.perform(op.header("Authorization", token).contentType("application/json").content(ADDRESS.replace("99101", id)))
+            .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "supplierId"));
+      }
+    }
+    mvc.perform(post(SUPPLIER).header("Authorization", token).contentType("application/json").content("{}"))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[*].field")
+            .value(org.hamcrest.Matchers.containsInAnyOrder("supplierId", "regionCode", "detailAddress")));
+    mvc.perform(delete(foreign).header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(put(foreign).header("Authorization", token).contentType("application/json").content(ADDRESS))
+        .andExpect(status().isForbidden());
+    mvc.perform(patch(foreign + "/status").header("Authorization", token).contentType("application/json")
+        .content("{\"status\":\"disabled\"}")).andExpect(status().isForbidden());
+    var admin = "Bearer " + sessions.issue(accounts.findLatestEnabledByAccountId(1L));
+    mvc.perform(get(SUPPLIER).header("Authorization", admin)).andExpect(status().isForbidden());
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", PREFIX + "supplier.view");
+    sqlSession.clearCache();
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(get(SUPPLIER).header("Authorization", token)).andExpect(status().isOk());
+    mvc.perform(get(SUPPLIER + "/supplier-options").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(get(item + "/delete-check").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isForbidden());
+    jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", ALL);
+    sqlSession.clearCache();
+    mvc.perform(get(SUPPLIER).header("Authorization", token)).andExpect(status().isForbidden());
+  }
 }

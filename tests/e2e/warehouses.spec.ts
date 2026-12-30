@@ -3,6 +3,7 @@ import { installAdminApiMocks } from './admin-api-mocks';
 
 const path = '/supply-chain/warehouse-management';
 const grants = ['view', 'create', 'edit', 'toggle-status', 'delete'].map(action => 'supply-chain.warehouse-management.' + action);
+const supplierGrants = grants.map(action => action.replace('warehouse-management.', 'warehouse-management.supplier.'));
 const labels = ['查看', '新增', '编辑', '停用/启用', '删除'];
 const warehouse = {
   id: 1, code: 'GZ-01', name: '广州中心仓', manager: '李经理',
@@ -373,7 +374,9 @@ test('the supply-chain terminal matrix offers only the registered warehouse acti
   const main = page.getByRole('main');
   await main.locator('.terminal-tabs').getByText('供应链协同系统', { exact: true }).click();
   await main.locator('.permission-module-list').getByText('仓库管理', { exact: true }).click();
-  await expect(main.locator('.permission-matrix .permission-action-grid .t-checkbox')).toHaveText(labels);
+  const matrix = main.locator('.permission-matrix');
+  for (const label of ['平台仓库', '供应商仓库']) await expect(matrix.getByText(label, { exact: true })).toBeVisible();
+  await expect(matrix.locator('.permission-action-grid .t-checkbox')).toHaveText([...labels, ...labels]);
 });
 
 test('the supply-chain role matrix exposes the allocated warehouse actions', async ({ page }) => {
@@ -386,11 +389,131 @@ test('the supply-chain role matrix exposes the allocated warehouse actions', asy
     { id: 42, code: 'DEPOT', name: '仓库管理员', status: 'enabled', functionPermissions: '', dataScope: 'all' },
   ] } }));
   await page.route('**/api/admin/roles/permission-scope?clientCode=supply-chain', route => route.fulfill({
-    json: { code: 0, data: { audience: 'supply-chain', functionPermissions: grants.join(',') } },
+    json: { code: 0, data: { audience: 'supply-chain', functionPermissions: [...grants, ...supplierGrants].join(',') } },
   }));
   await page.goto('/role-management');
   await main.locator('tr').filter({ hasText: '仓库管理员' }).getByText('权限', { exact: true }).click();
   const dialog = page.locator('.t-dialog:visible');
   await expect(dialog.getByText('仓库管理', { exact: true }).first()).toBeVisible();
-  await expect(dialog.locator('.permission-action-grid .t-checkbox')).toHaveText(labels);
+  for (const label of ['平台仓库', '供应商仓库']) await expect(dialog.getByText(label, { exact: true })).toBeVisible();
+  await expect(dialog.locator('.permission-action-grid .t-checkbox')).toHaveText([...labels, ...labels]);
+});
+
+test('both warehouse tabs keep separate records, permissions, filters, and required fields', async ({ page }) => {
+  await login(page, [...grants, ...supplierGrants]);
+  const saved: Record<string, unknown>[] = [];
+  const api = '/api/admin/supplier-warehouses';
+  const writes: string[] = [];
+  await page.route('**/api/admin/warehouses', route => route.fulfill({ json: { code: 0, data: [warehouse] } }));
+  await page.route('**/api/admin/supplier-warehouses**', route => {
+    const req = route.request();
+    const key = new URL(req.url()).pathname.slice(api.length);
+    const ok = (data: unknown) => route.fulfill({ json: { code: 0, data } });
+    if (key === '/supplier-options') return ok([{ id: 42, name: '番禺石材' }]);
+    if (req.method() === 'GET') return ok(key ? saved[0] : saved);
+    writes.push(req.method() + ' ' + (key || '/'));
+    if (req.method() === 'DELETE') {
+      saved.pop();
+      return ok(true);
+    }
+    const body = req.postDataJSON();
+    if (!key) saved.push({ id: 1, status: 'enabled', supplierName: '番禺石材', createdAt: warehouse.createdAt });
+    Object.assign(saved[0], body);
+    saved[0].address = String(saved[0].region) + saved[0].detailAddress;
+    return ok(saved[0]);
+  });
+  await page.goto(path);
+  const main = page.getByRole('main');
+  const tabs = main.locator('.t-tabs__nav-item');
+  await expect(tabs).toHaveText(['平台仓库', '供应商仓库']);
+  await expect(main.locator('tbody')).toContainText('广州中心仓');
+  await main.getByPlaceholder('请输入仓库名称/编号').fill('广州');
+  await main.getByRole('button', { name: '查询' }).click();
+  await tabs.last().click();
+  await expect(main.getByPlaceholder('请输入仓库名称/编号')).toHaveValue('');
+  await expect(main.locator('tbody')).not.toContainText('广州中心仓');
+  await main.getByRole('button', { name: '新增' }).click();
+  const dialog = page.locator('.t-dialog:visible');
+  await dialog.getByRole('button', { name: '确认新增' }).click();
+  for (const message of ['请选择所属供应商', '请选择省市区', '请输入详细地址']) {
+    await expect(dialog.getByText(message, { exact: true })).toBeVisible();
+  }
+  await expect(dialog.locator('.t-form__item').filter({ has: page.locator('.t-is-error') })).toHaveCount(3);
+  expect(writes).toEqual([]);
+  await dialog.getByPlaceholder('请选择所属供应商').click();
+  await page.locator('.t-select-option:visible').filter({ hasText: '番禺石材' }).click();
+  await dialog.getByPlaceholder('请选择省市区').click();
+  for (const label of ['广东省', '广州市', '番禺区']) {
+    await page.locator('.t-cascader__panel:visible').getByText(label, { exact: true }).click();
+  }
+  await dialog.getByPlaceholder('请输入详细地址').fill('园区3号');
+  await dialog.getByRole('button', { name: '确认新增' }).click();
+  const row = main.locator('tbody tr').first();
+  await expect(row).toContainText('番禺石材');
+  await expect(row).toContainText('广东省广州市番禺区园区3号');
+  expect(saved[0]).toMatchObject({ supplierId: 42, name: '', code: '', manager: '', contactPhone: '' });
+  await main.getByPlaceholder('请输入所属供应商').fill('无结果');
+  await main.getByRole('button', { name: '查询' }).click();
+  await expect(main.locator('tbody')).not.toContainText('番禺石材');
+  await main.getByRole('button', { name: '重置' }).click();
+  await row.getByText('编辑', { exact: true }).click();
+  await expect(dialog.getByPlaceholder('请选择所属供应商')).toHaveValue('番禺石材');
+  await dialog.getByPlaceholder('请输入详细地址').fill('园区4号');
+  await dialog.getByRole('button', { name: '确认保存' }).click();
+  await expect(row).toContainText('园区4号');
+  await row.getByText('停用', { exact: true }).click();
+  await expect(dialog).toContainText('番禺石材 · 广东省广州市番禺区园区4号');
+  await dialog.getByRole('button', { name: '确认停用' }).click();
+  await expect(row.locator('.t-tag')).toHaveText('停用');
+  await row.getByText('删除', { exact: true }).click();
+  await expect(dialog).toContainText('番禺石材 · 广东省广州市番禺区园区4号');
+  await dialog.getByRole('button', { name: '确认删除' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(main.locator('tbody')).not.toContainText('番禺石材');
+  expect(writes).toEqual(['POST /', 'PUT /1', 'PATCH /1/status', 'DELETE /1']);
+  await tabs.first().click();
+  await expect(main.locator('tbody')).toContainText('广州中心仓');
+  await expect(main.getByPlaceholder('请输入所属供应商')).toHaveCount(0);
+});
+
+test('supplier-only view hides tabs and cannot fetch platform rows or edit supplier warehouses', async ({ page }) => {
+  await login(page, [supplierGrants[0]]);
+  const requests: string[] = [];
+  await page.route('**/api/admin/*warehouses**', route => {
+    requests.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ json: { code: 0, data: [{ ...warehouse, name: '', code: '', supplierId: 7, supplierName: '北区石材' }] } });
+  });
+  await page.goto(path);
+  const main = page.getByRole('main');
+  await expect(main.locator('tbody')).toContainText('北区石材');
+  await expect(main.locator('.t-tabs')).toHaveCount(0);
+  await expect(main.getByText(/^(新增|编辑|停用|删除|操作)$/)).toHaveCount(0);
+  expect(requests).toEqual(['/api/admin/supplier-warehouses']);
+});
+
+test('a late platform delete check cannot target the supplier warehouse with the same id', async ({ page }) => {
+  await login(page, [...grants, ...supplierGrants]);
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  await page.route('**/api/admin/warehouses', route => route.fulfill({ json: { code: 0, data: [warehouse] } }));
+  await page.route('**/api/admin/warehouses/1/delete-check', async route => {
+    await pending;
+    await route.fulfill({ json: { code: 0, data: warehouse } });
+  });
+  await page.route('**/api/admin/supplier-warehouses', route => route.fulfill({
+    json: { code: 0, data: [{ ...warehouse, supplierId: 42, supplierName: '番禺石材', name: '', code: '' }] },
+  }));
+  await page.goto(path);
+  const main = page.getByRole('main');
+  const sent = page.waitForRequest('**/api/admin/warehouses/1/delete-check');
+  await main.getByText('删除', { exact: true }).click();
+  await sent;
+  await main.getByText('供应商仓库', { exact: true }).click();
+  await expect(main.locator('tbody')).toContainText('番禺石材');
+  const received = page.waitForResponse('**/api/admin/warehouses/1/delete-check');
+  finish();
+  await (await received).finished();
+  await main.getByPlaceholder('请输入所属供应商').fill('番禺');
+  await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
+  await expect(main.locator('tbody')).not.toContainText('广州中心仓');
 });
