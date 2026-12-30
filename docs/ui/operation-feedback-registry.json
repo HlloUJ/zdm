@@ -13109,10 +13109,10 @@
     },
     {
       "source": "src/pages/warehouse/index.vue",
-      "sha256": "f65d5f6f75ecad2d4a91109728d674adcb0001f6706ade7d3d7e51fe066bf0f7",
+      "sha256": "6ddcbcd9b740645b4f2192f14e9b0d6c9d17dee6ebff19e6718b0e801b2c3f5e",
       "pages": {
         "src/pages/warehouse/index.vue": {
-          "script": "fac156b8ee753708cba1f6d862b6dd141c5da57b00a6378af93ef73d220188ee",
+          "script": "ffd49284eec5d1b11723f08acf20c59a45e6f6632f223cd1dd459c48dda030e6",
           "actions": {
             "action → openEditor()": "form",
             "click → checkDelete(row)": "single",
