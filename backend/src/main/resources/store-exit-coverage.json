@@ -1344,6 +1344,14 @@
       "disposition": "shared",
       "basis": "供应链独立维护的仓库资料，不属于任何门店，单店退出时保留"
     },
+    "supplier_warehouses": {
+      "columns": [
+        "address", "code", "contact_phone", "created_at", "created_by_account_id", "id",
+        "manager", "name", "region", "region_code", "remark", "status", "supplier_id", "updated_at"
+      ],
+      "disposition": "shared",
+      "basis": "V1.3 第三章，供应链端独立维护且仅关联平台供应商，门店及租户退出时保留"
+    },
     "supplier_supply_types": {
       "columns": ["code", "created_at", "created_by_account_id", "id", "name", "status", "updated_at"],
       "disposition": "shared",
@@ -1521,6 +1529,7 @@
     "stores/tenant_id/tenants/id/NO ACTION",
     "supplier_supply_type_links/supplier_id/suppliers/id/CASCADE",
     "supplier_supply_type_links/supply_type_id/supplier_supply_types/id/NO ACTION",
+    "supplier_warehouses/supplier_id/suppliers/id/NO ACTION",
     "suppliers/store_id/stores/id/NO ACTION",
     "suppliers/tenant_id/tenants/id/NO ACTION",
     "supply_chain_admin_profiles/identity_id/account_identities/id/CASCADE",
@@ -1913,6 +1922,10 @@
     "supply_warehouses.created_by_account_id": {
       "kind": "live",
       "basis": "供应链仓库创建人用于数据权限与姓名展示，门店退出时保留主体"
+    },
+    "supplier_warehouses.created_by_account_id": {
+      "kind": "live",
+      "basis": "供应商仓库创建人用于供应链数据权限与姓名展示，保留仍在使用的账号主体"
     },
     "supplier_supply_types.created_by_account_id": {
       "kind": "live",

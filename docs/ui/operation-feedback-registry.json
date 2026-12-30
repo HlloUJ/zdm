@@ -552,7 +552,7 @@
       }
     },
     "src/pages/dashboard/index.vue": {
-      "script": "65eef6a820cddb76b8d472674aa017be3d2e254c3db656d62a82e179062562da",
+      "script": "519b6fb309bfb120050484becc797e52a8ac3302af24bb06472c1725874f0a24",
       "actions": {}
     },
     "src/pages/employee-invite/index.vue": {
@@ -1598,7 +1598,7 @@
       }
     },
     "src/pages/warehouse/index.vue": {
-      "script": "64ebe633da6d21c92e13517e4acbe68cc09ce7ee9684a99e4e0cb7e77d668838",
+      "script": "0bac32f15f024a32465dad71b295022d7b3aef7cad9acf86add62d14974000d1",
       "actions": {
         "action → openEditor()": "form",
         "click → checkDelete(row)": "single",
@@ -1610,6 +1610,7 @@
         "page-change → changePage": "query",
         "reset → reset": "query",
         "search → search": "query",
+        "tab-change → changeTab": "query",
         "update:visible → closeDelete": "view",
         "update:visible → closeEditor": "form",
         "update:visible → closeStatus": "view"
@@ -2351,10 +2352,14 @@
     "backend/src/main/java/com/zdm/platform/storeexit/StoreExitFollowupService.java": "dc742280e1648717dec3e01ac66450a5c458299d3a50fd58898f73a35ecf9df6",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierController.java": "7251cf378eab1deddffc33dceb6d5a11c8a22163ec2aca46762bfce44e40984c",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierService.java": "1debdd652da12c69704df714d7728a0eccead766b1b01e36692de96a0faa4e87",
-    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseController.java": "6ba46e5dfc80dd35103aa283ae3967e2fc8ed214709bd7616fcdbeb532c5a758",
-    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseService.java": "b8a7054d23f4f2db3c9ad69f2d7fe6edc2c11d6fdd224155777e4891871edfdb",
-    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseRequest.java": "fdcd57be9119465ff922ab6c1676504bed7f3db8bfd4b53dd73281a1911db3d6",
-    "src/services/warehouses.ts": "dacb47c1b63ddc5cc8baa6e1712b69df7cd48f517bd2dd1aa4f09f22cb02ac57",
+    "backend/src/main/java/com/zdm/platform/warehouse/SupplierWarehouseService.java": "a8345538e7898460c1e72df840304452c3b9df7020826ff86c7ace5b20d63458",
+    "backend/src/main/java/com/zdm/platform/warehouse/SupplierWarehouseController.java": "efce3f45c264279a03bffafdfe6f5d28c8cf19f6fb44802d83da7723477e331c",
+    "backend/src/main/java/com/zdm/platform/warehouse/SupplierWarehouse.java": "1767a0e4ad3d9ee189654d0e48c371406c5abdc7a1f96d6754ed4992f54b130c",
+    "backend/src/main/java/com/zdm/platform/warehouse/SupplierWarehouseMapper.java": "8319ea02c00260cc2628fa04e3a7455224f6725317f2d406cb6b5df995e5d125",
+    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseController.java": "d230d224dd0b25c71ce2c16fd4b4bd594bf002348b232132d588f0451638109e",
+    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseService.java": "8b02e671578fb4d58c7fe16affbbf2e0cc11235b5ff5deae3ee24769db868d0a",
+    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseRequest.java": "0aa0325782f35c6a730baa61062304a4889f168662f3b03bf7c6547496972927",
+    "src/services/warehouses.ts": "be311ca60ccd0aa44484ecaea8e4502691d21cc83931f60b33cc35bb18e23089",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierSupplyTypeController.java": "a67b8b4f24f4728c8bbee7015839b29cf8750033499d7272e89be8306d0b35d2",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierSupplyTypeService.java": "19660665cd07abb9db2512d224f80c40da229f63591d689de273e89686f05605",
     "src/components/foundation/feedback/adminFeedback.ts": "bc0870d5815faceaaff0454cf3dfd314d2424215e88af4bdd69fd97fdeeab718",

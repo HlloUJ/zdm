@@ -1241,7 +1241,7 @@ test('filters terminal allocation to shared and terminal-only modules and persis
     await main.locator('.terminal-tabs').getByText(terminal, { exact: true }).click();
     await expect(moduleList.locator('.permission-module-item > span:first-child')).toHaveText([
       ...(terminal === '城市合伙人门店管理后台' ? ['商品管理', '客户管理', '订单管理', '价格配置'] : []),
-      '供应商管理',
+      '外部供应商管理',
       '门店分类管理',
       '权限管理',
     ]);
@@ -1281,7 +1281,7 @@ test('filters terminal allocation to shared and terminal-only modules and persis
       await expect(matrix.getByText('一级菜单直达')).toBeVisible();
       await expect(matrix.getByText('指导价设置')).toHaveCount(0);
     }
-    await moduleList.getByText('供应商管理', { exact: true }).click();
+    await moduleList.getByText('外部供应商管理', { exact: true }).click();
     await expect(matrix.locator('.permission-action-grid .t-checkbox')).toHaveText([
       '查看',
       '新增',

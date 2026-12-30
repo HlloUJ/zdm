@@ -3,6 +3,7 @@ import { canonicalBatchPermission } from './batchActionPermissions';
 import { productAllViewPages, supervisedProductPages } from './productAllView';
 import { canPreviewStoreOrders } from './orderPrototypePreview';
 import { getUserFunctionAudience, isFunctionAllowedForAudience } from './functionAudience';
+import { managementPageLabels } from './managementPageLabels';
 import type { LoginUser } from './auth';
 
 export interface AdminMenuItem {
@@ -238,7 +239,11 @@ export const adminMenuEntries: AdminMenuEntry[] = [
       },
     ],
   },
-];
+].map((entry: AdminMenuEntry) => {
+  if (!('path' in entry) || !entry.permissionPrefix) return entry;
+  const label = managementPageLabels[entry.permissionPrefix];
+  return label ? { ...entry, label } : entry;
+});
 
 export const routePermissionPrefixMap = Object.fromEntries(
   adminMenuEntries.flatMap((entry) => {

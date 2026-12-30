@@ -105,7 +105,7 @@ for (const product of products) {
 
     await editPrice('2');
     await expect(pending).toHaveText('1 项未保存');
-    await page.locator('.side-nav').getByText('仓库管理', { exact: true }).click();
+    await page.locator('.side-nav').getByText('库存地址管理', { exact: true }).click();
     await expect(page).toHaveURL(/\/supply-chain\/warehouse-management$/);
     await expect(board).toHaveCount(0);
     await page.goBack();
