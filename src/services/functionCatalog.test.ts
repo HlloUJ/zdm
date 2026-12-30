@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { adminMenuEntries } from './adminPermissions';
 
 import {
   collectFunctionCatalogRows,
@@ -132,6 +133,18 @@ describe('full function catalog', () => {
       );
     }
     expect(getFunctionCatalogPermissionValues([module])).toHaveLength(14);
+  });
+
+  it('uses the external supplier name for the shared menu and every eligible terminal', () => {
+    const value = 'admin.supplier-management';
+    const label = '外部供应商管理';
+    expect(adminMenuEntries).toContainEqual(expect.objectContaining({
+      path: '/supplier-management', permissionPrefix: value, label,
+    }));
+    for (const terminal of ['supply-chain', 'store', 'supplier'] as const) {
+      const module = terminalFunctionTrees[terminal].find(item => item.value === value);
+      expect(module).toMatchObject({ label, menus: [{ direct: true, pages: [{ value, label: '外部供应商管理页' }] }] });
+    }
   });
 
   it('keeps platform, supplier and store capabilities in their respective audiences', () => {

@@ -4,6 +4,7 @@ import { supplyTypeModule } from './supplierTypePermissions';
 import { productAllViewPages, supervisedProductPages } from './productAllView';
 import { canPreviewStoreOrders } from './orderPrototypePreview';
 import { getUserFunctionAudience, isFunctionAllowedForAudience } from './functionAudience';
+import { managementPageLabels } from './managementPageLabels';
 import type { LoginUser } from './auth';
 
 export interface AdminMenuItem {
@@ -241,7 +242,11 @@ export const adminMenuEntries: AdminMenuEntry[] = [
       },
     ],
   },
-];
+].map((entry: AdminMenuEntry) => {
+  if (!('path' in entry) || !entry.permissionPrefix) return entry;
+  const label = managementPageLabels[entry.permissionPrefix];
+  return label ? { ...entry, label } : entry;
+});
 
 // The subpage still has its own route guard even though it no longer has a sidebar item.
 export const routePermissionPrefixMap = Object.fromEntries(
