@@ -10,6 +10,7 @@ import AddTarget from './AddTarget.vue'
 import Grid from './Grid.vue'
 import StorageName from './StorageName.vue'
 
+const emit=defineEmits<{select:[name:string]}>()
 const b=useAllocation()
 const site=computed(()=>b.current)
 // Reserve both inputs for a mixed SKU so that switching sources does not move the dialog.
@@ -25,7 +26,7 @@ const stockGroups=computed(()=>stockTypes.map(type=>({
       <div class="site-options">
         <button v-for="s of b.sites" :key="s.name" type="button" class="site-option" :data-origin="s.name"
           :aria-current="s.name===site.name?'true':undefined" :disabled="!s.limit"
-          @click="b.origin=s.name">
+          @click="emit('select',s.name)">
           <span class="option-main">
             <span class="option-title"><span>{{s.name}}</span></span>
             <span class="alloc-status">
@@ -33,7 +34,10 @@ const stockGroups=computed(()=>stockTypes.map(type=>({
               <span v-else-if="b.atSource(s)" class="option-amount">-{{b.atSource(s)}}</span>
             </span>
           </span>
-          <span class="option-meta">可调拨 {{s.available}}</span>
+          <span class="option-meta">
+            <span>可调拨 {{s.available}}</span>
+            <span v-if="b.issueAt(s.name)" class="alloc-error">{{b.issueAt(s.name)}}</span>
+          </span>
         </button>
       </div>
     </section>

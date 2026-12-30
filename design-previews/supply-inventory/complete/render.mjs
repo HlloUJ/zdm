@@ -208,6 +208,92 @@ async function allocationExample() {
   ])
   await shot('confirm-allocation')
   console.log('供应商和租户的调入卡片均以存放地为主，3 处调出、4 处调入的 7 件分配核对通过')
+  await checkTransferReady()
+}
+
+// Five destinations at the selected origin, seven distinct destinations in the batch.
+async function checkTransferReady() {
+  const flagship='泉州旗舰店'
+  const origin=name=>transfer.locator('[data-origin="'+name+'"]')
+  const move=transfer.getByRole('button',{name:'调拨',exact:true})
+  const expected=[
+    [home,5,[[warehouse,1],[flagship,1],[store,1],[factory,1],['悦居家居 · 晋江万达店',1]]],
+    [flagship,2,[['福建石材厂 · 水头成品库',1],[home,1]]],
+    [factory,4,[[warehouse,2],[home,2]]],
+  ]
+  const valid=async()=>{
+    assert.deepEqual(await numbers(transfer.locator('[data-summary] b,[data-summary] strong')),[3,7,9,2,11])
+    assert.deepEqual(await transfer.locator('.option-amount').allInnerTexts(),['-5','-2','-4'])
+    assert.equal(await transfer.locator('[data-empty], [data-invalid], .alloc-error').count(),0)
+    assert.ok(await move.isEnabled(),'有效调拨 5+2+4 应可进入确认')
+    await move.click()
+    await checkGroups(review,expected)
+  }
+
+  // Continue from the seven-unit example, then correct a previously empty quantity.
+  await close(review,'取消')
+  await origin(flagship).click()
+  await add(home)
+  await newest.first().fill('1')
+  await origin(home).click()
+  await add(store)
+  await newest.first().fill('1')
+  await add(factory,'福建石材厂')
+  await newest.first().fill('1')
+  await add('晋江万达店','悦居家居','租户')
+  await move.click()
+  assert.ok(await move.isDisabled())
+  await newest.first().fill('1')
+  await checkCards('5 / 6')
+  assert.ok(await move.isEnabled())
+  const warning=el('.t-message:visible').filter({hasText:'请填写调拨数量'})
+  await warning.waitFor({state:'hidden'})
+  await shot('transfer-ready')
+  await valid()
+  await close(review,'取消')
+  console.log('3 处调出、7 处调入、已购买 9、未购买 2，补填后可进入确认')
+
+  // A different source can still have a pending destination with no quantity.
+  await origin(flagship).click()
+  await add('泉州东海店','悦居家居','租户')
+  await origin(home).click()
+  await move.click()
+  await transfer.locator('[data-empty]').waitFor()
+  await origin(home).click()
+  await checkCards('5 / 6')
+  assert.deepEqual(await numbers(transfer.locator('[data-summary] b,[data-summary] strong')),[3,7,9,2,11])
+  assert.ok(await move.isDisabled())
+  assert.deepEqual(await origin(flagship).locator('.alloc-error').allInnerTexts(),['待填数量'],'切换后应标明哪一处调出位置漏填了数量')
+  await warning.waitFor({state:'hidden'})
+  await shot('transfer-pending')
+  await origin(flagship).click()
+  assert.equal(await incoming.locator('[data-empty] input:focus').count(),1)
+  await submit(transfer,'移除悦居家居 · 泉州东海店')
+  await valid()
+  await close(review,'取消')
+
+  // A pending destination below the fold must be reachable from the source list.
+  await origin(home).click()
+  const older=incoming.locator('[data-drop]').last().locator('input')
+  await older.fill('')
+  await move.click()
+  await origin(factory).click()
+  await origin(home).click()
+  await ready()
+  assert.ok(await older.evaluate(input=>{
+    const row=input.getBoundingClientRect(), list=input.closest('.alloc-incoming').getBoundingClientRect()
+    return document.activeElement===input && row.top>=list.top && row.bottom<=list.bottom
+  }))
+  await older.fill('1')
+  await valid()
+  await close(review,'确认调拨')
+  assert.deepEqual(await totals(table),[35,5,30])
+  await click(actions(table),'详情')
+  await el('[data-current="locations"]').waitFor()
+  for (const [site,quantity] of [[home,6],[flagship,1],[factory,22],[warehouse,3],[store,1]]) {
+    assert.deepEqual(await stock(site,'site-total'),[quantity])
+  }
+  console.log('跨位置和长列表漏填均可定位，补齐或移除后恢复，确认 11 张后模拟库存合计仍为 35')
 }
 
 async function checkErrorButtons() {

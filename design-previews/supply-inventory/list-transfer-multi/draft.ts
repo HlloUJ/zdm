@@ -116,6 +116,7 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
   function setAmount(d:Drop,l:Line,text:string) {
     if (number(text)>qty(d,l)) d.increasedAt[l.key]=++edit
     d.amounts[l.key]=text
+    if (attempted.value && !invalid.value) attempted.value=false
   }
   const allocations = computed(()=>new Map(lines.map(l=>{
     let amount=0
@@ -149,6 +150,21 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
     const s=out.value.find(s=>s.name===label)
     return before(label)+(incoming.value.find(r=>r.name===label)?.amount??0)-(s ? atSource(s) : 0)
   }
+  // Use the same live issues for source labels, the button and final validation.
+  const missing = computed(()=>drops.filter(d=>!atTarget(d)))
+  const blockedRoute = computed(()=>legs.value.find(({d,l})=>blocked(d,l))?.d)
+  function issueAt(from:string) {
+    if (!attempted.value) return ''
+    if (missing.value.some(d=>d.from===from)) return '待填数量'
+    return blockedRoute.value?.from===from ? '地点异常' : ''
+  }
+  const invalid = computed(()=>{
+    if (overflow.value) return '累计调拨数量超过可售库存'
+    if (!drops.length) return '请添加调入地点'
+    if (missing.value.length) return '请填写调拨数量或移除空白调入地点'
+    if (blockedRoute.value) return '请检查调出位置和调入地点'
+    return ''
+  })
   function conflict(to:Destination,from:string) {
     const site=sites.find(s=>s.name===from)
     if (!site?.limit) return '该位置没有可售库存'
@@ -165,9 +181,10 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
   function destination(to:Destination) {
     const from=addingFrom.value
     if (!from || conflict(to,from)) return
+    // Adding a destination must not dismiss errors on another source.
+    if (!missing.value.length) attempted.value=false
     const d=add(from,to)
     addingFrom.value=undefined
-    attempted.value=false
     return d.id
   }
   function openTarget() {
@@ -176,7 +193,7 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
   function remove(d:Drop) {
     const i=drops.indexOf(d)
     if (i>=0) drops.splice(i,1)
-    attempted.value=false
+    if (!missing.value.length) attempted.value=false
   }
   // Examples are deep links only. The list action always opens an empty draft.
   if (exampleMode==='overflow' && product.id==='C100826') {
@@ -209,18 +226,10 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
     }
   }
 
-  const empty = computed(()=>drops.find(d=>!atTarget(d)))
-  const invalid = computed(()=>{
-    if (overflow.value) return '累计调拨数量超过可售库存'
-    if (!drops.length) return '请添加调入地点'
-    if (empty.value) return '请填写调拨数量或移除空白调入地点'
-    if (legs.value.some(({d,l})=>blocked(d,l))) return '请检查调出位置和调入地点'
-    return ''
-  })
   function review() {
     attempted.value=true
     if (invalid.value) {
-      const problem=sites.find(sourceOverflow)?.name??empty.value?.from
+      const problem=sites.find(sourceOverflow)?.name ?? missing.value[0]?.from ?? blockedRoute.value?.from
       if (problem) origin.value=problem
       return false
     }
@@ -260,7 +269,7 @@ function buildDraft(product:Sku, example:boolean, exampleMode:string|null) {
       review()
     }
   }
-  return reactive({ product,sites,unit,origin,current,attempted,checking,addingFrom,empty,
+  return reactive({ product,sites,unit,origin,current,attempted,checking,addingFrom,issueAt,
     drops,shown,name,targetStorage,targetLabel,blocked,setAmount,assigned,causesOverflow,atSource,atTarget,sourceOverflow,
     overflow,total,paid,out,incoming,before,after,conflict,destination,openTarget,remove,invalid,review,save })
 }

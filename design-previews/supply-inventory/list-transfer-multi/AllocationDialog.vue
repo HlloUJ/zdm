@@ -18,14 +18,21 @@ const reviewDisabled=computed(()=>b.overflow || (import.meta.env.COMPLETE_INVENT
 // The first button opens the review. Only the second dialog confirms the transfer.
 const action={kind:'navigation',action:'review-transfer' as keyof typeof buttons.confirmationNavigation} as const
 const element=ref<HTMLElement>()
+async function revealIssue() {
+  await nextTick()
+  const issue = element.value?.querySelector<HTMLElement>('[data-invalid], [data-empty]')
+  issue?.scrollIntoView({block:'nearest'})
+  issue?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus({preventScroll:true})
+}
+function selectOrigin(name:string) {
+  b.origin=name
+  if (b.issueAt(name) || b.sourceOverflow(b.current)) revealIssue()
+}
 async function next() {
   if (!b.review()) {
     adminFeedback.warning(b.invalid)
-    await nextTick()
-    const issue = element.value?.querySelector<HTMLElement>('[data-invalid], [data-empty]') ??
-      element.value?.querySelector<HTMLElement>('[data-add-target]')
-    issue?.scrollIntoView({ block:'nearest' })
-    issue?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus({preventScroll:true})
+    if (b.drops.length) await revealIssue()
+    else element.value?.querySelector<HTMLElement>('[data-add-target]')?.scrollIntoView({block:'nearest'})
   } else if (element.value) element.value.scrollTop=0
 }
 function finish(){
@@ -53,7 +60,7 @@ function finish(){
         <div class="overall"><span>当前总库存</span><div><b>{{count(product)}}</b>{{unit}}</div></div>
       </header>
       <div class="alloc-body" ref="element">
-        <BySite/>
+        <BySite @select="selectOrigin"/>
       </div>
       <div class="batch">
         <div class="sums" data-summary aria-live="polite">
