@@ -6,7 +6,7 @@ import { matches, type Choice } from './directory'
 import { siteTypes, siteType } from './catalog'
 import AddressText from './AddressText.vue'
 
-const props=defineProps<{locations:Choice[]; picked:Choice[]; selected:Set<string>; query:string}>()
+const props=defineProps<{placeLabel:string; locations:Choice[]; picked:Choice[]; selected:Set<string>; query:string}>()
 const emit=defineEmits<{toggle:[item:Choice];edit:[item:Choice];clear:[];'update:query':[value:string]}>()
 const tabs=['全部',...siteTypes] as const
 const active=ref<typeof tabs[number]>('全部')
@@ -41,7 +41,7 @@ async function moveTab(event:KeyboardEvent) {
   <div ref="work" class="target-work site-checklist">
     <div class="site-catalog">
       <div class="site-toolbar">
-        <div class="site-tabs" role="tablist" aria-label="调入地点分类" @keydown="moveTab">
+        <div class="site-tabs" role="tablist" :aria-label="placeLabel+'分类'" @keydown="moveTab">
           <TTabs v-model="active">
             <TTabPanel v-for="tab in tabs" :key="tab" :value="tab">
               <template #label>
@@ -53,7 +53,7 @@ async function moveTab(event:KeyboardEvent) {
           </TTabs>
         </div>
         <div class="site-search" @keydown.enter.prevent>
-          <t-input :value="query" clearable aria-label="搜索调入地点" placeholder="请输入地点名称/所属单位/地址"
+          <t-input :value="query" clearable :aria-label="'搜索'+placeLabel" placeholder="请输入地点名称/所属单位/地址"
             @change="emit('update:query',String($event ?? ''))">
             <template #prefix-icon><SearchIcon/></template>
           </t-input>
@@ -77,17 +77,17 @@ async function moveTab(event:KeyboardEvent) {
           </div>
         </div>
         <div v-else class="target-empty">
-          <span>{{query?'未找到匹配的调入地点':'暂无可选的调入地点'}}</span>
+          <span>{{query?'未找到匹配的':'暂无可选的'}}{{placeLabel}}</span>
           <t-link v-if="query || active!=='全部'" theme="primary" href="#" @click.prevent="active='全部';emit('update:query','')">显示全部</t-link>
         </div>
       </div>
     </div>
-    <aside class="target-picked" aria-label="已选调入地点">
+    <aside class="target-picked" :aria-label="'已选'+placeLabel">
       <div class="picked-head">
         <strong aria-live="polite">已选 <b>{{picked.length}}</b> 处</strong>
         <t-link v-if="picked.length" theme="primary" href="#" @click.prevent="emit('clear')">清空</t-link>
       </div>
-      <div v-if="!picked.length" class="target-empty">暂未选择调入地点</div>
+      <div v-if="!picked.length" class="target-empty">暂未选择{{placeLabel}}</div>
       <div v-else ref="list" class="picked-list">
         <div v-for="item in newestFirst" :key="item.id" :data-picked="item.target.site">
           <div>

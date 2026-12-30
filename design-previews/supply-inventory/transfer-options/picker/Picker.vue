@@ -1,10 +1,12 @@
 <script lang="ts">
 import { useDraft, sameAddress } from '../../list-transfer-multi/draft'
 import type { Sku } from '../../simple/stock'
+import type { Destination } from '../../simple/receive'
+import type { ReceiptPickerScope } from '../../receipt-split/registry'
 import type { Choice } from './directory'
 
-// A manually completed site belongs to the open transfer, not the global directory.
-const completedSites=new WeakMap<ReturnType<typeof useDraft>,Choice>()
+// Address edits live only for the open receipt or transfer.
+const completedSites=new WeakMap<ReturnType<typeof useDraft> | ReceiptPickerScope,Choice>()
 
 // Remember additions only for the current SKU during this offline preview.
 const drafts=new WeakMap<Sku,ReturnType<typeof useDraft>>()
@@ -19,7 +21,7 @@ import { computed, reactive, ref, watch, nextTick } from 'vue'
 import { Cascader as TCascader } from 'tdesign-vue-next'
 import { SearchIcon } from 'tdesign-icons-vue-next'
 import { AdminFormDialog, adminFeedback } from '@/components/foundation'
-import { operationConfirmation } from '@/components/foundation/actions/confirmation'
+import { formConfirmation, operationConfirmation } from '@/components/foundation/actions/confirmation'
 import { chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel } from '@/utils/chinaRegions'
 import { lookup } from '../../receipt/locations'
 import OrganisationSelect from '../../receipt/OrganisationSelect.vue'
@@ -31,12 +33,18 @@ import SiteChecklist from './SiteChecklist.vue'
 import SiteAddress from './SiteAddress.vue'
 import './picker.css'
 
-const props=defineProps<{product:Sku; example?:boolean; allocation?:ReturnType<typeof useDraft>}>()
-const emit=defineEmits<{close:[addedId?:number]}>()
-const draft=props.allocation ?? forProduct(props.product)
-const from=draft.addingFrom ?? draft.current.name
-const plan=props.allocation ? ref(checklistPlan) : usePlan()
-const action=operationConfirmation('添加')
+const props=defineProps<{
+  product:Sku; example?:boolean; allocation?:ReturnType<typeof useDraft>; receipt?:ReceiptPickerScope
+}>()
+const emit=defineEmits<{close:[addedId?:number]; add:[destinations:Destination[]]}>()
+// First receipts have no stock or transfer origin. Only a transfer needs an allocation draft.
+const transfer=props.receipt ? undefined : props.allocation ?? forProduct(props.product)
+const draft=props.receipt ?? transfer!
+const from=transfer?.addingFrom ?? transfer?.current.name ?? ''
+const integrated=!!(props.receipt || props.allocation)
+const plan=integrated ? ref(checklistPlan) : usePlan()
+const placeLabel=props.receipt ? '入库地点' : '调入地点'
+const action=props.receipt ? formConfirmation('create') : operationConfirmation('添加')
 // Keep address edits in this draft. Never write to the shared location directory.
 const locations=reactive(directory.filter(item=>!draft.conflict(item.target,from))
   .map(item=>({...item,target:{...item.target}})))
@@ -49,7 +57,7 @@ const unlisted=reactive({...completed,target:{...completed.target}})
 const pending=ref<Choice>()
 const checklist=computed(()=>plan.value.id==='05')
 const eligible=(item:Choice)=>!checklist.value || !!siteType(item)
-const preset=!props.allocation && new URLSearchParams(location.search).get('sample')==='selected'
+const preset=!integrated && new URLSearchParams(location.search).get('sample')==='selected'
 const picked=ref<Choice[]>(preset?locations.filter(item=>
   eligible(item) && ['泉州旗舰店','水头成品库','晋江万达店'].includes(item.target.site)):[])
 const ids=computed(()=>new Set(picked.value.map(item=>item.id)))
@@ -149,16 +157,21 @@ function confirm(){
   if(disabled.value) return
   const selected=picked.value.slice()
   if(manual.value && extra.value) selected.push(extra.value)
+  const destinations=selected.map(item=>{
+    if(!integrated || item.id!==unlisted.id) return item.target
+    completed.manualAddress=item.manualAddress
+    completed.target.address=item.target.address
+    completedSites.set(draft,completed)
+    return completed.target
+  })
+  if(!transfer) {
+    emit('add',destinations)
+    return
+  }
   let addedId:number|undefined
-  for(const item of selected) {
-    const manualSite=props.allocation && item.id===unlisted.id
-    if(manualSite) {
-      completed.manualAddress=item.manualAddress
-      completed.target.address=item.target.address
-      completedSites.set(draft,completed)
-    }
-    draft.openTarget()
-    addedId=draft.destination(manualSite ? completed.target : item.target)
+  for(const target of destinations) {
+    transfer.openTarget()
+    addedId=transfer.destination(target)
   }
   if(props.allocation) {
     emit('close',addedId)
@@ -170,8 +183,8 @@ function confirm(){
 </script>
 
 <template>
-  <AdminFormDialog visible header="添加调入地点" :data="other" form-layout="custom"
-    :confirmation="action" confirm-function="submit" :confirm-btn="{disabled}"
+  <AdminFormDialog visible :header="receipt?'新增地点':'添加调入地点'" :data="other" form-layout="custom"
+    :confirmation="action" :confirm-function="receipt?'create':'submit'" :confirm-btn="{disabled}"
     dialog-class-name="target-dialog" :width="width" :close-on-esc-keydown="!pending"
     :close-on-overlay-click="!pending" @close="!pending && emit('close')" @confirm="confirm">
     <section class="target-picker" :data-plan="plan.id">
@@ -201,7 +214,7 @@ function confirm(){
       </div>
 
       <template v-else>
-        <SiteChecklist v-if="checklist" :locations="choices" :picked="picked" :selected="ids"
+        <SiteChecklist v-if="checklist" :place-label="placeLabel" :locations="choices" :picked="picked" :selected="ids"
           v-model:query="query" @toggle="toggle" @edit="pending=$event" @clear="clear"/>
         <div v-else class="target-work" ref="workspace" :style="{height:searchHeight}">
           <nav v-if="plan.id==='04' && filtered.length" class="target-index" aria-label="定位分类">
@@ -251,6 +264,6 @@ function confirm(){
       </template>
     </section>
   </AdminFormDialog>
-  <SiteAddress v-if="pending" :location="pending"
+  <SiteAddress v-if="pending" :place-label="placeLabel" :location="pending"
     @cancel="pending=undefined" @save="keepAddress"/>
 </template>

@@ -3,6 +3,8 @@ import { listIssueKey } from '../list-issue/issue'
 import IssueDialog from '../list-issue/IssueDialog.vue'
 import { listTransferKey } from '../list-transfer/registry'
 import TransferPreview from './TransferPreview.vue'
+import { receiptPickerKey } from '../receipt-split/registry'
+import Picker from '../transfer-options/picker/Picker.vue'
 import '../list-transfer-multi/allocation.css'
 import buttons from '@/components/foundation/actions/button-functions.json'
 
@@ -13,7 +15,8 @@ Object.assign(buttons.confirmationNavigation, { 'review-transfer': '调拨' })
 if (import.meta.env.CONFIRM_PREVIEW && (!location.hash || (import.meta.env.INCOMING_REVIEW && location.hash==='#finished'))) {
   history.replaceState(null,'','#finished/transfer-mixed')
 }
-createCombinedInventory()
+const app=createCombinedInventory()
   .provide(listIssueKey, IssueDialog)
   .provide(listTransferKey, TransferPreview)
-  .mount('#app')
+if (!import.meta.env.CONFIRM_PREVIEW) app.provide(receiptPickerKey, Picker)
+app.mount('#app')

@@ -500,6 +500,113 @@ async function compare(panel, file, padding, edge=12) {
   console.log(file, '与完整稿的弹框一致')
 }
 
+async function receiptPicker() {
+  const names=()=>receipt.locator('[data-location]').evaluateAll(nodes=>nodes.map(n=>n.dataset.location))
+  const choose=name=>receipt.locator('[data-location="'+name+'"]').click()
+  const addSites=async()=>{
+    await receipt.locator('[data-add-site]').click()
+    await editor.locator('[data-plan="05"]').waitFor()
+  }
+  const tabs=()=>editor.locator('[role="tab"]').allTextContents()
+  const paid=receipt.locator('[data-qty="paid"] input')
+  const note=receipt.locator('textarea')
+  const search=editor.locator('.site-search input')
+  const initial=[home,'泉州旗舰店',factory]
+  await page.setViewportSize({width:1745,height:860})
+  await page.goto(new URL('receipt-picker.html',output).href)
+  await editor.locator('[data-plan="05"]').waitFor()
+  await ready()
+  assert.match(await editor.innerText(),/新增地点/)
+  assert.doesNotMatch(await editor.innerText(),/调入|调出/)
+  assert.ok(await editor.getByRole('button',{name:'确认新增'}).isDisabled())
+  assert.deepEqual(await tabs(),['全部14','平台仓库2','合伙人门店5','内部供应商2','外部供应商5'])
+  for(const site of initial) assert.equal(await candidate(site).count(),0)
+  for(const [query,count] of [['南安石业',0],['森木家具',2],['福建石材厂',1]]) {
+    await search.fill(query)
+    assert.equal(await editor.locator('[data-site]').count(),count)
+  }
+  await candidate('水头成品库').click()
+  await close(editor,'取消')
+  assert.deepEqual(await names(),initial)
+  await paid.fill('2')
+  await note.fill('分区摆放')
+  await addSites()
+  const sites=[['平台仓库',warehouse],['合伙人门店','晋江万达店'],['内部供应商','南安成品仓'],['外部供应商','水头成品库']]
+  for(const [category,site] of sites) {
+    await tab(category).click()
+    await candidate(site).click()
+  }
+  await tab('全部').click()
+  assert.deepEqual(await editor.locator('[data-picked] strong').allInnerTexts(),sites.map(([,name])=>name).reverse())
+  await shot('receipt-picker')
+  await close(editor,'确认新增')
+  const added=['福建石材厂 · 水头成品库','森木家具 · 南安成品仓','悦居家居 · 晋江万达店',warehouse]
+  assert.deepEqual(await names(),[...added,...initial])
+  assert.equal(await receipt.locator('[data-active-site]').getAttribute('data-active-site'),added[0])
+  assert.equal(await paid.inputValue(),'')
+  assert.equal(await receipt.locator('[data-count]').innerText(),'1')
+  await paid.fill('1')
+  await addSites()
+  assert.deepEqual(await tabs(),['全部10','平台仓库1','合伙人门店4','内部供应商1','外部供应商4'])
+  for(const [,name] of sites) assert.equal(await candidate(name).count(),0)
+  const missing='泉州备货仓'
+  await candidate(missing).click()
+  const form=el('.site-address-dialog:visible')
+  assert.match(await form.innerText(),/入库地点/)
+  await form.getByPlaceholder('请选择省市区').click()
+  for(const name of ['福建省','泉州市','丰泽区']) await page.getByText(name,{exact:true}).last().click()
+  const street='东海街道海星路 28 号 2 号库'
+  await form.getByPlaceholder('请输入详细地址').fill(street)
+  await close(form,'确认保存')
+  assert.equal(await editor.locator('.edit-site-address').count(),2)
+  await close(editor,'确认新增')
+  const address='福建省泉州市丰泽区'+street
+  assert.equal(await receipt.locator('.site-address span').innerText(),address)
+  await receipt.locator('[data-remove-site]').click()
+  await addSites()
+  assert.equal(await candidate(missing).locator('.option-address').innerText(),address)
+  await close(editor,'取消')
+  await choose(home)
+  assert.equal(await paid.inputValue(),'2')
+  assert.equal(await note.inputValue(),'分区摆放')
+  assert.equal(await receipt.locator('[data-count]').innerText(),'2')
+  await close(receipt,'确认保存')
+  assert.deepEqual(await totals(table),[38,5,33])
+  await click(actions(table),'入库')
+  await addSites()
+  assert.equal(await candidate('水头成品库').count(),0)
+  assert.equal(await candidate(warehouse).count(),1)
+
+  await open('?sample=mixed#finished')
+  await addSites()
+  await candidate(store).click()
+  await close(editor,'确认新增')
+  await choose(factory)
+  assert.equal(await paid.inputValue(),'2')
+  assert.equal(await receipt.locator('[data-qty="unpaid"] input').inputValue(),'3')
+  assert.match(await receipt.locator('[data-provider] input').inputValue(),/福建石材厂/)
+  assert.equal(await note.inputValue(),'未购买的 3 张由工厂单独预留')
+  await close(receipt,'确认保存')
+  assert.deepEqual(await totals(table),[45,5,40])
+
+  for(const [path,id] of [['#parts','P200378'],['#finished','C100887']]) {
+    await open(path)
+    await click(actions(id),'入库')
+    await editor.locator('[data-plan="05"]').waitFor()
+    assert.deepEqual(await tabs(),['全部17','平台仓库3','合伙人门店6','内部供应商2','外部供应商6'])
+    await close(editor,'取消')
+    assert.deepEqual(await totals(id),[0,0,0])
+    await click(actions(id),'入库')
+    await candidate(home).click()
+    await close(editor,'确认新增')
+    assert.deepEqual(await names(),[home])
+    await paid.fill('2')
+    await close(receipt,'确认保存')
+    assert.deepEqual(await totals(id),[2,0,2])
+  }
+  console.log('入库 05 分类搜索、已有地点去重、跨类多选、地址补填、返回保留草稿、成品及配件首次入库通过')
+}
+
 async function selectedPicker() {
   const sites=['泉州旗舰店','水头成品库','南安成品仓']
   // Compare the same interactive state, including the order of the three clicks.
@@ -896,8 +1003,11 @@ async function allocationLimits() {
 }
 
 try {
-  await selectedPicker()
-  if (!process.argv.includes('--picker-05')) {
+  const onlyTransferPicker=process.argv.includes('--picker-05')
+  const onlyReceiptPicker=process.argv.includes('--receipt-picker')
+  if (!onlyTransferPicker) await receiptPicker()
+  if (!onlyReceiptPicker) await selectedPicker()
+  if (!onlyTransferPicker && !onlyReceiptPicker) {
     await selectedExample()
     await checkErrorButtons()
     await supplierLocations()

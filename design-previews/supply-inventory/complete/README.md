@@ -1,8 +1,8 @@
 # 074 供应链库存管理完整设计稿
 
-[打开出库与调拨完整设计稿](review/index.html)
+[打开完整库存设计稿](review/index.html)
 
-从同一行选择「出库」或「调拨」。两个入口共享这一规格的模拟库存，出库会扣减库存，调拨只改变库存分布。想直接试用各个步骤，可打开同一文件中的[多地点出库](review/index.html#finished/issue-mixed)、[调拨录入](review/index.html#finished/transfer-mixed)、[添加调入地点 05](review/picker-05.html)和[确认调拨 01 · 分配清单](review/confirm-01.html)。
+从同一行选择「入库」「出库」或「调拨」。三个入口共享这一规格的模拟库存，入库增加库存，出库扣减库存，调拨只改变库存分布。想直接试用各个步骤，可打开同一文件中的[入库新增地点](review/receipt-picker.html)、[多地点出库](review/index.html#finished/issue-mixed)、[调拨录入](review/index.html#finished/transfer-mixed)、[添加调入地点 05](review/picker-05.html)和[确认调拨 01 · 分配清单](review/confirm-01.html)。
 
 只需打开一个 HTML 文件。默认显示成品现货，左侧「库存管理」可切换至配件。列表第一行的「岩板圆餐桌」包含三处库存，选择「福建石材厂仓库」可同时体验已购买和未购买两种库存。模拟操作在同一页面内联动，刷新即可还原。页面不连接业务接口。
 
@@ -14,6 +14,7 @@
 | [库存详情](review/index.html#finished/299661244026/locations) | 查看库存分布、锁定订单、库存变动记录。可从具体地点发起入库、出库、调拨、盘点和购买变更。 | [库存分布](review/detail.png) |
 | [已购买转未购买](review/index.html#finished/299661244026/change-0) · [未购买转已购买](review/index.html#finished/299661244026/change-3) | 在库存分布中选择明细，按购买状态填写供货方和数量，保存后核对两类库存。 | [购买变更](review/purchase.png) |
 | [入库](review/index.html?sample=mixed#finished) | 可选择或新增存储地点，按购买状态分别填写。 | [分栏入库](review/receipt.png) |
+| [入库新增地点](review/receipt-picker.html) | 成品和配件都可跨分类多选存储地点，确认后返回入库单。 | [跨分类选择四处地点](review/receipt-picker.png) |
 | [出库](review/index.html#finished/issue-mixed) | 按存储地点填写可售范围内的数量，备注分别保留。 | [多地点出库](review/issue.png) |
 | [调拨](review/index.html#finished/transfer-mixed) | 左侧选调出位置，中间核对库存，右侧添加调入地点和数量。每处调出位置独立保存备注，新添加的调入位置排在最上面。 | [单个调入位置](review/transfer-single.png) · [多个调入位置](review/transfer.png) |
 | [添加调入地点 05](review/picker-05.html) | 可跨分类搜索、多选，右侧按添加时间倒序显示。确认后一次带回当前调出位置。 | [跨分类选择三处地点](review/picker-05.png) |
@@ -38,21 +39,24 @@
 
 超限时，左栏显示「数量超限」，中栏累计值变红，最后增加数量的输入框显示红色边框。框下不再显示错误文案。减少其他位置的数量不会把错误移到该位置。切换调出位置会保留已填数量和超限状态。各处小计和整批合计显示实际填写量。所有超限项修正后才能进入确认。
 
-## 添加调入地点
+## 地点分类与查询
 
-在列表点「调拨」，选好调出位置后点「添加调入地点」，即可使用 [05 已选清单](review/picker-05.html)。可按地点、所属单位或地址搜索。切换分类保留已选项。右侧可逐项移除或清空。
+[入库的「新增地点」](review/receipt-picker.html)和[调拨的「添加调入地点」](review/picker-05.html)共用 05 版已选清单。可按地点名称、所属单位或详细地址搜索。切换分类和搜索时保留勾选结果，右侧按添加时间倒序排列，可逐项移除或清空。
 
-| 分类 | 可选范围 | 中心仓调出示例 |
-| --- | --- | --- |
-| 全部 | 汇总下面四类，排除当前调出位置和已从该处添加的地点 | 16 处 |
-| 平台仓库 | 供应链端维护且生效的仓库 | 2 处 |
-| 合伙人门店 | 生效的城市合伙人名下，门店类型为城市合伙人且生效的门店 | 6 处 |
-| 内部供应商 | 门店类型为成品供应商且生效的门店 | 2 处 |
-| 外部供应商 | 供应链端维护且生效的供应商，按货物存放地列出 | 6 处 |
+| 分类 | 可选范围 | 岩板圆餐桌入库 | 首次入库 | 中心仓调出 |
+| --- | --- | --- | --- | --- |
+| 全部 | 汇总以下四类的可选地点 | 14 处 | 17 处 | 16 处 |
+| 平台仓库 | 供应链端维护且生效的仓库 | 2 处 | 3 处 | 2 处 |
+| 合伙人门店 | 生效的城市合伙人名下，门店类型为城市合伙人且生效的门店 | 5 处 | 6 处 | 6 处 |
+| 内部供应商 | 门店类型为成品供应商且生效的门店 | 2 处 | 2 处 | 2 处 |
+| 外部供应商 | 供应链端维护且生效的供应商，按货物存放地列出 | 5 处 | 6 处 | 6 处 |
 
-分类数量随搜索和可选地点变化，按地点计数。同一供应商的多个存放地可分别选择。此处使用[离线名录](../transfer-options/picker/catalog.ts)，将泉州旗舰店、厦门湖里店作为合伙人门店示例。大板供应商的地点不在这四类中。
+表中数量来自[离线名录](../transfer-options/picker/catalog.ts)，随搜索和已添加地点变化。同一供应商的多个存放地可分别选择。大板供应商的地点不在这四类中。
 
-试选「泉州备货仓」可补充省市区和详细地址。保存后自动选中，点击地址后的铅笔可以修改。点击「确认添加」将选中地点和地址带回调拨录入，已有数量和备注保留。取消选择不会新增地点。填写数量后点「调拨」，即可按调出地点核对分配清单。
+- 入库时排除入库单上已有的地点。岩板圆餐桌示例已列出装点猫中心仓、泉州旗舰店和福建石材厂仓库。[首次入库](review/index.html?sample=first#finished)直接打开地点选择弹框。点击「确认新增」后，最近添加的地点排在首行并自动选中。原来的数量、供货方和备注保留，只有填了数量的地点计入合计。
+- 调拨时排除当前调出位置和已从该处添加的地点。点击「确认添加」将选中地点和地址带回当前调出位置，已有数量和备注保留。
+
+两个入口都可以试选「泉州备货仓」补充省市区和详细地址。保存后自动选中，点击地址后的铅笔可以修改。取消选择不会新增地点。
 
 ## 确认调拨
 
@@ -69,7 +73,7 @@
 - [库存列表与详情 01](../simple/StockList.vue)和[分栏入库 16](../receipt-split/ReceiptDialog.vue)沿用原有库存稿。[购买变更 02](../purchase-change/PurchaseDialog.vue)沿用 `6d5a9b79` 的双向交互。
 - [列表出库](../list-issue/IssueDialog.vue)沿用 `375e547a` 的确认稿，保留 `33bc7743` 的地点数量文案调整。
 - [列表调拨 08-B](../list-transfer-multi/AllocationDialog.vue)保留三栏录入和累计校验，由[调拨确认](../transfer-confirm/IncomingReview.vue)按当前录入数量生成分组，复用选定的 [01 分配清单](../transfer-options/confirm/ShipmentList.vue)。
-- [完整稿的调拨流程](../transfer-confirm/TransferPreview.vue)使用选定的 [05 弹框](../transfer-options/picker/Picker.vue)与[已选清单](../transfer-options/picker/SiteChecklist.vue)，同一次调拨共用一份录入数据。
+- [分栏入库](../receipt-split/ReceiptDialog.vue)与[调拨录入](../transfer-confirm/TransferPreview.vue)共用 [05 弹框](../transfer-options/picker/Picker.vue)、[已选清单](../transfer-options/picker/SiteChecklist.vue)和[地点分类与查询规则](../transfer-options/picker/catalog.ts)。
 - [Vue 入口](../transfer-confirm/main.ts)复用同一份模拟库存。[独立构建](../simple/build.mjs)锁定入库与调拨选版，历史对比稿仍可单独查看。
 
 在任务工作区根目录生成离线文件及预览图。

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import { Tag as TTag, Textarea as TTextarea } from 'tdesign-vue-next'
 import { AddIcon, ArrowRightIcon, DeleteIcon, ErrorTriangleFilledIcon, LocationIcon } from 'tdesign-icons-vue-next'
 import { AdminFormDialog } from '@/components/foundation'
@@ -10,7 +10,8 @@ import NewSite from '../simple/inbound/NewSite.vue'
 import OrganisationSelect from '../receipt/OrganisationSelect.vue'
 import { lookup } from '../receipt/locations'
 import type { Sku } from '../simple/stock'
-import type { Destination, Inbound } from '../simple/receive'
+import { siteName, type Destination, type Inbound } from '../simple/receive'
+import { receiptPickerKey, type ReceiptPickerScope } from './registry'
 import type { ReceiptRow } from '../simple/receiptBatch'
 import { fields, fill, increase, invalid, quantity, useDirectReceipt } from '../receipt-direct/draft'
 
@@ -23,6 +24,13 @@ if (props.sample === 'many') {
   for (const row of rows.value) {
     if (!row.added && !['装点猫中心仓', '福建石材厂仓库'].includes(row.name)) fill(row, 'paid', undefined)
   }
+}
+const SitePicker = inject(receiptPickerKey, null)
+const receiptScope: ReceiptPickerScope = {
+  conflict(target) {
+    const name = siteName(props.product, target)
+    return rows.value.some(row => row.name === name) ? '此地点已在入库单中' : ''
+  },
 }
 const exampleAddress = ref(props.sample === 'address')
 const adding = ref(exampleAddress.value || !rows.value.length)
@@ -96,8 +104,9 @@ function move(event: KeyboardEvent, row: ReceiptRow) {
   const next = locations.value[index + (event.key === 'ArrowDown' ? 1 : -1)]
   if (next) select(next).then(() => activeButton()?.focus())
 }
-function finishAdd(destination: Destination) {
-  add(destination)
+function finishAdd(destinations: Destination | Destination[]) {
+  // Append in click order so the newest place is selected and shown at the top.
+  for (const destination of Array.isArray(destinations) ? destinations : [destinations]) add(destination)
   adding.value = false
   exampleAddress.value = false
   attempted.value = false
@@ -136,7 +145,8 @@ async function submit() {
 </script>
 
 <template>
-  <NewSite v-if="adding" :product="product" :rows="rows" :example="exampleAddress" @add="finishAdd" @close="closeAdd"/>
+  <SitePicker v-if="adding && SitePicker" :product="product" :receipt="receiptScope" @add="finishAdd" @close="closeAdd"/>
+  <NewSite v-else-if="adding" :product="product" :rows="rows" :example="exampleAddress" @add="finishAdd" @close="closeAdd"/>
   <AdminFormDialog v-else :visible="true" header="入库" :data="notes" confirm-function="save"
     :confirmation="{kind:'form',mode:'edit'}" :confirm-btn="{disabled:saveDisabled}" close-on-overlay-click
     width="min(1016px,94vw)" :dialog-style="{display:'flex',flexDirection:'column',maxHeight:'calc(100dvh - 96px)'}"
