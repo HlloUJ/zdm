@@ -500,6 +500,180 @@ class WarehouseApiTest extends SpringContainerTestSupport {
     mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isForbidden());
   }
 
+  private static final String PARTNER = "/api/admin/partner-store-warehouses";
+  private static final String PARTNER_ALL = ALL.replace(PREFIX, PREFIX + "partner-store.");
+  private static final String PARTNER_ADDRESS = """
+      {"tenantId":99201,"storeId":99301,"regionCode":"440113","region":"广东省广州市番禺区",
+       "detailAddress":"  南　 村 镇 1号　","status":"disabled","createdByAccountId":99}
+      """;
+
+  private void allowPartnerWarehouses() {
+    jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", PARTNER_ALL);
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", PARTNER_ALL);
+    for (int i = 1; i <= 5; i++) {
+      jdbc.update("INSERT INTO accounts(id,phone,display_name) VALUES (?,?,?)",
+          99200 + i, "1390010920" + i, "合伙测试租户" + i);
+      jdbc.update("INSERT INTO tenants(id,account_id,status,business_types,created_by_account_id) VALUES (?,?,?,?,?)",
+          99200 + i, 99200 + i, i == 4 ? "disabled" : "enabled", "cityPartner", i == 2 ? 2 : 1);
+    }
+    jdbc.update("""
+        INSERT INTO tenant_businesses(tenant_id,business_type,status) VALUES
+        (99201,'cityPartner','enabled'),(99202,'cityPartner','enabled'),(99203,'cityPartner','disabled'),
+        (99204,'cityPartner','enabled'),(99205,'finishedSupplier','enabled')
+        """);
+    jdbc.update("""
+        INSERT INTO stores(id,tenant_id,name,type,status,created_by_account_id) VALUES
+        (99301,99201,'合伙门店甲','cityPartner','enabled',1),
+        (99302,99201,'合伙门店乙','cityPartner','enabled',1),
+        (99303,99201,'停用店','cityPartner','disabled',1),
+        (99304,99201,'其他类型店','finishedSupplier','enabled',1),
+        (99305,99202,'另一租户门店','cityPartner','enabled',1),
+        (99306,99203,'未开通门店','cityPartner','enabled',1),
+        (99307,99204,'停用租户门店','cityPartner','enabled',1),
+        (99308,99205,'未开通业务门店','cityPartner','enabled',1),
+        (99309,99201,'他人创建门店','cityPartner','enabled',2)
+        """);
+    sqlSession.clearCache();
+  }
+
+  private JsonNode addPartnerWarehouse(String body) throws Exception {
+    var response = mvc.perform(post(PARTNER).header("Authorization", token).contentType("application/json")
+        .content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("enabled"))
+        .andExpect(jsonPath("$.data.createdByAccountId").value(1)).andReturn().getResponse();
+    return json.readTree(response.getContentAsByteArray()).get("data");
+  }
+
+  @Test
+  void partnerWarehouseProfilesUseTheStoreForOwnershipAndUniqueness() throws Exception {
+    allowPartnerWarehouses();
+    var first = addPartnerWarehouse(PARTNER_ADDRESS);
+    assertThat(first.path("tenantName").asText()).isEqualTo("合伙测试租户1");
+    assertThat(first.path("storeName").asText()).isEqualTo("合伙门店甲");
+    assertThat(first.path("address").asText()).isEqualTo("广东省广州市番禺区南村镇1号");
+    assertThat(first.has("supplierId")).isFalse();
+    var second = addPartnerWarehouse(PARTNER_ADDRESS);
+    String item = PARTNER + "/" + first.get("id").asLong();
+    String named = PARTNER_ADDRESS.replace("{", "{\"code\":\"GD\",\"name\":\"华南仓\",");
+    mvc.perform(put(item).header("Authorization", token).contentType("application/json")
+        .content(named.replace("南　 村 镇 1号", " 东　 区  9号 ")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.detailAddress").value("东区9号"));
+    assertThat(jdbc.queryForObject("SELECT address FROM partner_store_warehouses WHERE id=?", String.class,
+        first.path("id").asLong())).isEqualTo("东区9号");
+    for (var op : java.util.List.of(post(PARTNER), post(PARTNER + "/profile-check"),
+        put(PARTNER + "/" + second.path("id").asLong()))) {
+      mvc.perform(op.header("Authorization", token).contentType("application/json").content(named))
+          .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[*].field")
+              .value(org.hamcrest.Matchers.containsInAnyOrder("code", "name")));
+    }
+    addPartnerWarehouse(named.replace("99301", "99302"));
+    mvc.perform(get(item + "/status-check").header("Authorization", token))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.storeId").value(99301));
+    mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
+        .content("{\"status\":\"disabled\",\"storeId\":99302}"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.storeId").value(99301));
+    String check = PARTNER + "/profile-check?id=" + first.path("id").asLong();
+    var changes = java.util.Map.of(
+        "tenantId", named.replace("99201", "99202").replace("99301", "99305"),
+        "storeId", named.replace("99301", "99302"));
+    for (var change : changes.entrySet()) {
+      for (var op : java.util.List.of(put(item), post(check))) {
+        mvc.perform(op.header("Authorization", token).contentType("application/json").content(change.getValue()))
+            .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", change.getKey()));
+      }
+    }
+    mvc.perform(get(item + "/delete-check").header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("disabled"))
+        .andExpect(jsonPath("$.data.tenantName").value("合伙测试租户1"))
+        .andExpect(jsonPath("$.data.storeName").value("合伙门店甲"))
+        .andExpect(jsonPath("$.data.detailAddress").value("东区9号"));
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isOk());
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isBadRequest());
+    mvc.perform(get(PARTNER).header("Authorization", token))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(2));
+  }
+
+  @Test
+  void partnerChoicesAndWritesRequireAnEnabledBusinessAndItsOwnEnabledCityPartnerStore() throws Exception {
+    mvc.perform(get(PARTNER).header("Authorization", token)).andExpect(status().isForbidden());
+    allowPartnerWarehouses();
+    mvc.perform(get(PARTNER + "/tenant-options").header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[?(@.id >= 99201)].id").value(org.hamcrest.Matchers.containsInAnyOrder(99201, 99202)))
+        .andExpect(jsonPath("$.data[?(@.id == 99201)].stores[*].id")
+            .value(org.hamcrest.Matchers.containsInAnyOrder(99301, 99302, 99309)))
+        .andExpect(jsonPath("$.data[?(@.id == 99202)].stores[*].id").value(org.hamcrest.Matchers.contains(99305)))
+        .andExpect(jsonPath("$.data[*].phone").doesNotExist());
+    String item = PARTNER + "/" + addPartnerWarehouse(PARTNER_ADDRESS).path("id").asLong();
+    for (String body : java.util.List.of(PARTNER_ADDRESS.replace("99301", "99303"),
+        PARTNER_ADDRESS.replace("99301", "99304"), PARTNER_ADDRESS.replace("99301", "99305"),
+        PARTNER_ADDRESS.replace("99201", "99203").replace("99301", "99306"),
+        PARTNER_ADDRESS.replace("99201", "99204").replace("99301", "99307"),
+        PARTNER_ADDRESS.replace("99201", "99205").replace("99301", "99308"),
+        PARTNER_ADDRESS.replace("南　 村 镇 1号", "  　 "))) {
+      for (var op : java.util.List.of(post(PARTNER), put(item), post(PARTNER + "/profile-check"))) {
+        mvc.perform(op.header("Authorization", token).contentType("application/json").content(body))
+            .andExpect(status().isBadRequest());
+      }
+    }
+    mvc.perform(post(PARTNER).header("Authorization", token).contentType("application/json").content("{}"))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[*].field")
+            .value(org.hamcrest.Matchers.containsInAnyOrder("tenantId", "storeId", "regionCode", "detailAddress")));
+    jdbc.update("UPDATE tenant_businesses SET status='disabled' WHERE tenant_id=99201");
+    mvc.perform(put(item).header("Authorization", token).contentType("application/json").content(PARTNER_ADDRESS))
+        .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "tenantId"));
+    mvc.perform(get(PARTNER).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[*].storeId").value(org.hamcrest.Matchers.contains(99301)));
+  }
+
+  @Test
+  void partnerWarehousesCheckTenantStoreAndCreatorScopeAndIndependentActionGrants() throws Exception {
+    allowPartnerWarehouses();
+    String item = PARTNER + "/" + addPartnerWarehouse(PARTNER_ADDRESS).path("id").asLong();
+    String otherStore = PARTNER_ADDRESS.replace("99301", "99309");
+    String foreignTenant = PARTNER_ADDRESS.replace("99201", "99202").replace("99301", "99305");
+    long foreignStoreId = addPartnerWarehouse(otherStore).path("id").asLong();
+    long foreignTenantId = addPartnerWarehouse(foreignTenant).path("id").asLong();
+    long otherCreatorId = addPartnerWarehouse(PARTNER_ADDRESS).path("id").asLong();
+    jdbc.update("UPDATE partner_store_warehouses SET created_by_account_id=2 WHERE id=?", otherCreatorId);
+    jdbc.update("UPDATE employees SET data_permission='self' WHERE id=990000");
+    sqlSession.clearCache();
+    mvc.perform(get(PARTNER + "/tenant-options").header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[?(@.id >= 99201)].id").value(org.hamcrest.Matchers.contains(99201)))
+        .andExpect(jsonPath("$.data[?(@.id == 99201)].stores[*].id")
+            .value(org.hamcrest.Matchers.containsInAnyOrder(99301, 99302)));
+    mvc.perform(get(PARTNER).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[*].storeId").value(org.hamcrest.Matchers.contains(99301)));
+    for (String body : java.util.List.of(otherStore, foreignTenant)) {
+      mvc.perform(post(PARTNER).header("Authorization", token).contentType("application/json").content(body))
+          .andExpect(status().isBadRequest());
+    }
+    for (long id : new long[] {foreignStoreId, foreignTenantId, otherCreatorId}) {
+      String foreign = PARTNER + "/" + id;
+      mvc.perform(put(foreign).header("Authorization", token).contentType("application/json").content(PARTNER_ADDRESS))
+          .andExpect(status().isForbidden());
+      mvc.perform(patch(foreign + "/status").header("Authorization", token).contentType("application/json")
+          .content("{\"status\":\"disabled\"}")).andExpect(status().isForbidden());
+      mvc.perform(delete(foreign).header("Authorization", token)).andExpect(status().isForbidden());
+    }
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000",
+        PREFIX + "partner-store.view," + PREFIX + "partner-store.edit");
+    sqlSession.clearCache();
+    mvc.perform(get(PARTNER + "/tenant-options").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(put(item).header("Authorization", token).contentType("application/json")
+        .content(PARTNER_ADDRESS.replace("南　 村 镇 1号", "北 区 2号")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.storeId").value(99301))
+        .andExpect(jsonPath("$.data.detailAddress").value("北区2号"));
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", PREFIX + "partner-store.view");
+    sqlSession.clearCache();
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(get(SUPPLIER).header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(get(PARTNER).header("Authorization", token)).andExpect(status().isOk());
+    mvc.perform(get(PARTNER + "/tenant-options").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isForbidden());
+    jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", ALL);
+    sqlSession.clearCache();
+    mvc.perform(get(PARTNER).header("Authorization", token)).andExpect(status().isForbidden());
+  }
+
   private static final String SUPPLIER = "/api/admin/supplier-warehouses";
   private static final String SUPPLIER_ALL = ALL.replace(PREFIX, PREFIX + "supplier.");
   private static final String ADDRESS = """

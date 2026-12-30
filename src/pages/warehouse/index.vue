@@ -239,7 +239,10 @@ const selected = ref<WarehouseKind>('platform');
 const activeTab = computed(() => tabs.value.find(tab => tab.value === selected.value) ?? tabs.value[0]);
 const kind = computed(() => activeTab.value?.value ?? 'platform');
 const platformTab = computed(() => kind.value === 'platform');
-const storeTab = computed(() => kind.value === 'internal-supplier');
+const storeTab = computed(() => {
+  const current = kind.value;
+  return current === 'partner-store' || current === 'internal-supplier' ? current : undefined;
+});
 const supplierTab = computed(() => kind.value === 'supplier');
 const can = (action: string) => Boolean(activeTab.value && hasPermission(getLoginUser(), activeTab.value.prefix + '.' + action));
 
@@ -390,7 +393,7 @@ async function loadOwners(row?: Warehouse) {
   tenants.value = [];
   try {
     if (storeTab.value) {
-      const options = await warehouseTenantOptions();
+      const options = await warehouseTenantOptions(storeTab.value);
       if (request.current()) tenants.value = options;
       return;
     }
