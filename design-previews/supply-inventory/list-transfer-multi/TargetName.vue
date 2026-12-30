@@ -11,7 +11,7 @@ const label=computed(()=>b.targetLabel(props.drop))
 <template>
   <div class="alloc-place-info" :data-target="b.name(drop)">
     <div class="alloc-identity">
-      <span class="alloc-strong" :title="label"><StorageName :storage="b.targetStorage(drop)" inline/></span>
+      <span class="alloc-strong"><StorageName :storage="b.targetStorage(drop)"/></span>
       <div class="site-address" :title="drop.to.address"><span>{{drop.to.address}}</span></div>
     </div>
     <div class="alloc-subtotal">

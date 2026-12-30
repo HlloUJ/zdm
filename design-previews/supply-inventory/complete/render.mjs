@@ -72,43 +72,35 @@ async function shot(name) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.screenshot({path:fileURLToPath(new URL(name+'.png', output)), animations:'disabled', caret:'hide'})
 }
-async function checkStorage(root,supplier,site,layout='stack') {
+async function checkStorage(root,organisation,site) {
   const fields=root.locator('.alloc-storage')
-  const inline=layout==='inline'
-  assert.deepEqual(await fields.locator(':scope > span').allInnerTexts(),
-    inline ? ['供应商',supplier,'货物存放地',site] : [site,supplier])
-  const visual=await fields.evaluate((group,inline)=>{
+  assert.deepEqual(await fields.locator(':scope > span').allInnerTexts(),[site,organisation])
+  const visual=await fields.evaluate(group=>{
     const name=group.querySelector('.storage-site')
     const owner=group.querySelector('.storage-supplier')
     const rect=node=>node.getBoundingClientRect()
-    const place=getComputedStyle(name), organisation=getComputedStyle(owner)
-    const beside=(caption,value)=>rect(value).left>rect(caption).right && rect(value).top<rect(caption).bottom
+    const place=getComputedStyle(name), secondary=getComputedStyle(owner)
     return {
-      position:inline
-        ? beside(group.children[0],owner) && beside(group.children[2],name) && rect(name).top>=rect(owner).bottom-1
-        : rect(owner).top>=rect(name).bottom,
+      position:rect(owner).top>=rect(name).bottom,
       aligned:Math.abs(rect(owner).left-rect(name).left)<1,
-      colors:inline
-        ? place.color===organisation.color && place.color!==getComputedStyle(group.firstChild).color
-        : place.color===getComputedStyle(group).color && place.color!==organisation.color,
-      sizes:inline
-        ? parseFloat(place.fontSize)<parseFloat(organisation.fontSize)
-        : parseFloat(place.fontSize)>parseFloat(organisation.fontSize),
-      fullLine:rect(name).height<=parseFloat(place.lineHeight)+1 && rect(owner).height<=parseFloat(organisation.lineHeight)+1,
+      colors:place.color===getComputedStyle(group).color && place.color!==secondary.color,
+      sizes:parseFloat(place.fontSize)>parseFloat(secondary.fontSize),
+      fullLine:rect(name).height<=parseFloat(place.lineHeight)+1 && rect(owner).height<=parseFloat(secondary.lineHeight)+1,
       fits:[group,...group.children].every(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1),
     }
-  },inline)
+  })
   assert.deepEqual(visual,{position:true,aligned:true,colors:true,sizes:true,fullLine:true,fits:true})
 }
 
-async function add(site,supplier) {
+async function add(site,organisation,directory='供应商') {
   const editor = el('.alloc-editor:visible')
   await transfer.locator('[data-add-target]').click()
-  const place=supplier ? '供应商' : [warehouse,home].includes(site) ? '装点猫仓库' : '装点猫门店'
+  const place=organisation ? '供应商' : [warehouse,home].includes(site) ? '装点猫仓库' : '装点猫门店'
   await click(editor.locator('[data-place]'),place)
-  if (supplier) {
+  if (organisation) {
     await editor.locator('[data-organisation] input').click()
-    await click(el('.t-select__list:visible'),supplier)
+    if (directory==='租户') await el('[data-directories]:visible').getByRole('tab',{name:directory}).click()
+    await click(el('.t-select__list:visible'),organisation)
   }
   await editor.locator('[data-site] input').click()
   await click(el('.t-select__list:visible'), site)
@@ -116,11 +108,15 @@ async function add(site,supplier) {
   await close(editor, '确认添加')
   await incoming.waitFor()
   const card=incoming.locator('[data-drop]').first()
-  const label=supplier ? '供应商 '+supplier+'，货物存放地 '+site : site
-  if (supplier) await checkStorage(card.locator('.alloc-strong'),supplier,site,'inline')
-  else assert.equal(await card.locator('.alloc-strong').innerText(),label)
-  assert.equal(await card.getAttribute('aria-label'),label)
-  if (!supplier) assert.equal(await card.locator('[data-target]').getAttribute('data-target'),site)
+  if (organisation) {
+    await checkStorage(card.locator('.alloc-strong'),organisation,site)
+    const label=directory==='租户' ? organisation+' · '+site : '供应商 '+organisation+'，货物存放地 '+site
+    assert.equal(await card.getAttribute('aria-label'),label)
+  } else {
+    assert.equal(await card.locator('.alloc-strong').innerText(),site)
+    assert.equal(await card.getAttribute('aria-label'),site)
+    assert.equal(await card.locator('[data-target]').getAttribute('data-target'),site)
+  }
 }
 
 async function supplierLocations() {
@@ -147,7 +143,7 @@ async function supplierLocations() {
     await page.setViewportSize({width,height:860})
     await ready()
     await checkStorage(title,supplier,factory)
-    await checkStorage(incoming,supplier,other,'inline')
+    await checkStorage(incoming,supplier,other)
     assert.ok(await transfer.locator('.alloc-origin-title, .alloc-identity .alloc-strong').evaluateAll(nodes=>
       nodes.length===2 && nodes.every(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1)))
   }
@@ -169,7 +165,7 @@ async function supplierLocations() {
   await transfer.locator('[data-origin="'+factory+'"]').click()
   await checkStorage(title,supplier,factory)
   assert.equal(await transfer.locator('[data-origin]').count(),4)
-  console.log('调出详情和确认表均突出存放地，供应商在下方，调入卡片保留左右排版，同一供应商不同仓库独立计数')
+  console.log('调出详情、调入卡片和确认表均突出存放地，供应商在下方，同一供应商不同仓库独立计数')
 
   await open('#finished/transfer',1745,860)
   await transfer.locator('[data-origin="'+factory+'"]').click()
@@ -179,6 +175,39 @@ async function supplierLocations() {
   await submit(transfer,'调拨')
   await checkGroups(review,[[factory,2,[['泉州旗舰店',2]]]])
   await shot('confirm-single')
+}
+
+async function allocationExample() {
+  const flagship='泉州旗舰店', tenant='悦居家居', supplier='福建石材厂'
+  await open('#finished/transfer',1745,860)
+  for (const site of [warehouse,flagship]) {
+    await add(site)
+    await newest.first().fill('1')
+  }
+  await transfer.locator('[data-origin="'+flagship+'"]').click()
+  await add('水头成品库',supplier)
+  await newest.first().fill('1')
+  await add('泉州东海店',tenant,'租户')
+  assert.deepEqual(await incoming.locator('.storage-site').allInnerTexts(),['泉州东海店','水头成品库'])
+  assert.deepEqual(await incoming.locator('.storage-supplier').allInnerTexts(),[tenant,supplier])
+  assert.equal(await incoming.locator('.alloc-strong[title]').count(),0)
+  assert.ok(await incoming.evaluate(list=>list.scrollHeight<=list.clientHeight+1))
+  await shot('transfer-partners')
+  await submit(transfer,'移除悦居家居 · 泉州东海店')
+  await transfer.locator('[data-origin="'+factory+'"]').click()
+  for (const site of [warehouse,home]) {
+    await add(site)
+    await newest.first().fill('1')
+    await newest.last().fill('1')
+  }
+  await submit(transfer,'调拨')
+  await checkGroups(review,[
+    [home,2,[[warehouse,1],[flagship,1]]],
+    [flagship,1,[[supplier+' · 水头成品库',1]]],
+    [factory,4,[[warehouse,2],[home,2]]],
+  ])
+  await shot('confirm-allocation')
+  console.log('供应商和租户的调入卡片均以存放地为主，3 处调出、4 处调入的 7 件分配核对通过')
 }
 
 async function checkErrorButtons() {
@@ -655,6 +684,7 @@ async function allocationLimits() {
 try {
   await checkErrorButtons()
   await supplierLocations()
+  await allocationExample()
   await singleDestination()
   await allocationLimits()
   await checkEqualExchange()

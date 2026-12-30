@@ -33,12 +33,11 @@ function storageNames(location:StorageSite, warehouse:string):StorageName {
     ? lookup(location.organisation)
     : organisations.find(org=>org.sites[site] && org.sites[site]===location.address)
   if (!custodian) return {site:warehouse}
-  if (custodian.kind==='租户') return site==='其他' ? {site:warehouse} : {site,tenant:custodian.name}
   const prefix=custodian.name+' · '
-  return {
-    supplier:custodian.name,
-    site:site==='其他' && warehouse.startsWith(prefix) ? warehouse.slice(prefix.length) : site,
-  }
+  const displaySite=site==='其他' && warehouse.startsWith(prefix) ? warehouse.slice(prefix.length) : site
+  return custodian.kind==='租户'
+    ? {site:displaySite,tenant:custodian.name}
+    : {site:displaySite,supplier:custodian.name}
 }
 
 export function useDraft(product:Sku, example:boolean) {

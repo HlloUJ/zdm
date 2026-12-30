@@ -94,7 +94,7 @@
 }
 .alloc-place-info:has(.alloc-storage) { align-items:start }
 .alloc-identity { display:contents }
-.alloc-identity .alloc-strong { font:var(--td-font-mark-medium); min-width:0; overflow-wrap:anywhere }
+.alloc-identity .alloc-strong { font:var(--td-font-title-medium); min-width:0 }
 .alloc-place-info .site-address { grid-column:1/-1; grid-row:2; min-width:0; margin:0 }
 .alloc-place-info .site-address span { overflow-wrap:anywhere; text-wrap:balance }
 .alloc-place-info .t-button { grid-area:1/3; color:var(--muted) }
