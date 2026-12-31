@@ -1,0 +1,167 @@
+body {margin:0;background:var(--td-bg-color-page)}
+.receipt-closed {height:100vh;display:grid;place-content:center;justify-items:center;gap:20px}
+.direct-dialog .t-dialog__body,.inbound-new .t-dialog__body {min-height:0;overflow:auto}
+.direct-dialog .t-space-item,.inbound-new .t-space-item {min-width:0}
+:is(.direct, .new-site-product:not([data-variant])) .sku-spec-id {display:inline-flex;vertical-align:middle;align-items:center;white-space:nowrap}
+.direct {
+  --ink:var(--td-text-color-primary);
+  --muted:var(--td-text-color-secondary);
+  --rule:var(--td-component-stroke);
+  --brand:var(--td-brand-color);
+  --small:var(--td-font-body-small);
+  font:var(--td-font-body-medium);color:var(--ink);font-variant-numeric:tabular-nums;
+  min-width:0;
+}
+.direct :is(header,.overall>div,.site-title,.stock,.supplier,.note,.batch,.sums) {display:flex;align-items:center}
+.direct header {justify-content:space-between;gap:16px;padding-bottom:20px;border-bottom:1px solid var(--rule);margin-bottom:8px}
+.direct .overall {text-align:right;font:var(--small);color:var(--muted);flex:none}
+.direct .overall>div {justify-content:flex-end;gap:7px;margin-top:4px;color:var(--ink);font:var(--td-font-body-medium)}
+.direct .overall b,.direct .sums strong {font:var(--td-font-title-medium)}
+.direct .overall svg,.direct .stock svg {color:var(--muted);flex:none}
+.direct :is([data-after],.sums strong) {color:var(--brand)}
+.direct .grid {
+  display:grid;align-items:center;column-gap:24px;
+  grid-template-columns:minmax(0,1fr) 126px 156px 156px;
+  grid-template-areas:"site stock paid unpaid" "note note supplier supplier";
+  border-bottom:1px solid var(--rule);
+}
+.direct .titles {color:var(--muted);padding:10px 0}
+.direct .site-row {padding:13px 0}
+.direct .grid>* {min-width:0}
+.direct .location {grid-area:site;overflow-wrap:anywhere}
+.direct .stock {grid-area:stock;gap:7px;flex-wrap:wrap;overflow-wrap:anywhere}
+.direct .stock b,.direct .sums b,.note-popup strong {font:var(--td-font-mark-medium);color:var(--td-text-color-primary)}
+.direct .stock-label,.direct .field-label,.direct .note-label {display:none}
+.direct .paid {grid-area:paid}
+.direct .unpaid {grid-area:unpaid}
+.direct .site-title {gap:6px;flex-wrap:wrap}
+.direct .site-title .new {font:var(--small);color:var(--brand)}
+.direct .site-title [data-toggle-note] {margin-left:6px;font:var(--small)}
+.direct .site-address,.direct .notice,.direct .saved-note {
+  display:flex;align-items:flex-start;gap:5px;color:var(--muted);font:var(--small);margin-top:4px;overflow-wrap:anywhere;
+}
+.direct .saved-note {display:block;white-space:pre-wrap}
+.direct .site-address svg {flex:none;margin-top:2px}
+.direct .supplier {grid-area:supplier;gap:10px;align-self:start;margin-top:10px}
+.direct .field-control {flex:1;min-width:0}
+.direct .supplier>span,.direct .note-label,.direct .stock-caption,.direct .stock-label {color:var(--muted);font:var(--small);white-space:nowrap}
+.direct .grid .note {grid-area:note;gap:10px;align-items:flex-start}
+.direct .note .t-textarea {min-width:0;flex:1}
+.direct .note .t-link {flex:none}
+.direct .note-label {padding-top:6px}
+.direct[data-layout="11"] .note {margin-top:10px;align-self:start}
+.direct[data-layout="11"] .note.no-supplier {grid-column:1/-1}
+.direct[data-layout="11"] .site-row .note-label {display:block}
+.direct[data-layout="11"] .stock {justify-content:center}
+@media(min-width:881px) {
+  .direct[data-layout="11"] .site-row:has(.supplier):not(:has(.note)) {
+    grid-template-areas:"site stock paid unpaid" "site . supplier supplier";
+  }
+}
+.direct .batch {justify-content:space-between;margin-top:18px;gap:10px;flex-wrap:wrap}
+.direct .batch>.t-link {gap:4px}
+.direct .sums {gap:5px 20px;color:var(--muted);flex-wrap:wrap;margin-left:auto}
+.direct .sums span:last-child {border-left:1px solid var(--rule);padding-left:20px;color:var(--ink)}
+.direct .notice {margin:12px 0 0}
+.direct .notice svg {color:var(--td-warning-color);font-size:16px;flex:none}
+.direct .error {margin-top:4px;font:var(--small);color:var(--td-error-color)}
+.direct[data-layout="12"] .grid {
+  grid-template-columns:minmax(0,1fr) 148px 148px minmax(240px, .86fr);
+  grid-template-areas:"site paid unpaid note" "stock paid unpaid note" ". supplier supplier .";
+  column-gap:20px;
+}
+.direct[data-layout="12"] .stock,.direct[data-layout="14"] .stock {margin-top:3px;gap:6px}
+.direct:is([data-layout="12"],[data-layout="14"],[data-layout="15"]) .stock-label {display:inline}
+.direct[data-layout="12"] .site-row {padding:10px 0}
+.direct[data-layout="12"] .site-row:has(.supplier) {grid-template-areas:"site paid unpaid note" "site supplier supplier note" "stock supplier supplier note"}
+.direct[data-layout="12"] .site-row:has(.supplier) .location {align-self:start}
+.direct[data-layout="12"] .site-row:has(.supplier) .stock {align-self:end}
+.direct[data-layout="13"] .grid {
+  grid-template-columns:minmax(0,1fr) 148px 148px 130px;
+  grid-template-areas:"site paid unpaid stock" "supplier note note note"
+}
+.direct[data-layout="13"] .stock {justify-content:flex-end}
+.direct[data-layout="13"] .site-row {padding:8px 0}
+.direct[data-layout="13"] header {margin-bottom:4px;padding-bottom:14px}
+.direct[data-layout="13"] .titles {padding:8px 0}
+.direct[data-layout="13"] .batch {margin-top:12px}
+.direct[data-layout="13"] .notice {margin-top:8px}
+.direct[data-layout="13"] .site-row:has(.note) .stock {align-self:start;line-height:32px}
+.direct[data-layout="13"] .site-row .stock-label {display:inline}
+.direct[data-layout="13"] .site-row .stock {column-gap:5px;row-gap:2px}
+.direct[data-layout="13"] .site-row .stock .stock-caption {margin-left:6px}
+.direct[data-layout="13"] .site-row:has(.note):not(:has(.supplier)) {
+  grid-template-areas:"site paid unpaid stock" "site note note note";
+}
+.direct[data-layout="13"] .site-row:has(.note):not(:has(.supplier)) .location {align-self:start;padding-top:2px}
+.direct[data-layout="13"] .note {margin-top:6px}
+.direct[data-layout="13"] .site-row:has(.supplier) .location {align-self:start}
+.direct[data-layout="13"] .supplier {align-self:start}
+.direct[data-layout="13"] .note-label {display:block}
+.direct[data-layout="14"] .grid {
+  grid-template-columns:minmax(0,1fr) 150px 150px;
+  grid-template-areas:"site paid unpaid" "stock paid unpaid" ". supplier supplier"
+}
+.direct[data-layout="14"] .site-row {padding:12px 0}
+@media(min-width:881px) {
+  .direct[data-layout="14"] .grid {
+    grid-template-columns:minmax(0,1fr) 118px 150px 150px;
+    grid-template-areas:"name stock paid unpaid" "address address paid unpaid" ". . supplier supplier";
+    column-gap:18px;
+  }
+  .direct[data-layout="14"] .titles .location {grid-area:name}
+  .direct[data-layout="14"] .site-row .location {display:contents}
+  .direct[data-layout="14"] .site-title {grid-area:name}
+  .direct[data-layout="14"] .site-address {grid-area:address}
+  .direct[data-layout="14"] .stock {justify-content:flex-end;margin:0}
+}
+.note-popup {width:min(356px,75vw);padding:10px;font:var(--td-font-body-medium)}
+.note-popup strong {display:block;margin-bottom:10px}
+.note-popup>div:last-child {margin-top:10px;text-align:right}
+.direct[data-layout="15"] header {margin:0}
+.direct[data-layout="15"] .grid {
+  grid-template-columns:218px 218px minmax(0,1fr) auto;
+  grid-template-areas:"site site site stock" "paid unpaid note note" "supplier supplier . .";
+}
+.direct[data-layout="15"] .location,.direct[data-layout="15"] .site-row :is(.paid,.unpaid) {display:flex;align-items:center;gap:12px}
+.direct[data-layout="15"] .location {flex-wrap:wrap;gap:2px 18px}
+.direct[data-layout="15"] .site-title {font:var(--td-font-mark-medium)}
+.direct[data-layout="15"] .site-address {margin-top:0}
+.direct[data-layout="15"] .stock-caption {margin-left:10px}
+.direct[data-layout="15"] .field-label {display:block;flex:none}
+.direct[data-layout="15"] .site-row :is(.paid,.unpaid,.note) {margin-top:10px}
+.direct[data-layout="15"] .summary-note {align-items:baseline;flex-wrap:wrap}
+.direct[data-layout="15"] .saved-note {margin:0}
+.direct[data-layout="15"] .note:not(.summary-note) .t-link {margin-top:5px}
+.direct[data-layout="15"] .supplier {gap:12px}
+.direct[data-layout="15"] .supplier>span {font:var(--td-font-body-medium);color:var(--ink);width:70px;text-align:right}
+@media(max-width:1050px) {
+  .direct[data-layout] .grid {column-gap:16px}
+  .direct[data-layout="11"] .grid {grid-template-columns:minmax(0,1fr) 102px 128px 128px}
+  .direct[data-layout="12"] .grid {grid-template-columns:minmax(0,1fr) 128px 128px 218px}
+  .direct[data-layout="13"] .grid {grid-template-columns:minmax(0,1fr) 128px 128px 116px}
+}
+@media(max-width:880px) {
+  .direct[data-layout] .grid,.direct[data-layout="12"] .site-row:has(.supplier),.direct[data-layout="13"] .site-row:has(.note):not(:has(.supplier)) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-areas:"site site" "stock stock" "paid unpaid" "supplier supplier" "note note"
+  }
+  .direct[data-layout] .titles {display:none}
+  .direct[data-layout] .site-row .stock {justify-content:flex-start;margin:6px 0 10px}
+  .direct[data-layout] .stock-label {display:inline}
+  .direct[data-layout] .site-row :is(.paid,.unpaid) {display:block;margin:0}
+  .direct[data-layout] .field-label {display:block;margin-bottom:4px;color:var(--muted);font:var(--small)}
+  .direct[data-layout] .site-row .supplier {width:100%;margin:10px 0 0}
+  .direct[data-layout] .site-row .note {margin-top:10px}
+  .direct .batch {align-items:flex-start}
+  .direct .sums {gap:4px 12px}
+  .direct .sums span:last-child {padding-left:12px}
+}
+@media(max-width:640px) {
+  .direct header {flex-wrap:wrap;gap:8px;padding-bottom:12px;margin:0}
+  .direct .overall {display:flex;gap:12px;align-items:center}
+  .direct .overall>div {margin:0}
+  .direct .sums {margin-left:0}
+  .direct .sums span:last-child {padding:0;border:0}
+  .direct[data-layout] .grid {column-gap:10px}
+}

@@ -127,7 +127,7 @@ export interface FinishedProductPayload {
   guidePrices?: FinishedProductGuidePrice[];
   markupPrices?: FinishedProductPrice[];
   attributes: FinishedProductAttributeEntry[];
-  variants: FinishedProductVariant[];
+  variants: Omit<FinishedProductVariant, 'stock'>[];
   specDimensions?: FinishedSpecDimension[];
   attributeDisplayOrder?: { product: string[]; sales: string[] };
   offShelfReason?: string;

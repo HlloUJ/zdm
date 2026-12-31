@@ -92,7 +92,7 @@ describe('legacy values in a version-bound source product', () => {
     expect(payload.variants[0]?.salesAttributes?.attribute_57).toBe(' 旧值 ');
   });
 
-  it('keeps SKU identity and stock edits without sending cost through the product editor', () => {
+  it('keeps SKU identity and oversell without submitting stock or cost', () => {
     const previousProduct = {
       ...previous,
       firstShelved: true,
@@ -100,21 +100,23 @@ describe('legacy values in a version-bound source product', () => {
     } as StockItem;
     const original = { ...context.specRows[0]!, cost: '10', quantity: 0 };
     const unchanged = buildFinishedProductPayload({
-      ...context, previousProduct, originalSpecRows: [original], specRows: [{ ...original, cost: '10.00' }],
+      ...context, previousProduct,  specRows: [{ ...original, cost: '10.00' }],
     });
-    expect(unchanged.variants[0]).toMatchObject({ id: 8, stock: 0, variantLabel: '原规格', allowOversell: false });
+    expect(unchanged).not.toHaveProperty('totalStock');
+    expect(unchanged.variants[0]).not.toHaveProperty('stock');
+    expect(unchanged.variants[0]).toMatchObject({ id: 8, variantLabel: '原规格', allowOversell: false });
     const enabled = buildFinishedProductPayload({
-      ...context, previousProduct, originalSpecRows: [original], specRows: [{ ...original, allowOversell: true }],
+      ...context, previousProduct,  specRows: [{ ...original, allowOversell: true }],
     });
-    expect(enabled.variants[0]).toMatchObject({ id: 8, stock: 0, allowOversell: true });
+    expect(enabled.variants[0]).toMatchObject({ id: 8, allowOversell: true });
     expect(unchanged.variants[0]?.costPrice).toBeUndefined();
     const updated = buildFinishedProductPayload({
-      ...context, previousProduct, originalSpecRows: [original],
+      ...context, previousProduct,
       specRows: [{ ...original, cost: '12', quantity: 4, attribute_57: '新值' }],
     });
     expect(updated.variants[0]).not.toHaveProperty('costPrice');
     expect(updated.variants[0]).toMatchObject({
-      id: 8, stock: 4, variantLabel: '原规格', salesAttributes: { attribute_57: '新值' },
+      id: 8, variantLabel: '原规格', salesAttributes: { attribute_57: '新值' },
     });
   });
 });

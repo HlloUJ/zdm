@@ -39,6 +39,29 @@ class EffectivePermissionResolverTest {
   }
 
   @Test
+  void supplyTypeManagementRequiresBothTerminalAndRoleWithoutExpandingPartialGrants() {
+    AuthAccount account = employeeAccount(7L, 17L, null, null);
+    account.setClientCode("supply-chain");
+    String prefix = "supply-chain.supplier-supply-type-management.";
+    String manage = prefix + "manage";
+    String partial = prefix + "view," + prefix + "create," + prefix + "edit," + prefix + "toggle-status";
+    String full = partial + "," + prefix + "delete";
+    when(authAccountMapper.findAdminPermissionValues(7L, 17L)).thenReturn(List.of(manage));
+    when(authAccountMapper.findTerminalPermissionValue("supply-chain")).thenReturn(full);
+    assertThat(resolver.resolve(account)).containsExactly(manage);
+    when(authAccountMapper.findTerminalPermissionValue("supply-chain")).thenReturn(partial);
+    assertThat(resolver.resolve(account)).isEmpty();
+    when(authAccountMapper.findTerminalPermissionValue("supply-chain")).thenReturn(manage);
+    when(authAccountMapper.findAdminPermissionValues(7L, 17L)).thenReturn(List.of(full));
+    assertThat(resolver.resolve(account)).containsExactly(manage);
+    when(authAccountMapper.findAdminPermissionValues(7L, 17L)).thenReturn(List.of(partial));
+    assertThat(resolver.resolve(account)).isEmpty();
+    when(authAccountMapper.findAdminPermissionValues(7L, 17L)).thenReturn(List.of(manage));
+    when(authAccountMapper.findTerminalPermissionValue("supply-chain")).thenReturn("");
+    assertThat(resolver.resolve(account)).isEmpty();
+  }
+
+  @Test
   void storeEmployeePermissionsAreIntersectedWithTerminalScope() {
     AuthAccount account = employeeAccount(7L, 17L, 3L, "cityPartner");
     when(authAccountMapper.findAdminPermissionValues(7L, 17L)).thenReturn(List.of(

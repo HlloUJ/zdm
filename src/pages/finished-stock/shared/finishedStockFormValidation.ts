@@ -1,4 +1,3 @@
-import { isPositiveIntegerQuantity } from '@/utils/quantityInput';
 import { isValidSpecPriceNumber } from '../management/priceValidation';
 import type {
   FormSectionKey,
@@ -34,18 +33,6 @@ export interface FinishedStockValidationInput {
 
 export const isValidSpecQuantity = (value: unknown) =>
   String(value ?? '').trim() !== '' && Number.isFinite(Number(value)) && Number(value) > 0;
-
-export function isValidSourceSpecQuantity(row: SpecRow, product?: StockItem | null) {
-  if (isPositiveIntegerQuantity(row.quantity)) return true;
-  if (row.quantity !== 0) return false;
-  return row.allowOversell === true ||
-    (row.skuId != null && product?.variants.some((variant) => variant.id === row.skuId && variant.stock === 0) === true);
-}
-
-export function validBatchQuantity(quantity: number | null, rows: SpecRow[]) {
-  return quantity == null || isPositiveIntegerQuantity(quantity) ||
-    (quantity === 0 && rows.every((row) => row.allowOversell === true));
-}
 
 function priceLevelsComplete(row: SpecRow, priceLevelIds: number[]) {
   return priceLevelIds.every((id) => {
@@ -127,13 +114,9 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
     { valid: input.categoryId != null, tab: 'base', message: '请选择商品分类' },
     { valid: specRows.length > 0, tab: 'sales', message: input.editingProduct ? '至少保留一个规格' : '请创建销售规格' },
     {
-      valid: specRows.every((row) =>
-        client === 'supply-chain'
-          ? isValidSourceSpecQuantity(row, input.previousProduct)
-          : isValidSpecQuantity(row.quantity),
-      ),
+      valid: client === 'supply-chain' || specRows.every((row) => isValidSpecQuantity(row.quantity)),
       tab: 'sales',
-      message: client === 'supply-chain' ? '请填写整数数量，不允许超卖时数量应大于 0' : '请输入每条规格大于 0 的数量',
+      message: '请输入每条规格大于 0 的数量',
     },
     {
       valid: !missingSalesAttribute,

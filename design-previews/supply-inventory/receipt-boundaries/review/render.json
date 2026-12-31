@@ -1,0 +1,65 @@
+{
+  "browser": "151.0.7922.34",
+  "viewport": {
+    "width": 1745,
+    "height": 860
+  },
+  "deviceScaleFactor": 1,
+  "locale": "zh-CN",
+  "theme": "light",
+  "baseline": "da95ecfc6b7d2d22d6c01ff219a04200acbc2333",
+  "shots": {
+    "11B-focus": [
+      1158,
+      785
+    ],
+    "11B-mixed": [
+      1158,
+      785
+    ],
+    "11B-blank": [
+      1158,
+      686
+    ],
+    "11B-hover": [
+      1158,
+      686
+    ],
+    "first-site": [
+      700,
+      405
+    ],
+    "new-site": [
+      700,
+      573
+    ],
+    "11B-validation": [
+      1158,
+      796
+    ],
+    "11B-note": [
+      1158,
+      796
+    ],
+    "11B-scroll": [
+      1158,
+      686
+    ],
+    "11B-narrow": [
+      639,
+      796
+    ],
+    "11B-tooltip": [
+      1158,
+      785
+    ],
+    "11B-editor": [
+      1158,
+      765
+    ],
+    "11B-height": [
+      1745,
+      860
+    ]
+  }
+}

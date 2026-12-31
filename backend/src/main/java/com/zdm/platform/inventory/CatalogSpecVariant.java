@@ -23,6 +23,7 @@ interface CatalogSpecVariant {
   String getSizeValue();
   BigDecimal getCostPrice();
   Integer getStock();
+  void setStock(Integer value);
   Boolean getAllowOversell();
   void setAllowOversell(Boolean value);
 }

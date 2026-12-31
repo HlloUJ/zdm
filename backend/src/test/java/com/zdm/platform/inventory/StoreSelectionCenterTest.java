@@ -56,12 +56,12 @@ class StoreSelectionCenterTest {
     jdbc.execute("CREATE TABLE product_categories(id BIGINT,parent_id BIGINT,scope VARCHAR(16),name VARCHAR(60),tenant_id BIGINT,sort_order INT,deleted_at DATETIME)");
     jdbc.update("INSERT INTO product_categories(id,parent_id,scope,name,tenant_id,sort_order) VALUES(1,NULL,'finished','桌',NULL,0),(2,1,'finished','餐桌',NULL,0),(3,2,'finished','岩板餐桌',NULL,0),(4,3,'finished','白色',NULL,0),(5,NULL,'accessory','桌脚',NULL,0)");
     for (String type : List.of("finished", "accessory")) {
-      jdbc.execute("CREATE TABLE " + type + "_products(id BIGINT PRIMARY KEY,name VARCHAR(100),category_id BIGINT,created_at DATETIME(6),total_stock INT,source_status VARCHAR(16),status VARCHAR(16),operations_deleted BOOLEAN,operations_invalidated_at DATETIME(6), main_image_media_id BIGINT,supply_sold_out BOOLEAN DEFAULT FALSE)");
+      jdbc.execute("CREATE TABLE " + type + "_products(id BIGINT PRIMARY KEY,name VARCHAR(100),category_id BIGINT,created_at DATETIME(6),total_stock INT,source_status VARCHAR(16),status VARCHAR(16),operations_deleted BOOLEAN,operations_invalidated_at DATETIME(6), main_image_media_id BIGINT,supply_sold_out BOOLEAN DEFAULT FALSE,inventory_opened BOOLEAN NOT NULL DEFAULT TRUE)");
       jdbc.execute("CREATE TABLE store_" + type + "_products(store_id BIGINT," + type + "_product_id BIGINT,selection_generation BIGINT DEFAULT 0,status VARCHAR(16),PRIMARY KEY(store_id," + type + "_product_id))");
     }
     jdbc.execute("CREATE TABLE catalog_spec_tasks(product_kind VARCHAR(20),product_id BIGINT,store_id BIGINT,sku_id BIGINT,task_state VARCHAR(20),handled BOOLEAN)");
     for (String type : List.of("finished","accessory")) {
-      jdbc.execute("CREATE TABLE " + type + "_product_variants(id BIGINT PRIMARY KEY, " + type + "_product_id BIGINT,stock INT,allow_oversell BOOLEAN DEFAULT FALSE,spec_deleted BOOLEAN DEFAULT FALSE)");
+      jdbc.execute("CREATE TABLE " + type + "_product_variants(id BIGINT PRIMARY KEY, " + type + "_product_id BIGINT,stock INT,allow_oversell BOOLEAN DEFAULT FALSE,spec_deleted BOOLEAN DEFAULT FALSE,inventory_opened BOOLEAN NOT NULL DEFAULT TRUE)");
     }
     seed("finished", 1, "餐桌", 4, "2026-01-01 00:00:00");
     seed("accessory", 1, "桌脚", 5, "2026-02-01 00:00:00");
@@ -280,7 +280,7 @@ class StoreSelectionCenterTest {
     return new StoreFinishedProductService.PoolDetail(id,"餐桌","",10,null,List.of(),null,"","餐桌",Map.of(),List.of(),List.of(),List.of(new StoreFinishedProductService.PoolSku(1L,"白色",10,new BigDecimal("99"),new BigDecimal("20"),"single",Map.of(),null,null,null,null)),Map.of(),"门店级别");
   }
   private void seed(String type,long id,String name,long category,String time) {
-    jdbc.update("INSERT INTO " + type + "_products VALUES(?,?,?,?,10,'selling','selling',FALSE,NULL,NULL,FALSE)",id,name,category,time);
+    jdbc.update("INSERT INTO " + type + "_products(id,name,category_id,created_at,total_stock,source_status,status,operations_deleted) VALUES(?,?,?,?,10,'selling','selling',FALSE)",id,name,category,time);
     jdbc.update("INSERT INTO " + type + "_product_variants(id," + type + "_product_id,stock) VALUES(?,?,10)",id,id);
   }
   private String context() { return StoreSelectionCatalog.key(identity.get()); }
@@ -345,6 +345,18 @@ class StoreSelectionCenterTest {
     var sold = catalog.selection(context(), "finished", 1, 5).records().getFirst();
     assertThat(sold.soldOut()).isTrue();
     assertThat(sold.canAdd()).isFalse();
+  }
+
+  @Test void unopenedCatalogFiguresAreNotStoreInventory() {
+    for (var kind : List.of("finished", "accessory")) {
+      service.add(context(), kind, 1L);
+      jdbc.update("UPDATE " + kind + "_products SET inventory_opened=FALSE WHERE id=1");
+      jdbc.update("UPDATE " + kind + "_product_variants SET inventory_opened=FALSE WHERE id=1");
+      var item = catalog.selection(context(), kind, 1, 5).records().getFirst();
+      assertThat(item.soldOut()).isTrue();
+      assertThat(item.canAdd()).isFalse();
+    }
+    assertThat(catalog.products(context(), "", List.of(), List.of(), null, null, 1, 20).total()).isZero();
   }
 
   @Test void personalPersistenceOrderingRemovalAndPermissionChanges() {

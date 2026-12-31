@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { warehouseTabs } from '../../src/services/functionCatalogSupplyData';
 import { installAdminApiMocks } from './admin-api-mocks';
 
 const path = '/supply-chain/warehouse-management';
@@ -7,6 +8,7 @@ const supplierGrants = grants.map(action => action.replace('warehouse-management
 const partnerGrants = grants.map(action => action.replace('warehouse-management.', 'warehouse-management.partner-store.'));
 const internalGrants = grants.map(action => action.replace('warehouse-management.', 'warehouse-management.internal-supplier.'));
 const labels = ['查看', '新增', '编辑', '停用/启用', '删除'];
+const tabLabels = ['平台仓库', '合伙人门店仓库', '内部供应商仓库', '外部供应商仓库'];
 const warehouse = {
   id: 1, code: 'GZ-01', name: '广州中心仓', manager: '李经理',
   regionCode: '440113', region: '广东省广州市番禺区', detailAddress: '南村镇工业路1号', address: '广东省广州市番禺区南村镇工业路1号',
@@ -22,6 +24,58 @@ async function login(page: Page, permissions: string[], clientCode = 'supply-cha
       roles: [clientCode === 'admin' ? 'SUPER_ADMIN' : 'EMPLOYEE'], permissions,
     }));
   }, { permissions, clientCode });
+}
+
+const ownerLabels: Record<string, string[]> = {
+  platform: [],
+  supplier: ['所属供应商：'],
+  'partner-store': ['所属租户：', '所属门店：'],
+  'internal-supplier': ['所属租户：', '所属门店：'],
+};
+
+for (const tab of warehouseTabs) {
+  test(`warehouse filters for ${tab.label} combine code, keyword and status`, async ({ page }) => {
+    await login(page, [tab.prefix + '.view']);
+    const data = [
+      warehouse,
+      { ...warehouse, id: 2, code: 'FS-02', name: '广州 GZ-中转仓' },
+      { ...warehouse, id: 3, code: 'GZ-03', name: '增城分仓', status: 'disabled' },
+    ];
+    await page.route('**/api/admin/*warehouses', route => route.fulfill({ json: { code: 0, data } }));
+    await page.goto(path);
+    const main = page.getByRole('main');
+    const filters = main.locator('.filter-fields');
+    const code = filters.getByPlaceholder('请输入仓库编号');
+    const keyword = filters.getByPlaceholder('请输入仓库名称/编号');
+    const search = main.getByRole('button', { name: '查询' });
+    const rows = main.locator('tbody');
+    await expect(filters.locator('.t-form__label')).toHaveText([...ownerLabels[tab.value], '仓库编号：', '仓库：', '状态：']);
+    await expect(rows).toContainText('FS-02');
+
+    await code.fill(' gZ- ');
+    await expect(rows).toContainText('FS-02');
+    await search.click();
+    await expect(rows).not.toContainText('FS-02');
+    await expect(rows).toContainText('GZ-03');
+    await keyword.fill('广州');
+    await search.click();
+    await expect(rows).toContainText('GZ-01');
+    await expect(rows).not.toContainText('GZ-03');
+    await expect(rows).not.toContainText('FS-02');
+
+    await filters.getByPlaceholder('请选择状态').click();
+    await page.locator('.t-select-option:visible').getByText('停用', { exact: true }).click();
+    await search.click();
+    await expect(rows).not.toContainText('GZ-01');
+    await keyword.clear();
+    await search.click();
+    await expect(rows).toContainText('GZ-03');
+    await expect(rows).not.toContainText('GZ-01');
+    await main.getByRole('button', { name: '重置' }).click();
+    await expect(code).toHaveValue('');
+    await expect(rows).toContainText('FS-02');
+    await expect(rows).toContainText('GZ-01');
+  });
 }
 
 test('warehouse list, search, validation, edit and status use the actual page controls', async ({ page }) => {
@@ -387,7 +441,8 @@ test('the supply-chain terminal matrix offers only the registered warehouse acti
   await main.locator('.terminal-tabs').getByText('供应链协同系统', { exact: true }).click();
   await main.locator('.permission-module-list').getByText('库存地址管理', { exact: true }).click();
   const matrix = main.locator('.permission-matrix');
-  for (const label of ['平台仓库', '合伙人门店仓库', '外部供应商仓库', '内部供应商仓库']) await expect(matrix.getByText(label, { exact: true })).toBeVisible();
+  await expect(matrix.locator('.permission-tab-text')).toHaveText(tabLabels);
+  for (const label of tabLabels) await expect(matrix.getByText(label, { exact: true })).toBeVisible();
   await expect(matrix.locator('.permission-action-grid .t-checkbox')).toHaveText([...labels, ...labels, ...labels, ...labels]);
 });
 
@@ -407,7 +462,8 @@ test('the supply-chain role matrix exposes the allocated warehouse actions', asy
   await main.locator('tr').filter({ hasText: '仓库管理员' }).getByText('权限', { exact: true }).click();
   const dialog = page.locator('.t-dialog:visible');
   await expect(dialog.getByText('库存地址管理', { exact: true }).first()).toBeVisible();
-  for (const label of ['平台仓库', '合伙人门店仓库', '外部供应商仓库', '内部供应商仓库']) await expect(dialog.getByText(label, { exact: true })).toBeVisible();
+  await expect(dialog.locator('.permission-tab-text')).toHaveText(tabLabels);
+  for (const label of tabLabels) await expect(dialog.getByText(label, { exact: true })).toBeVisible();
   await expect(dialog.locator('.permission-action-grid .t-checkbox')).toHaveText([...labels, ...labels, ...labels, ...labels]);
 });
 
@@ -439,9 +495,11 @@ test('both warehouse tabs keep separate records, permissions, filters, and requi
   const tabs = main.locator('.t-tabs__nav-item');
   await expect(tabs).toHaveText(['平台仓库', '外部供应商仓库']);
   await expect(main.locator('tbody')).toContainText('广州中心仓');
+  await main.getByPlaceholder('请输入仓库编号').fill('GZ');
   await main.getByPlaceholder('请输入仓库名称/编号').fill('广州');
   await main.getByRole('button', { name: '查询' }).click();
   await tabs.last().click();
+  await expect(main.getByPlaceholder('请输入仓库编号')).toHaveValue('');
   await expect(main.getByPlaceholder('请输入仓库名称/编号')).toHaveValue('');
   await expect(main.locator('tbody')).not.toContainText('广州中心仓');
   await main.getByRole('button', { name: '新增' }).click();
@@ -532,7 +590,7 @@ test('partner warehouses link tenant and store and remove all address whitespace
   await page.goto(path);
   const main = page.getByRole('main');
   const tabs = main.locator('.t-tabs__nav-item');
-  await expect(tabs).toHaveText(['平台仓库', '合伙人门店仓库', '外部供应商仓库', '内部供应商仓库']);
+  await expect(tabs).toHaveText(tabLabels);
   await tabs.nth(1).click();
   await expect(main.getByPlaceholder('请输入所属供应商')).toHaveCount(0);
   await main.getByRole('button', { name: '新增' }).click();
@@ -697,8 +755,9 @@ test('internal supplier warehouses scope the store to the selected tenant and lo
   await page.goto(path);
   const main = page.getByRole('main');
   const tabs = main.locator('.t-tabs__nav-item');
-  await expect(tabs).toHaveText(['外部供应商仓库', '内部供应商仓库']);
-  await tabs.last().click();
+  await expect(tabs).toHaveText(['内部供应商仓库', '外部供应商仓库']);
+  await expect(main.getByPlaceholder('请输入所属供应商')).toBeVisible();
+  await tabs.first().click();
   await expect(main.getByPlaceholder('请输入所属供应商')).toHaveCount(0);
   await main.getByRole('button', { name: '新增' }).click();
   const form = page.locator('.t-dialog:visible');
@@ -760,12 +819,55 @@ test('internal supplier warehouses scope the store to the selected tenant and lo
   await expect(row).toContainText('东区B2号');
   expect(submissions[1]).toEqual({ ...submissions[0], detailAddress: '东区B2号' });
   await row.getByText('停用', { exact: true }).click();
-  await expect(form).toContainText('乙租户 · 乙工厂 · 广东省广州市番禺区东区B2号');
+  await expect(form.locator('.t-dialog__body')).toHaveText('是否停用仓库“广东省广州市番禺区东区B2号”？');
   await form.getByRole('button', { name: '确认停用' }).click();
   await expect(row.locator('.t-tag')).toHaveText('停用');
   await row.getByText('删除', { exact: true }).click();
+  await expect(form.locator('.t-dialog__body')).toHaveText('是否删除仓库“广东省广州市番禺区东区B2号”？');
   await form.getByRole('button', { name: '确认删除' }).click();
   await expect(main.locator('tbody')).not.toContainText('乙工厂');
+});
+
+test('warehouse tab order and internal confirmations use the name, code or address alone', async ({ page }) => {
+  await login(page, [...grants, ...internalGrants, ...supplierGrants]);
+  const owner = { tenantId: 21, tenantName: '甲租户', storeId: 71, storeName: '甲大板店' };
+  const records = [
+    { ...warehouse, ...owner, id: 1, name: '南仓', code: 'A1' },
+    { ...warehouse, ...owner, id: 2, name: '', code: 'B2' },
+    { ...warehouse, ...owner, id: 3, name: '', code: '' },
+  ];
+  await page.route('**/api/admin/warehouses', route => route.fulfill({ json: { code: 0, data: [warehouse] } }));
+  await page.route('**/api/admin/internal-supplier-warehouses**', route => {
+    const id = new URL(route.request().url()).pathname.split('/')[4];
+    const record = records.find(row => row.id === Number(id));
+    if (record && route.request().method() === 'PATCH') record.status = route.request().postDataJSON().status;
+    return route.fulfill({ json: { code: 0, data: record ?? records } });
+  });
+  await page.goto(path);
+  const main = page.getByRole('main');
+  const tabs = main.locator('.t-tabs__nav-item');
+  await expect(tabs).toHaveText(['平台仓库', '内部供应商仓库', '外部供应商仓库']);
+  await expect(main.locator('tbody')).toContainText('广州中心仓');
+  await tabs.getByText('内部供应商仓库', { exact: true }).click();
+  await expect(main.locator('tbody tr')).toHaveCount(3);
+  const dialog = page.locator('.t-dialog:visible');
+  for (const [index, identifier] of ['南仓', 'B2', warehouse.address].entries()) {
+    const row = main.locator('tbody tr').nth(index);
+    for (const action of ['停用', '启用', '删除']) {
+      await row.getByRole('cell').last().getByText(action, { exact: true }).click();
+      await expect(dialog.locator('.t-dialog__header')).toHaveText('是否' + action + '仓库？');
+      await expect(dialog.locator('.t-dialog__body')).toHaveText('是否' + action + '仓库“' + identifier + '”？');
+      const confirm = dialog.getByRole('button', { name: '确认' + action, exact: true });
+      await expect(confirm).toBeVisible();
+      if (action === '删除') {
+        await dialog.getByRole('button', { name: '取消' }).click();
+      } else {
+        await confirm.click();
+        await expect(row.locator('.t-tag')).toHaveText(action);
+      }
+      await expect(dialog).toHaveCount(0);
+    }
+  }
 });
 
 test('internal supplier view alone never fetches external or platform owners', async ({ page }) => {

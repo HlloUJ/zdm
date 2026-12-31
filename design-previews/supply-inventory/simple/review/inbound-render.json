@@ -1,0 +1,65 @@
+{
+  "entry": "inbound.html",
+  "browser": "151.0.7922.34",
+  "locale": "zh-CN",
+  "dpr": 1,
+  "shotSizes": {
+    "inbound-preview": [
+      1745,
+      860
+    ],
+    "inbound-01": [
+      1745,
+      860
+    ],
+    "inbound-02": [
+      1745,
+      860
+    ],
+    "inbound-03": [
+      1745,
+      860
+    ],
+    "inbound-04": [
+      1745,
+      860
+    ],
+    "inbound-04-sites": [
+      1745,
+      860
+    ],
+    "inbound-05": [
+      1745,
+      860
+    ],
+    "inbound-new": [
+      1745,
+      860
+    ],
+    "receipt-mixed": [
+      1745,
+      860
+    ],
+    "receipt-first": [
+      1745,
+      860
+    ],
+    "receipt-narrow": [
+      639,
+      860
+    ]
+  },
+  "shots": [
+    "inbound-preview",
+    "inbound-01",
+    "inbound-02",
+    "inbound-03",
+    "inbound-04",
+    "inbound-04-sites",
+    "inbound-05",
+    "inbound-new",
+    "receipt-mixed",
+    "receipt-first",
+    "receipt-narrow"
+  ]
+}

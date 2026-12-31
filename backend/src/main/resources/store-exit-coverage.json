@@ -143,6 +143,7 @@
     },
     "accessory_product_variants": {
       "columns": [
+        "inventory_opened",
         "accessory_product_id",
         "allow_oversell",
         "color",
@@ -171,6 +172,7 @@
     },
     "accessory_products": {
       "columns": [
+        "inventory_opened",
         "first_shelved",
         "operations_spec_revision",
         "spec_revision",
@@ -447,6 +449,7 @@
     },
     "finished_product_variants": {
       "columns": [
+        "inventory_opened",
         "allow_oversell",
         "color",
         "cost_modified_at",
@@ -475,6 +478,7 @@
     },
     "finished_products": {
       "columns": [
+        "inventory_opened",
         "first_shelved",
         "operations_spec_revision",
         "spec_revision",
@@ -1352,6 +1356,26 @@
       "disposition": "module",
       "basis": "V1.3第三章；按目标门店关系处理，范围外记录不处理"
     },
+    "supply_inventory_balances": {
+      "columns": ["contact_name", "contact_phone", "custodian", "id", "place", "product_kind", "provider_name", "provider_ref", "quantity", "site_address", "site_name", "site_ref", "sku_id"],
+      "disposition": "shared",
+      "basis": "供应链独立库存及其锁定和变动明细，存储地点和订单门店均为快照，不随单店退出删除"
+    },
+    "supply_inventory_opening_archive": {
+      "columns": ["product_id", "product_kind", "product_total", "quantity", "sku_id"],
+      "disposition": "shared",
+      "basis": "供应链按规格保留的原始数量，仅供核对期初差异"
+    },
+    "supply_inventory_holds": {
+      "columns": ["balance_id", "id", "order_no", "order_store", "phone", "quantity", "responsible"],
+      "disposition": "shared",
+      "basis": "供应链独立库存及其锁定和变动明细，存储地点和订单门店均为快照，不随单店退出删除"
+    },
+    "supply_inventory_changes": {
+      "columns": ["action", "balance_id", "id", "note", "operated_at", "operator_account_id", "operator_name", "product_kind", "provider_name", "purchase_quantity", "purchased_before", "receipt_purchased_balance_id", "receipt_purchased_quantity", "site_after", "site_before", "site_name", "sku_id", "target_after", "target_before", "target_id", "target_name"],
+      "disposition": "shared",
+      "basis": "供应链独立库存及其锁定和变动明细，存储地点和订单门店均为快照，不随单店退出删除"
+    },
     "supply_warehouses": {
       "columns": [
         "address", "code", "contact_phone", "created_at", "created_by_account_id", "id",
@@ -1551,6 +1575,10 @@
     "suppliers/store_id/stores/id/NO ACTION",
     "suppliers/tenant_id/tenants/id/NO ACTION",
     "supply_chain_admin_profiles/identity_id/account_identities/id/CASCADE",
+    "supply_inventory_changes/balance_id/supply_inventory_balances/id/NO ACTION",
+    "supply_inventory_changes/receipt_purchased_balance_id/supply_inventory_balances/id/NO ACTION",
+    "supply_inventory_changes/target_id/supply_inventory_balances/id/NO ACTION",
+    "supply_inventory_holds/balance_id/supply_inventory_balances/id/NO ACTION",
     "tenant_businesses/tenant_id/tenants/id/NO ACTION",
     "tenants/account_id/accounts/id/NO ACTION"
   ],
@@ -1944,6 +1972,10 @@
     "stores.created_by_account_id": {
       "kind": "live",
       "basis": "V1.3：当前业务归属、维护关系或有效责任；退出范围外的引用保留主体"
+    },
+    "supply_inventory_changes.operator_account_id": {
+      "kind": "history",
+      "basis": "库存变动操作人和姓名为历史快照"
     },
     "supply_warehouses.created_by_account_id": {
       "kind": "live",
