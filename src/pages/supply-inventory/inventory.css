@@ -1,4 +1,6 @@
-@scope (.stock-page, .inventory-dialog) {
+/* List dialogs render outside the page. Include their parent so .split-dialog itself is in scope. */
+@scope (.stock-page, .inventory-dialog,
+  .t-dialog__position:has(> .list-issue-dialog, > .allocation-dialog, > .zdm-admin-confirm-dialog .alloc-review)) {
 .stock-page, .stock-dialog {font-variant-numeric:tabular-nums;color:var(--td-text-color-primary)}
 .sku-item {display:flex;align-items:center;gap:12px;min-width:0}
 .sku-item img {width:48px;height:48px;object-fit:cover;border-radius:var(--td-radius-default);display:block}

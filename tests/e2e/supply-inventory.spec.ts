@@ -343,6 +343,10 @@ test('列表跨地点出库区分购买状态，不能动用锁定数量', async
   const writes=await openInventory(page,'accessory',{unpaid:true});
   await page.locator('[data-list-issue="101"]').click();
   const dialog=page.locator('.list-issue-dialog');
+  await expect(dialog.locator('.split-receipt')).toHaveCSS('display','flex');
+  await expect(dialog.locator('.split-workspace')).toHaveCSS('display','grid');
+  await expect(dialog.locator('.split-workspace')).toHaveCSS('grid-template-columns',/^\S+px \S+px$/);
+  await expect(dialog.locator('.sku-item')).toHaveCSS('display','flex');
   const send=dialog.getByRole('button',{name:'确认出库'});
   const amount=dialog.locator('[data-source] input');
   await checkPositiveQuantity(amount);
@@ -368,6 +372,10 @@ test('列表调拨跨来源校验、修正、取消确认和两地互调', async
   const writes=await openInventory(page,'finished');
   await page.locator('[data-list-transfer="101"]').click();
   const dialog=page.locator('.allocation-dialog');
+  await expect(dialog.locator('.split-receipt')).toHaveCSS('display','flex');
+  await expect(dialog.locator('.alloc-split')).toHaveCSS('display','grid');
+  await expect(dialog.locator('.alloc-split')).toHaveCSS('grid-template-columns',/^\S+px \S+px \S+px$/);
+  await expect(dialog.locator('.alloc-split')).toHaveCSS('column-gap','0px');
   const picker=page.locator('.target-dialog');
   const next=dialog.getByRole('button',{name:'调拨',exact:true});
   async function select(from:string,...sites:string[]) {
@@ -394,6 +402,8 @@ test('列表调拨跨来源校验、修正、取消确认和两地互调', async
   await amounts.first().fill('2');
   await next.click();
   const review=page.locator('[data-review]');
+  await expect(review.locator('.sku-item')).toHaveCSS('display','flex');
+  await expect(review.locator('.sums')).toHaveCSS('display','flex');
   await expect(review.locator('[data-source]')).toHaveCount(2);
   await expect(review.locator('[data-out]')).toHaveText(['6','1']);
   await expect(review.locator('[data-amount]')).toHaveText(['4','2','1']);
