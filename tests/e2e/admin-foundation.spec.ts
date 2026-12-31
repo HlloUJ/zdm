@@ -418,6 +418,17 @@ test('opens tenant create, business and edit dialogs', async ({ page }) => {
   await expect(createDialog).toBeHidden();
 
   const tenantRow = page.locator('tbody tr').filter({ hasText: '装点猫直营租户' }).first();
+  const operation = tenantRow.locator('td').filter({ has: page.locator('.table-actions') });
+  await expect(operation.locator('.t-link')).toHaveText(['设置开通业务', '编辑', '归档']);
+  const actions = await operation.evaluate((cell) => {
+    const links = [...cell.querySelectorAll('.t-link')].map((link) => link.getBoundingClientRect());
+    return {
+      tops: links.map((link) => link.top),
+      rightGap: cell.getBoundingClientRect().right - links.at(-1)!.right,
+    };
+  });
+  expect(new Set(actions.tops).size).toBe(1);
+  expect(actions.rightGap).toBeCloseTo(16, 0);
   await tenantRow.getByText('设置开通业务').click();
   const businessDialog = page.locator('.t-dialog:visible').filter({ hasText: '设置租户开通业务' });
   await expect(businessDialog.getByRole('button', { name: '确认设置开通业务', exact: true })).toBeVisible();

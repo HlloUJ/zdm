@@ -339,7 +339,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => [
   {
     colKey: 'operation',
     title: '操作',
-    width: activeTab.value === 'unarchived' ? 184 : 172,
+    width: activeTab.value === 'unarchived' ? 204 : 172,
     align: 'left',
     fixed: 'right',
   },
