@@ -758,8 +758,8 @@ class WarehouseApiTest extends SpringContainerTestSupport {
     }
     addSupplierWarehouse(named.replace("99101", "99102"));
     var cleared = mvc.perform(put(item).header("Authorization", token).contentType("application/json")
-        .content(ADDRESS.replace("99101", "99102"))).andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.supplierName").value("乙供应商"));
+        .content(ADDRESS)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.supplierName").value("甲供应商"));
     for (String field : java.util.List.of("code", "name", "contactPhone", "manager")) {
       cleared.andExpect(jsonPath("$.data." + field).value(""));
     }
@@ -774,6 +774,31 @@ class WarehouseApiTest extends SpringContainerTestSupport {
     mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.length()").value(1))
         .andExpect(jsonPath("$.data[0].id").value(platform.get("id").asLong()));
+  }
+
+  @Test
+  void supplierWarehouseEditCannotChangeOrClearTheOwnerEvenWithAccessToBothSuppliers() throws Exception {
+    allowSupplierWarehouses();
+    long id = addSupplierWarehouse(ADDRESS).get("id").asLong();
+    String check = SUPPLIER + "/profile-check?id=" + id;
+    String update = SUPPLIER + "/" + id;
+    String edited = ADDRESS.replace("一号园", "三号园");
+    mvc.perform(post(check).header("Authorization", token).contentType("application/json").content(edited))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data").value(true));
+    for (String invalid : java.util.List.of(edited.replace("99101", "99102"), edited.replace("99101", "null"),
+        edited.replace("\"supplierId\":99101,", ""))) {
+      for (var op : java.util.List.of(post(check), put(update))) {
+        mvc.perform(op.header("Authorization", token).contentType("application/json").content(invalid))
+            .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "supplierId"))
+            .andExpect(jsonPath("$.message").value("编辑时不能修改所属供应商"));
+      }
+    }
+    mvc.perform(get(update + "/status-check").header("Authorization", token))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.supplierId").value(99101))
+        .andExpect(jsonPath("$.data.detailAddress").value("一号园"));
+    mvc.perform(put(update).header("Authorization", token).contentType("application/json").content(edited))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.supplierId").value(99101))
+        .andExpect(jsonPath("$.data.detailAddress").value("三号园"));
   }
 
   @Test

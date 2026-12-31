@@ -486,6 +486,7 @@ test('both warehouse tabs keep separate records, permissions, filters, and requi
     }
     const body = req.postDataJSON();
     if (!key) saved.push({ id: 1, status: 'enabled', supplierName: '番禺石材', createdAt: warehouse.createdAt });
+    if (req.method() === 'PUT') expect(body.supplierId).toBe(42);
     Object.assign(saved[0], body);
     saved[0].address = String(saved[0].region) + saved[0].detailAddress;
     return ok(saved[0]);
@@ -532,21 +533,26 @@ test('both warehouse tabs keep separate records, permissions, filters, and requi
   await main.getByRole('button', { name: '重置' }).click();
   await row.getByText('编辑', { exact: true }).click();
   await expect(dialog.getByPlaceholder('请选择所属供应商')).toHaveValue('番禺石材');
+  await expect(dialog.getByPlaceholder('请选择所属供应商')).toBeDisabled();
   await expect(dialog.getByPlaceholder('请输入详细地址')).toHaveValue('园区3号');
   await dialog.getByPlaceholder('请输入详细地址').fill(' 园 区4\u00a0号 ');
   await dialog.getByRole('button', { name: '确认保存' }).click();
   await expect(row).toContainText('园区4号');
   expect(saved[0].detailAddress).toBe('园区4号');
   await row.getByText('停用', { exact: true }).click();
-  await expect(dialog).toContainText('番禺石材 · 广东省广州市番禺区园区4号');
+  await expect(dialog.locator('.t-dialog__body')).toHaveText('是否停用仓库“广东省广州市番禺区园区4号”？');
   await dialog.getByRole('button', { name: '确认停用' }).click();
   await expect(row.locator('.t-tag')).toHaveText('停用');
+  await row.getByText('启用', { exact: true }).click();
+  await expect(dialog.locator('.t-dialog__body')).toHaveText('是否启用仓库“广东省广州市番禺区园区4号”？');
+  await dialog.getByRole('button', { name: '确认启用' }).click();
+  await expect(row.locator('.t-tag')).toHaveText('启用');
   await row.getByText('删除', { exact: true }).click();
-  await expect(dialog).toContainText('番禺石材 · 广东省广州市番禺区园区4号');
+  await expect(dialog.locator('.t-dialog__body')).toHaveText('是否删除仓库“广东省广州市番禺区园区4号”？');
   await dialog.getByRole('button', { name: '确认删除' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(main.locator('tbody')).not.toContainText('番禺石材');
-  expect(writes).toEqual(['POST /', 'PUT /1', 'PATCH /1/status', 'DELETE /1']);
+  expect(writes).toEqual(['POST /', 'PUT /1', 'PATCH /1/status', 'PATCH /1/status', 'DELETE /1']);
   await tabs.first().click();
   await expect(main.locator('tbody')).toContainText('广州中心仓');
   await expect(main.getByPlaceholder('请输入所属供应商')).toHaveCount(0);
@@ -925,4 +931,31 @@ test('a late platform delete check cannot target the supplier warehouse with the
   await main.getByPlaceholder('请输入所属供应商').fill('番禺');
   await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
   await expect(main.locator('tbody')).not.toContainText('广州中心仓');
+});
+
+test('external warehouse confirmations prefer the name, then the code, without supplier or address', async ({ page }) => {
+  await login(page, supplierGrants);
+  const named = { ...warehouse, supplierId: 42, supplierName: '番禺石材' };
+  const coded = { ...named, id: 2, name: '', code: 'GZ-02', status: 'disabled' };
+  const records = [named, coded];
+  await page.route('**/api/admin/supplier-warehouses**', route => {
+    const request = route.request();
+    expect(request.method()).toBe('GET');
+    const match = request.url().match(/\/(\d+)\/(?:status|delete)-check$/);
+    const data = match ? records.find(row => row.id === Number(match[1])) : records;
+    return route.fulfill({ json: { code: 0, data } });
+  });
+  await page.goto(path);
+  const dialog = page.locator('.t-dialog:visible');
+  for (const record of records) {
+    const row = page.getByRole('main').locator('tbody tr').filter({ hasText: record.code });
+    for (const action of [record.status === 'enabled' ? '停用' : '启用', '删除']) {
+      await row.getByText(action, { exact: true }).click();
+      await expect(dialog.getByText(`是否${action}仓库？`, { exact: true })).toBeVisible();
+      await expect(dialog.locator('.t-dialog__body')).toHaveText(`是否${action}仓库“${record.name || record.code}”？`);
+      await expect(dialog.getByRole('button', { name: '确认' + action })).toBeVisible();
+      await dialog.getByRole('button', { name: '取消' }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+  }
 });
