@@ -9320,7 +9320,7 @@
     },
     "src/pages/slab/management/index.vue": {
       "baseSha256": "191459ad149f78ebaa6c495a2617ce9c60c105742ee3f70125c032c438d3c29b",
-      "patchCount": 218,
+      "patchCount": 220,
       "patches": [
         {
           "stage": "before-migrations",
@@ -10240,6 +10240,14 @@
         {
           "before": "<script setup lang=\"ts\">\nimport { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';\n",
           "after": "<script setup lang=\"ts\">\nimport { pricePaste } from '@/utils/pricePaste';\nimport { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';\n"
+        },
+        {
+          "before": "                      </template>\n                        {{ action.label }}\n                      </t-link>\n",
+          "after": "                      </template>{{ action.label }}</t-link>\n"
+        },
+        {
+          "before": "<style scoped>\n@media (max-width: 1400px) {\n",
+          "after": "<style scoped>\n.table-actions {\n  flex-wrap: nowrap;\n  white-space: nowrap;\n}\n\n@media (max-width: 1400px) {\n"
         }
       ]
     },
@@ -11998,7 +12006,7 @@
     },
     "src/pages/tenant/management/index.vue": {
       "baseSha256": "a956403dfd1cfaeafeb03541cf5a9b55a2c70944706af36f25923de11e0c3a38",
-      "patchCount": 29,
+      "patchCount": 30,
       "patches": [
         {
           "stage": "before-migrations",
@@ -12148,6 +12156,10 @@
         {
           "before": "      confirm-function=\"purge\"\n      header=\"彻底删除租户\"\n      width=\"560px\"\n",
           "after": "      confirm-function=\"purge\"\n      header=\"是否彻底删除租户？\"\n      width=\"560px\"\n"
+        },
+        {
+          "before": "    width: activeTab.value === 'unarchived' ? 184 : 172,\n",
+          "after": "    width: activeTab.value === 'unarchived' ? 204 : 172,\n"
         }
       ]
     },
@@ -13284,7 +13296,7 @@
     },
     "src/pages/product/markup-configuration/GuidePriceSettings.vue": {
       "baseSha256": "287798aa4ab0f1596f7fd02608e077e336e591f1856e01b963422c4957c4f73f",
-      "patchCount": 5,
+      "patchCount": 6,
       "patches": [
         {
           "stage": "before-migrations",
@@ -13306,6 +13318,10 @@
         {
           "before": "<script setup lang=\"ts\">\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n",
           "after": "<script setup lang=\"ts\">\nimport { pricePaste } from '@/utils/pricePaste';\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "before": "\nheader { margin-bottom:24px; }\n",
+          "after": "\n.guide > header { margin-bottom:24px; }\n"
         }
       ]
     },
@@ -19735,6 +19751,99 @@
         }
       },
       "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/tenant/management/index.vue",
+      "sha256": "909ebdeec83b760075c5d5fb3d6ec5bb91529b96f3bad6436899bda1a62737ee",
+      "pages": {
+        "src/pages/tenant/management/index.vue": {
+          "script": "5831f8059a800e4ae504c209fb5713f241f8a5bfe31e6ca052a045c06a74cc2e",
+          "actions": {
+            "cancel → closeBusinessDialog": "view",
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeFormDialog": "view",
+            "cancel → closePurgeDialog": "view",
+            "click → handleReset": "query",
+            "click → handleSearch": "query",
+            "click → openBusinessDialog(row)": "form",
+            "click → openCreateDialog": "form",
+            "click → openEditDialog(row)": "form",
+            "click → openPurgeDialog(row)": "single",
+            "click → openStatusConfirm(row)": "single",
+            "click → toggleBusiness(item.value)": "view",
+            "close → closeBusinessDialog": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeFormDialog": "view",
+            "close → closePurgeDialog": "view",
+            "confirm → handleBusinessSubmitOnce": "form",
+            "confirm → handleConfirm": "single",
+            "confirm → handlePurge": "single",
+            "confirm → handleSubmitOnce": "form",
+            "input → handlePhoneInput": "form"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "0e541efdfa4e16afee1cec9e06ee282694e8ec2f79bb7cdb9b82ea20c96923e5",
+      "pages": {
+        "src/pages/slab/management/index.vue": {
+          "script": "3ef50f8834fb1742d006210e505c9a0db18e1bbaa2ebd522bf8f5096ed9cec9f",
+          "actions": {
+            "cancel → batchPriceVisible = false": "view",
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → clearBatchPrices": "form",
+            "change → handleCostChange": "view",
+            "change → handleGuidePriceChange": "view",
+            "change → handleGuideRatioChange": "view",
+            "change → handlePartnerPriceChange(item.id)": "view",
+            "change → handlePartnerRatioChange(item.id)": "view",
+            "change → handleTabChange": "view",
+            "change → toggleCurrentPage": "form",
+            "click → handleBatchAction(button.action)": "@slabToolbar",
+            "click → handleReset": "query",
+            "click → handleRowAction(action.action, row)": "@stockRow",
+            "click → handleSearch": "query",
+            "click → openMediaPreview(media)": "view",
+            "click → openOperationLogDrawer": "view",
+            "click → openTableImage(row)": "view",
+            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDrawer": "view",
+            "close → closeProductDialog": "view",
+            "close → closeReasonDialog": "view",
+            "close → uploadPreviewDialogVisible = false": "form",
+            "commit → markProductPriceManual(item.id)": "form",
+            "commit → productForm.guidePriceSource = 'manual'": "form",
+            "confirm → handleConfirmSubmit": "@slabConfirm",
+            "confirm → handleProductSubmit": "form",
+            "confirm → handleReasonSubmitOnce": "@slabReason",
+            "confirm → saveBatchPrice": "@perItem",
+            "enter → handleSearch": "query",
+            "filter-change → updateOperationLogFilter": "query",
+            "keydown → openTableImage(row)": "view",
+            "open-detail → openOperationLogDetailById": "view",
+            "page-change → changeOperationLogPage": "query",
+            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
+            "preview → openUploadPreview(item)": "view",
+            "reset → handleOperationLogReset": "query",
+            "search → handleOperationLogSearch": "query",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource": "form",
+            "toggle → toggleProductPriceSource(item.id)": "view",
+            "batch → handleBatchAction('batchPrice')": "form",
+            "saved → upsertSlabItem": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/slab/management/index.vue": "27ddb8d0e658963339022f06927f8d67bf82a98c2a6d559859b43abd8f62c345"
+      }
     }
   ]
 }

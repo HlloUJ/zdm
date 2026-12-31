@@ -217,9 +217,7 @@
                         <span class="row-loading-slot">
                           <t-loading v-if="operations.checkingIndicator(`${action.action}:${row.id}`)" size="small" />
                         </span>
-                      </template>
-                        {{ action.label }}
-                      </t-link>
+                      </template>{{ action.label }}</t-link>
                     </div>
                   </template>
                 </t-table>
@@ -2286,6 +2284,11 @@ const handleReasonSubmitButton = useDialogLoading(() => reasonDialogVisible.valu
 <style scoped src="../shared/index.css"></style>
 
 <style scoped>
+.table-actions {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
 @media (max-width: 1400px) {
   .ops-slab-summary :deep(.t-descriptions__body .t-descriptions__label) {
     width: 11%;

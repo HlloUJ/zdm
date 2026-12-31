@@ -192,10 +192,19 @@ for (const surface of surfaces) {
         const gaps = await operation.evaluate(cell => {
           const box = cell.getBoundingClientRect();
           const links = [...cell.querySelectorAll('.t-link')].map(link => link.getBoundingClientRect());
-          return [links[0].left - box.left, box.right - links.at(-1)!.right];
+          return {
+            left: links[0].left - box.left,
+            right: box.right - links.at(-1)!.right,
+            horizontal: links.at(-1)!.left - links[0].right,
+            vertical: links.at(-1)!.top - links[0].top,
+          };
         });
-        expect(gaps[0]).toBeCloseTo(16, 0);
-        expect(gaps[1]).toBeCloseTo(16, 0);
+        expect(gaps.left).toBeCloseTo(16, 0);
+        expect(gaps.right).toBeCloseTo(16, 0);
+        if (detail) {
+          expect(gaps.vertical).toBeCloseTo(0, 0);
+          expect(gaps.horizontal).toBeCloseTo(8, 0);
+        }
       });
     }
     continue;
