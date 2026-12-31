@@ -232,9 +232,10 @@ export const supplyInventoryModule: FunctionModule = {
 };
 
 const warehousePage = 'supply-chain.warehouse-management';
-// The platform tab keeps all existing grants. Only the new supplier tab adds permissions.
+// Keep existing grants on their original tabs.
 export const warehouseTabs = [
   { label: '平台仓库', value: 'platform', prefix: warehousePage },
+  { label: '内部供应商仓库', value: 'internal-supplier', prefix: warehousePage + '.internal-supplier' },
   { label: '外部供应商仓库', value: 'supplier', prefix: warehousePage + '.supplier' },
 ] as const;
 export const supplyWarehouseModule: FunctionModule = {

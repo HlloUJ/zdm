@@ -89,22 +89,24 @@ public abstract class WarehouseService<W extends Warehouse> {
     return creatorNames.attachAll(accessibleRows(mapper.selectList(query), identity));
   }
 
-  private CurrentIdentity requireProfileAccess(Long id, boolean writing) {
+  void checkAssignment(W existing, WarehouseRequest request) {}
+
+  private CurrentIdentity requireProfileAccess(Long id, WarehouseRequest request, boolean writing) {
     CurrentIdentity identity = requireAccess();
     guard.requirePermission(prefix + (id == null ? "create" : "edit"));
-    if (id != null) requireRow(id, writing);
+    if (id != null) checkAssignment(requireRow(id, writing), request);
     return identity;
   }
 
   @Transactional(readOnly = true)
   public void checkProfile(Long id, WarehouseRequest request, Errors fields) {
-    requireProfileAccess(id, false);
+    requireProfileAccess(id, request, false);
     validateProfile(id, request, fields, false);
   }
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public W create(WarehouseRequest request, Errors fields) {
-    CurrentIdentity identity = requireProfileAccess(null, true);
+    CurrentIdentity identity = requireProfileAccess(null, request, true);
     validateProfile(null, request, fields, true);
     W row = profile(request);
     row.setStatus("enabled");
@@ -119,7 +121,7 @@ public abstract class WarehouseService<W extends Warehouse> {
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public W update(Long id, WarehouseRequest request, Errors fields) {
-    requireProfileAccess(id, true);
+    requireProfileAccess(id, request, true);
     validateProfile(id, request, fields, true);
     // Write only the profile so editing cannot overwrite a concurrent status change.
     W changes = profile(request);
@@ -148,7 +150,8 @@ public abstract class WarehouseService<W extends Warehouse> {
       messages.putIfAbsent(key, error.getDefaultMessage());
     }
     validateFields(request, messages, writing);
-    if (!messages.containsKey("supplierId")) {
+    // Do not probe uniqueness in an inaccessible or mismatched owner's directory.
+    if (!messages.containsKey("supplierId") && !messages.containsKey("tenantId") && !messages.containsKey("storeId")) {
       if (!blank(request.code()) && !messages.containsKey("code") && mapper.exists(uniquenessScope(request)
           .ne(id != null, "id", id).eq("code", request.code().strip()))) {
         messages.put("code", "仓库编号已存在");
@@ -210,14 +213,17 @@ public abstract class WarehouseService<W extends Warehouse> {
     return creatorNames.attach(requireRow(id));
   }
 
-  private W requireRow(Long id) {
+  final W requireRow(Long id) {
     return requireRow(id, false);
   }
 
+  W lockRow(Long id) {
+    return mapper.selectOne(new QueryWrapper<W>().eq("id", id).last("FOR UPDATE"));
+  }
+
   private W requireRow(Long id, boolean writing) {
-    // A concurrent reassignment must not change the supplier scope between authorization and write.
-    W row = writing ? mapper.selectOne(new QueryWrapper<W>().eq("id", id).last("FOR UPDATE"))
-        : mapper.selectById(id);
+    // Recheck ownership after taking the write lock in case a concurrent edit moved this row.
+    W row = writing ? lockRow(id) : mapper.selectById(id);
     if (row == null) throw new IllegalArgumentException("仓库不存在");
     guard.requireData(row);
     if (accessibleRows(List.of(row), guard.identity()).isEmpty()) throw new AccessDeniedException("无权访问该仓库");
