@@ -1,7 +1,7 @@
 import { getChinaRegionLabel } from '@/utils/chinaRegions';
 import { request } from './http';
 
-export type WarehouseKind = 'platform' | 'supplier' | 'internal-supplier';
+export type WarehouseKind = 'platform' | 'partner-store' | 'supplier' | 'internal-supplier';
 
 export interface WarehouseSupplier {
   id: number;
@@ -42,12 +42,13 @@ export interface Warehouse extends Omit<WarehouseProfile, 'regionCode'> {
 
 const paths = {
   platform: '/admin/warehouses',
+  'partner-store': '/admin/partner-store-warehouses',
   supplier: '/admin/supplier-warehouses',
   'internal-supplier': '/admin/internal-supplier-warehouses',
 };
 
-export function warehouseTenantOptions() {
-  return request<WarehouseTenant[]>(paths['internal-supplier'] + '/tenant-options');
+export function warehouseTenantOptions(kind: 'partner-store' | 'internal-supplier') {
+  return request<WarehouseTenant[]>(paths[kind] + '/tenant-options');
 }
 
 export function warehouseSupplierOptions() {

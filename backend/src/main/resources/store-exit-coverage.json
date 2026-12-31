@@ -650,6 +650,14 @@
       "disposition": "media",
       "basis": "V1.3第六章及既有媒体生命周期；业务域引用释放，原文件按有效引用判定"
     },
+    "partner_store_warehouses": {
+      "columns": [
+        "address", "code", "contact_phone", "created_at", "created_by_account_id", "id",
+        "manager", "name", "region", "region_code", "remark", "status", "store_id", "updated_at"
+      ],
+      "disposition": "module",
+      "basis": "V1.3 第三章，合伙人门店专属仓库资料按所属门店退出，不处理其他门店和共享仓库"
+    },
     "permissions": {
       "columns": ["client_code", "code", "created_at", "module", "name", "status", "updated_at"],
       "disposition": "shared",
@@ -1498,6 +1506,7 @@
     "media_assets/derived_from_media_id/media_assets/id/NO ACTION",
     "media_cleanup_tasks/media_id/media_assets/id/NO ACTION",
     "media_references/media_id/media_assets/id/NO ACTION",
+    "partner_store_warehouses/store_id/stores/id/NO ACTION",
     "permissions/client_code/platform_clients/code/NO ACTION",
     "product_attribute_values/attribute_id/product_attributes/id/NO ACTION",
     "product_categories/parent_id/product_categories/id/NO ACTION",
@@ -1763,6 +1772,10 @@
     "media_assets.created_by_account_id": {
       "kind": "history",
       "basis": "V1.3：独立历史标识与名称快照，不要求保留登录主体"
+    },
+    "partner_store_warehouses.created_by_account_id": {
+      "kind": "live",
+      "basis": "V1.3 第四章，创建人用于供应链数据权限和展示，保留退出范围外仍在使用的账号"
     },
     "product_attribute_values.created_by_account_id": {
       "kind": "live",

@@ -25,6 +25,7 @@ public final class StoreExitRegistry {
     all.add(indirect("bundle-members", "store_bundle_members", "bundle_id", "store_bundles"));
     all.add(sql("bundles", List.of("store_bundles"), List.of("bundle-members")));
     all.add(sql("store-services", List.of("store_services")));
+    all.add(sql("partner-store-warehouses", List.of("partner_store_warehouses")));
     all.add(sql("payment", List.of("store_payment_name_events", "store_payment_names")));
     all.add(sql("internal-supplier-warehouses", List.of("internal_supplier_warehouses")));
     all.add(indirect("customer-followups", "store_customer_followups", "customer_id", "store_customers"));

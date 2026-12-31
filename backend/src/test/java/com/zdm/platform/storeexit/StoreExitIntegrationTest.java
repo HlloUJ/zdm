@@ -1306,6 +1306,28 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
     assertEquals(0,count("stores","id",target)); assertEquals(1,count("suppliers","id",supplier));
   }
 
+  @Test void partnerWarehousesFollowOnlyTheirStoreOnDirectAndTenantExit() {
+    long target = store(), sibling = store(), tenant = policyTenant().getId(), linked = store(tenant);
+    for (long id : new long[] {target, sibling, linked}) {
+      jdbc.update("""
+          INSERT INTO partner_store_warehouses (store_id,region_code,region,address,created_by_account_id)
+          VALUES (?,'440113','广东省广州市番禺区','门店库区',1)
+          """, id);
+    }
+    var preview = stores.previewDelete(target);
+    assertTrue(preview.eligible(), preview.blockers().toString());
+    assertEquals(1L, preview.counts().get("partner_store_warehouses"));
+    stores.deleteStore(target, preview.planHash());
+    assertEquals(0, count("partner_store_warehouses", "store_id", target));
+    assertEquals(1, count("partner_store_warehouses", "store_id", linked));
+    tenants.updateStatus(tenant, "disabled");
+    var purge = tenants.getPurgePreview(tenant);
+    assertTrue(purge.eligible(), purge.blockers().toString());
+    tenants.purgeTenant(tenant, purge.tenantName(), purge.storePlans());
+    assertEquals(0, count("partner_store_warehouses", "store_id", linked));
+    assertEquals(1, count("partner_store_warehouses", "store_id", sibling));
+  }
+
   @Test void supplierWarehousesAndTheirLiveCreatorSurviveStoreAndTenantExit() {
     long target = store(), supplier = IDS.incrementAndGet(), creator = IDS.incrementAndGet();
     String phone = "136" + String.format("%08d", creator);

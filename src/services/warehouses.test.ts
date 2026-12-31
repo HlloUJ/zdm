@@ -12,6 +12,7 @@ import {
 const prefix = 'supply-chain.warehouse-management';
 const path = '/supply-chain/warehouse-management';
 const grants = ['view', 'create', 'edit', 'toggle-status', 'delete'].map(action => prefix + '.' + action);
+const partnerGrants = grants.map(action => action.replace(prefix, prefix + '.partner-store'));
 const supplierGrants = grants.map(action => action.replace(prefix, prefix + '.supplier'));
 const internalGrants = grants.map(action => action.replace(prefix, prefix + '.internal-supplier'));
 const user: LoginUser = {
@@ -25,7 +26,7 @@ describe('供应链库存地址管理', () => {
     ]);
     expect(routePermissionPrefixMap[path]).toBe(prefix);
     const supply = filterFunctionCatalogByAudience('supply-chain');
-    const role = filterFunctionCatalogByPermissions(supply, [...grants, ...supplierGrants, ...internalGrants]);
+    const role = filterFunctionCatalogByPermissions(supply, [...grants, ...partnerGrants, ...supplierGrants, ...internalGrants]);
     for (const catalog of [fullFunctionCatalog, terminalFunctionTrees['supply-chain'], role]) {
       const matches = catalog.filter(module => module.value === prefix);
       expect(matches).toHaveLength(1);
@@ -37,14 +38,15 @@ describe('供应链库存地址管理', () => {
       expect(menu.pages).toHaveLength(1);
       expect(menu.pages[0]).toMatchObject({ value: prefix, label: '库存地址管理', actions: [] });
       const rows = collectFunctionCatalogRows(matches[0]);
-      expect(rows.map(row => row.tabLabels)).toEqual([['平台仓库'], ['内部供应商仓库'], ['外部供应商仓库']]);
-      for (const [tab, permissions] of [grants, internalGrants, supplierGrants].entries()) {
+      expect(rows.map(row => row.tabLabels)).toEqual([['平台仓库'], ['合伙人门店仓库'], ['内部供应商仓库'], ['外部供应商仓库']]);
+      for (const [tab, permissions] of [grants, partnerGrants, internalGrants, supplierGrants].entries()) {
         expect(rows[tab].actions).toEqual(['查看', '新增', '编辑', '停用/启用', '删除'].map((label, index) => ({
           label, value: permissions[index],
         })));
       }
     }
     expect(normalizeTerminalPermissions('supply-chain', grants)).toEqual(grants);
+    expect(normalizeTerminalPermissions('supply-chain', [partnerGrants[2]])).toEqual([partnerGrants[0], partnerGrants[2]]);
     expect(normalizeTerminalPermissions('supply-chain', [internalGrants[2]])).toEqual([internalGrants[0], internalGrants[2]]);
     expect(normalizeTerminalPermissions('supply-chain', [supplierGrants[2]]))
       .toEqual([supplierGrants[0], supplierGrants[2]]);
@@ -75,9 +77,21 @@ describe('供应链库存地址管理', () => {
     expect(hasMenuPermission({ ...platform, storeId: 2, tenantId: 1, storeType: 'cityPartner' }, prefix)).toBe(false);
   });
 
+  it('isolates partner warehouse grants and identifies unnamed warehouses by tenant, store and address', () => {
+    const partnerOnly = { ...user, permissions: partnerGrants };
+    const others = { ...user, permissions: [...grants, ...supplierGrants, ...internalGrants] };
+    expect(getFirstAccessiblePath(partnerOnly)).toBe(path);
+    expect(hasMenuPermission({ ...user, permissions: [partnerGrants[1]] }, prefix)).toBe(false);
+    for (const grant of others.permissions) expect(hasPermission(partnerOnly, grant)).toBe(false);
+    for (const grant of partnerGrants) expect(hasPermission(others, grant)).toBe(false);
+    const row = { tenantId: 2, tenantName: '甲租户', storeId: 8, storeName: '甲门店', address: '工业路1号', name: '', code: '' } as Warehouse;
+    expect(warehouseLabel(row)).toBe('甲租户 · 甲门店 · 工业路1号');
+    expect(warehouseLabel({ ...row, name: '南仓', code: 'GZ' })).toBe('甲租户 · 甲门店 · 南仓（GZ） · 工业路1号');
+  });
+
   it('isolates internal supplier actions and shows the store even for unnamed warehouses', () => {
     const internal = { ...user, permissions: internalGrants };
-    const others = { ...user, permissions: [...grants, ...supplierGrants] };
+    const others = { ...user, permissions: [...grants, ...partnerGrants, ...supplierGrants] };
     expect(getFirstAccessiblePath(internal)).toBe(path);
     expect(hasMenuPermission({ ...user, permissions: [internalGrants[1]] }, prefix)).toBe(false);
     for (const grant of others.permissions) expect(hasPermission(internal, grant)).toBe(false);

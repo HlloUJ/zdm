@@ -235,6 +235,7 @@ const warehousePage = 'supply-chain.warehouse-management';
 // Keep existing grants on their original tabs.
 export const warehouseTabs = [
   { label: '平台仓库', value: 'platform', prefix: warehousePage },
+  { label: '合伙人门店仓库', value: 'partner-store', prefix: warehousePage + '.partner-store' },
   { label: '内部供应商仓库', value: 'internal-supplier', prefix: warehousePage + '.internal-supplier' },
   { label: '外部供应商仓库', value: 'supplier', prefix: warehousePage + '.supplier' },
 ] as const;
