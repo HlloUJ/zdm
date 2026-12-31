@@ -13490,6 +13490,32 @@
       "beforeChanges": {}
     },
     {
+      "source": "src/pages/warehouse/index.vue",
+      "sha256": "b65a4f847043bcca800e94a2e74854d47ca165be9c6fb5851e075eab66fcc5cb",
+      "pages": {
+        "src/pages/warehouse/index.vue": {
+          "script": "fe8682a83eb77c04abe1757685b1e4df547bab000b4f69b2fc1b67454b83706b",
+          "actions": {
+            "action → openEditor()": "form",
+            "click → checkDelete(row)": "single",
+            "click → checkStatus(row)": "single",
+            "click → openEditor(row)": "form",
+            "confirm → confirmDelete": "single",
+            "confirm → confirmStatus": "single",
+            "confirm → save": "form",
+            "page-change → changePage": "query",
+            "reset → reset": "query",
+            "search → search": "query",
+            "tab-change → changeTab": "query",
+            "update:visible → closeDelete": "view",
+            "update:visible → closeEditor": "form",
+            "update:visible → closeStatus": "view"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
       "source": "src/pages/finished-stock/management/index.vue",
       "sha256": "ce8cc2dcca6b6ab93d2028a3775de24bae51a4295c4e6fbbd82012d3eef337e6",
       "pages": {
