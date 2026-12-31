@@ -87,6 +87,32 @@
       @update:visible="closeEditor"
       @confirm="save"
     >
+      <template v-if="storeTab">
+        <t-form-item label="所属租户" name="tenantId" required-mark v-bind="feedback.field('tenantId', draft.tenantId)">
+          <t-input v-if="editingRow" :value="editingRow.tenantName" disabled placeholder="请选择所属租户" />
+          <t-select
+            v-else
+            v-model="selectedTenant"
+            :options="tenantOptions"
+            :loading="ownerRequest.pending.value"
+            clearable
+            filterable
+            placeholder="请选择所属租户"
+          />
+        </t-form-item>
+        <t-form-item label="所属门店" name="storeId" required-mark v-bind="feedback.field('storeId', draft.storeId)">
+          <t-input v-if="editingRow" :value="editingRow.storeName" disabled placeholder="请选择所属门店" />
+          <t-select
+            v-else
+            v-model="draft.storeId"
+            :options="storeOptions"
+            :disabled="!selectedTenantRecord"
+            clearable
+            filterable
+            placeholder="请选择所属门店"
+          />
+        </t-form-item>
+      </template>
       <t-form-item
         v-if="supplierTab"
         label="所属供应商"
@@ -98,16 +124,16 @@
           v-model="draft.supplierId"
           :disabled="editingId != null"
           :options="supplierOptions"
-          :loading="supplierRequest.pending.value"
+          :loading="ownerRequest.pending.value"
           clearable
           filterable
           placeholder="请选择所属供应商"
         />
       </t-form-item>
-      <t-form-item label="仓库名称" name="name" :required-mark="!supplierTab" v-bind="feedback.field('name', draft.name)">
+      <t-form-item label="仓库名称" name="name" :required-mark="platformTab" v-bind="feedback.field('name', draft.name)">
         <t-input v-model="draft.name" clearable :maxlength="80" placeholder="请输入仓库名称" />
       </t-form-item>
-      <t-form-item label="仓库编号" name="code" :required-mark="!supplierTab" v-bind="feedback.field('code', draft.code)">
+      <t-form-item label="仓库编号" name="code" :required-mark="platformTab" v-bind="feedback.field('code', draft.code)">
         <t-input v-model="draft.code" clearable :maxlength="40" placeholder="请输入仓库编号" />
       </t-form-item>
       <t-form-item label="省市区" name="regionCode" required-mark v-bind="feedback.field('regionCode', draft.regionCode)">
@@ -128,10 +154,10 @@
       >
         <t-input v-model="draft.detailAddress" clearable :maxlength="200" placeholder="请输入详细地址" />
       </t-form-item>
-      <t-form-item label="仓库负责人" name="manager" :required-mark="!supplierTab" v-bind="feedback.field('manager', draft.manager)">
+      <t-form-item label="仓库负责人" name="manager" :required-mark="platformTab" v-bind="feedback.field('manager', draft.manager)">
         <t-input v-model="draft.manager" clearable :maxlength="80" placeholder="请输入仓库负责人" />
       </t-form-item>
-      <t-form-item label="联系电话" name="contactPhone" :required-mark="!supplierTab" v-bind="feedback.field('contactPhone', draft.contactPhone)">
+      <t-form-item label="联系电话" name="contactPhone" :required-mark="platformTab" v-bind="feedback.field('contactPhone', draft.contactPhone)">
         <t-input v-model="draft.contactPhone" type="tel" clearable :maxlength="40" placeholder="请输入联系电话" />
       </t-form-item>
       <t-form-item label="备注" name="remark" v-bind="feedback.field('remark', draft.remark)">
@@ -147,7 +173,7 @@
         : undefined"
       :function="target.status === 'enabled' ? 'disable' : 'enable'"
       object-type="仓库"
-      :object-name="warehouseLabel(target)"
+      :object-name="confirmationName(target)"
       :loading="saving"
       @update:visible="closeStatus"
       @confirm="confirmStatus"
@@ -159,7 +185,7 @@
       :description="supplierTab ? `是否删除仓库“${deleting.name || deleting.code || deleting.address}”？` : undefined"
       function="delete"
       object-type="仓库"
-      :object-name="warehouseLabel(deleting)"
+      :object-name="confirmationName(deleting)"
       :loading="saving"
       :close-on-overlay-click="!saving"
       :close-on-esc-keydown="!saving"
@@ -201,9 +227,11 @@ import {
   saveWarehouse,
   warehouseLabel,
   warehouseSupplierOptions,
+  warehouseTenantOptions,
   type Warehouse,
   type WarehouseKind,
   type WarehouseProfile,
+  type WarehouseTenant,
 } from '@/services/warehouses';
 import { chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel } from '@/utils/chinaRegions';
 import { formatStoreRuleDateTime } from '@/utils/formatStoreRuleDateTime';
@@ -213,8 +241,15 @@ import { rejectFormSubmission } from '@/utils/submitValidation';
 
 const tabs = computed(() => warehouseTabs.filter(tab => hasPermission(getLoginUser(), tab.prefix + '.view')));
 const selected = ref<WarehouseKind>('platform');
-const activeTab = computed(() => tabs.value.find(tab => tab.value === selected.value) ?? tabs.value[0]);
+// Preserve the original landing tab for accounts with both supplier permissions but no platform access.
+const activeTab = computed(() =>
+  tabs.value.find(tab => tab.value === selected.value) ??
+  tabs.value.find(tab => tab.value !== 'internal-supplier') ??
+  tabs.value[0],
+);
 const kind = computed(() => activeTab.value?.value ?? 'platform');
+const platformTab = computed(() => kind.value === 'platform');
+const storeTab = computed(() => kind.value === 'internal-supplier');
 const supplierTab = computed(() => kind.value === 'supplier');
 const can = (action: string) => Boolean(activeTab.value && hasPermission(getLoginUser(), activeTab.value.prefix + '.' + action));
 
@@ -237,11 +272,16 @@ function warehouseFilters(warehouse: ListFilter, ...ownerFields: ListFilter[]): 
 
 const fields = computed(() => warehouseFilters(
   { key: 'keyword', label: '仓库', searchScope: '仓库名称/编号' },
+  ...(storeTab.value ? [{ key: 'tenantName', label: '所属租户' }, { key: 'storeName', label: '所属门店' }] : []),
   ...(supplierTab.value ? [{ key: 'supplierName', label: '所属供应商' }] : []),
 ));
 const columns = computed<PrimaryTableCol[]>(() => {
   const result: PrimaryTableCol[] = [
     listRowNumberColumn(),
+    ...(storeTab.value ? [
+      { colKey: 'tenantName', title: '所属租户', width: 180, ellipsis: true },
+      { colKey: 'storeName', title: '所属门店', width: 180, ellipsis: true },
+    ] : []),
     ...(supplierTab.value ? [{ colKey: 'supplierName', title: '所属供应商', width: 180, ellipsis: true }] : []),
     { colKey: 'code', title: '仓库编号', width: 140, ellipsis: true },
     { colKey: 'name', title: '仓库名称', width: 170, ellipsis: true },
@@ -269,10 +309,14 @@ const filtered = computed(() => {
   const text = (key: string) => String(applied.value[key] ?? '').trim().toLowerCase();
   const code = text('code');
   const keyword = text('keyword');
+  const tenant = text('tenantName');
+  const store = text('storeName');
   const supplier = text('supplierName');
   return rows.value.filter(row =>
     (!code || row.code.toLowerCase().includes(code)) &&
     (row.name.toLowerCase().includes(keyword) || row.code.toLowerCase().includes(keyword)) &&
+    (!tenant || row.tenantName?.toLowerCase().includes(tenant)) &&
+    (!store || row.storeName?.toLowerCase().includes(store)) &&
     (!supplier || row.supplierName?.toLowerCase().includes(supplier)) &&
     (!applied.value.status || row.status === applied.value.status),
   );
@@ -316,7 +360,8 @@ function reset() {
 
 const editor = ref<InstanceType<typeof AdminFormDialog>>();
 const visible = ref(false);
-const editingId = ref<number>();
+const editingRow = ref<Warehouse>();
+const editingId = computed(() => editingRow.value?.id);
 const saving = ref(false);
 let saveVersion = 0;
 function startSaving() {
@@ -326,6 +371,7 @@ function startSaving() {
 }
 const profile = (row?: Warehouse): WarehouseProfile => ({
   ...(supplierTab.value ? { supplierId: row?.supplierId } : {}),
+  ...(storeTab.value ? { tenantId: row?.tenantId, storeId: row?.storeId } : {}),
   name: row?.name ?? '', code: row?.code ?? '',
   regionCode: row?.regionCode ?? '', detailAddress: row?.detailAddress ?? row?.address ?? '',
   manager: row?.manager ?? '', contactPhone: row?.contactPhone ?? '', remark: row?.remark ?? '',
@@ -337,21 +383,40 @@ const beginFeedback = useServerFields(
   (key, message) => feedback.reject(key, draft.value[key as keyof WarehouseProfile], message),
   undefined, feedback.clearField,
 );
-const supplierRequest = useContentRequest();
+const ownerRequest = useContentRequest();
 const supplierOptions = ref<{ label: string; value: number; disabled?: boolean }[]>([]);
+const tenants = ref<WarehouseTenant[]>([]);
+const selectedTenant = computed({
+  get: () => draft.value.tenantId,
+  set: (value: number | undefined) => {
+    if (value === draft.value.tenantId) return;
+    draft.value.tenantId = value;
+    draft.value.storeId = undefined;
+  },
+});
+const selectedTenantRecord = computed(() => tenants.value.find(tenant => tenant.id === selectedTenant.value));
+const ownerOption = ({ id, name }: { id: number; name: string }) => ({ label: name, value: id });
+const tenantOptions = computed(() => tenants.value.map(ownerOption));
+const storeOptions = computed(() => selectedTenantRecord.value?.stores.map(ownerOption) ?? []);
 
-async function loadSuppliers(row?: Warehouse) {
-  const request = supplierRequest.start();
+async function loadOwners(row?: Warehouse) {
+  const request = ownerRequest.start();
   supplierOptions.value = [];
+  tenants.value = [];
   try {
+    if (storeTab.value) {
+      const options = await warehouseTenantOptions();
+      if (request.current()) tenants.value = options;
+      return;
+    }
     const options = await warehouseSupplierOptions();
     if (!request.current()) return;
-    supplierOptions.value = options.map(({ id, name }) => ({ label: name, value: id }));
+    supplierOptions.value = options.map(ownerOption);
     if (row?.supplierId && !options.some(option => option.id === row.supplierId)) {
       supplierOptions.value.push({ label: row.supplierName + '（不可用）', value: row.supplierId, disabled: true });
     }
   } catch (error) {
-    if (request.current()) adminFeedback.error(getSafeErrorMessage(error, '供应商加载失败'));
+    if (request.current()) adminFeedback.error(getSafeErrorMessage(error, storeTab.value ? '租户及门店加载失败' : '供应商加载失败'));
   } finally {
     request.finish();
   }
@@ -359,23 +424,25 @@ async function loadSuppliers(row?: Warehouse) {
 
 function openEditor(row?: Warehouse) {
   operations.select('editor');
-  editingId.value = row?.id;
+  editingRow.value = row;
   draft.value = profile(row);
-  if (supplierTab.value) void loadSuppliers(row);
+  if (supplierTab.value || (storeTab.value && !row)) void loadOwners(row);
   visible.value = true;
 }
 function closeEditor(value: boolean) {
   if (!value && !saving.value) {
-    supplierRequest.cancel();
+    ownerRequest.cancel();
     visible.value = false;
   }
 }
 function missingFields(submitted: WarehouseProfile) {
   const missing = new Map<keyof WarehouseProfile, string>();
+  if (storeTab.value && !submitted.tenantId) missing.set('tenantId', '请选择所属租户');
+  if (storeTab.value && !submitted.storeId) missing.set('storeId', '请选择所属门店');
   if (supplierTab.value && !submitted.supplierId) missing.set('supplierId', '请选择所属供应商');
   if (!getChinaRegionLabel(submitted.regionCode)) missing.set('regionCode', '请选择省市区');
   if (!submitted.detailAddress) missing.set('detailAddress', '请输入详细地址');
-  if (supplierTab.value) return missing;
+  if (!platformTab.value) return missing;
   const required = {
     name: '仓库名称',
     code: '仓库编号',
@@ -427,10 +494,14 @@ async function save() {
   }
 }
 
+function confirmationName(row: Warehouse) {
+  return kind.value === 'internal-supplier' ? row.name || row.code || row.address : warehouseLabel(row);
+}
+
 const target = ref<Warehouse>();
 function checkStatus(row: Warehouse) {
   return operations.check('status:' + row.id, () => checkWarehouseStatus(kind.value, row.id), (fresh) => {
-    if (fresh.status !== row.status || (supplierTab.value && !sameWarehouse(fresh, row))) {
+    if (fresh.status !== row.status || (!platformTab.value && !sameWarehouse(fresh, row))) {
       adminFeedback.warning('仓库状态已变化，请重新操作');
       return reload();
     }
@@ -463,7 +534,8 @@ async function confirmStatus() {
 const deleting = ref<Warehouse>();
 function sameWarehouse(fresh: Warehouse | undefined, row: Warehouse) {
   return fresh?.id === row.id && fresh.name === row.name && fresh.code === row.code &&
-    fresh.supplierId === row.supplierId && (!row.supplierId || fresh.address === row.address);
+    fresh.supplierId === row.supplierId && fresh.tenantId === row.tenantId && fresh.storeId === row.storeId &&
+    ((!row.supplierId && !row.storeId) || fresh.address === row.address);
 }
 function checkDelete(row: Warehouse) {
   return operations.check('delete:' + row.id, () => checkWarehouseDelete(kind.value, row.id), (fresh) => {
@@ -502,7 +574,9 @@ async function confirmDelete() {
 
 watch([getLoginUser, kind], () => {
   content.cancel();
-  supplierRequest.cancel();
+  ownerRequest.cancel();
+  editingRow.value = undefined;
+  tenants.value = [];
   supplierOptions.value = [];
   rows.value = [];
   draft.value = profile();

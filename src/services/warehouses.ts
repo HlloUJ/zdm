@@ -1,15 +1,23 @@
 import { getChinaRegionLabel } from '@/utils/chinaRegions';
 import { request } from './http';
 
-export type WarehouseKind = 'platform' | 'supplier';
+export type WarehouseKind = 'platform' | 'supplier' | 'internal-supplier';
 
 export interface WarehouseSupplier {
   id: number;
   name: string;
 }
 
+export interface WarehouseTenant {
+  id: number;
+  name: string;
+  stores: { id: number; name: string }[];
+}
+
 export interface WarehouseProfile {
   supplierId?: number;
+  tenantId?: number;
+  storeId?: number;
   name: string;
   code: string;
   regionCode: string;
@@ -21,6 +29,8 @@ export interface WarehouseProfile {
 
 export interface Warehouse extends Omit<WarehouseProfile, 'regionCode'> {
   supplierName?: string;
+  tenantName?: string;
+  storeName?: string;
   regionCode?: string | null;
   region?: string | null;
   address: string;
@@ -30,7 +40,15 @@ export interface Warehouse extends Omit<WarehouseProfile, 'regionCode'> {
   createdAt: string;
 }
 
-const paths = { platform: '/admin/warehouses', supplier: '/admin/supplier-warehouses' };
+const paths = {
+  platform: '/admin/warehouses',
+  supplier: '/admin/supplier-warehouses',
+  'internal-supplier': '/admin/internal-supplier-warehouses',
+};
+
+export function warehouseTenantOptions() {
+  return request<WarehouseTenant[]>(paths['internal-supplier'] + '/tenant-options');
+}
 
 export function warehouseSupplierOptions() {
   return request<WarehouseSupplier[]>(paths.supplier + '/supplier-options');
@@ -78,7 +96,7 @@ export function changeWarehouseStatus(kind: WarehouseKind, id: number, status: W
 }
 
 export function warehouseLabel(row: Warehouse) {
-  if (!row.supplierId) return row.name + '（' + row.code + '）';
+  if (!row.supplierId && !row.storeId) return row.name + '（' + row.code + '）';
   const identifier = row.name && row.code ? row.name + '（' + row.code + '）' : row.name || row.code;
-  return [row.supplierName, identifier, row.address].filter(Boolean).join(' · ');
+  return [row.tenantName, row.storeName, row.supplierName, identifier, row.address].filter(Boolean).join(' · ');
 }

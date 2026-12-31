@@ -1777,7 +1777,7 @@
       }
     },
     "src/pages/warehouse/index.vue": {
-      "script": "0bac32f15f024a32465dad71b295022d7b3aef7cad9acf86add62d14974000d1",
+      "script": "0fae7bb2419a67e49c50b8b3bc5cf8f722d47c30df74adcf2d713cffed5f93b3",
       "actions": {
         "action → openEditor()": "form",
         "click → checkDelete(row)": "single",
@@ -2632,10 +2632,16 @@
     "backend/src/main/java/com/zdm/platform/warehouse/SupplierWarehouseController.java": "efce3f45c264279a03bffafdfe6f5d28c8cf19f6fb44802d83da7723477e331c",
     "backend/src/main/java/com/zdm/platform/warehouse/SupplierWarehouse.java": "1767a0e4ad3d9ee189654d0e48c371406c5abdc7a1f96d6754ed4992f54b130c",
     "backend/src/main/java/com/zdm/platform/warehouse/SupplierWarehouseMapper.java": "8319ea02c00260cc2628fa04e3a7455224f6725317f2d406cb6b5df995e5d125",
+    "backend/src/main/java/com/zdm/platform/warehouse/StoreWarehouse.java": "24a35769b628bde2ea896851d08d3dfa5e12da0cc45a4fb3cac4a27bd5e3b756",
+    "backend/src/main/java/com/zdm/platform/warehouse/StoreWarehouseService.java": "6bd557cdc67f0f9a65a1f1f1f3fa437229e3848e8d984d218de88fca90fbb21c",
+    "backend/src/main/java/com/zdm/platform/warehouse/InternalSupplierWarehouse.java": "63943a6c6f7c1e25f3c8623158cb15d5e3c62e91fbb693ff8be482db2abaff71",
+    "backend/src/main/java/com/zdm/platform/warehouse/InternalSupplierWarehouseService.java": "51c51d03e86603e9cd3a6a8f586037998681ac01058b3f708ac0cfd9e02d97b0",
+    "backend/src/main/java/com/zdm/platform/warehouse/InternalSupplierWarehouseController.java": "66953ccc5fafdee82e8af500e7787abb61f93164b7dbc01eb06b6c6ccac5a590",
+    "backend/src/main/java/com/zdm/platform/warehouse/InternalSupplierWarehouseMapper.java": "d75574714887daa0463e13237cc14a8a223dff585d0715ae7f09a9a243242a20",
     "backend/src/main/java/com/zdm/platform/warehouse/WarehouseController.java": "d230d224dd0b25c71ce2c16fd4b4bd594bf002348b232132d588f0451638109e",
-    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseService.java": "8b02e671578fb4d58c7fe16affbbf2e0cc11235b5ff5deae3ee24769db868d0a",
-    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseRequest.java": "0aa0325782f35c6a730baa61062304a4889f168662f3b03bf7c6547496972927",
-    "src/services/warehouses.ts": "be311ca60ccd0aa44484ecaea8e4502691d21cc83931f60b33cc35bb18e23089",
+    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseService.java": "39a0f0710c9a0fddfbd3f49dd936cff10548533748200438c4171dc939b54ba8",
+    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseRequest.java": "2bcffe1f509e929b97c21a620d729d37d7bc6c8ec7988bf9ba7fabd3610f5817",
+    "src/services/warehouses.ts": "673cbdc99581ec80cf811195d20f6d729e982581f97f64044fc0274ad0c32567",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierSupplyTypeController.java": "a67b8b4f24f4728c8bbee7015839b29cf8750033499d7272e89be8306d0b35d2",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierSupplyTypeService.java": "19660665cd07abb9db2512d224f80c40da229f63591d689de273e89686f05605",
     "src/components/foundation/feedback/adminFeedback.ts": "bc0870d5815faceaaff0454cf3dfd314d2424215e88af4bdd69fd97fdeeab718",
@@ -13463,6 +13469,32 @@
       "pages": {
         "src/pages/warehouse/index.vue": {
           "script": "ffd49284eec5d1b11723f08acf20c59a45e6f6632f223cd1dd459c48dda030e6",
+          "actions": {
+            "action → openEditor()": "form",
+            "click → checkDelete(row)": "single",
+            "click → checkStatus(row)": "single",
+            "click → openEditor(row)": "form",
+            "confirm → confirmDelete": "single",
+            "confirm → confirmStatus": "single",
+            "confirm → save": "form",
+            "page-change → changePage": "query",
+            "reset → reset": "query",
+            "search → search": "query",
+            "tab-change → changeTab": "query",
+            "update:visible → closeDelete": "view",
+            "update:visible → closeEditor": "form",
+            "update:visible → closeStatus": "view"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/warehouse/index.vue",
+      "sha256": "b65a4f847043bcca800e94a2e74854d47ca165be9c6fb5851e075eab66fcc5cb",
+      "pages": {
+        "src/pages/warehouse/index.vue": {
+          "script": "fe8682a83eb77c04abe1757685b1e4df547bab000b4f69b2fc1b67454b83706b",
           "actions": {
             "action → openEditor()": "form",
             "click → checkDelete(row)": "single",

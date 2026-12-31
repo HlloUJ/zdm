@@ -150,7 +150,8 @@ public abstract class WarehouseService<W extends Warehouse> {
       messages.putIfAbsent(key, error.getDefaultMessage());
     }
     validateFields(request, messages, writing);
-    if (!messages.containsKey("supplierId")) {
+    // Do not probe uniqueness in an inaccessible or mismatched owner's directory.
+    if (!messages.containsKey("supplierId") && !messages.containsKey("tenantId") && !messages.containsKey("storeId")) {
       if (!blank(request.code()) && !messages.containsKey("code") && mapper.exists(uniquenessScope(request)
           .ne(id != null, "id", id).eq("code", request.code().strip()))) {
         messages.put("code", "仓库编号已存在");
@@ -212,14 +213,17 @@ public abstract class WarehouseService<W extends Warehouse> {
     return creatorNames.attach(requireRow(id));
   }
 
-  private W requireRow(Long id) {
+  final W requireRow(Long id) {
     return requireRow(id, false);
   }
 
+  W lockRow(Long id) {
+    return mapper.selectOne(new QueryWrapper<W>().eq("id", id).last("FOR UPDATE"));
+  }
+
   private W requireRow(Long id, boolean writing) {
-    // A concurrent reassignment must not change the supplier scope between authorization and write.
-    W row = writing ? mapper.selectOne(new QueryWrapper<W>().eq("id", id).last("FOR UPDATE"))
-        : mapper.selectById(id);
+    // Recheck ownership after taking the write lock in case a concurrent edit moved this row.
+    W row = writing ? lockRow(id) : mapper.selectById(id);
     if (row == null) throw new IllegalArgumentException("仓库不存在");
     guard.requireData(row);
     if (accessibleRows(List.of(row), guard.identity()).isEmpty()) throw new AccessDeniedException("无权访问该仓库");
