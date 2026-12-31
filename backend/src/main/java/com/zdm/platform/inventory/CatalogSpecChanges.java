@@ -189,8 +189,10 @@ public class CatalogSpecChanges {
   }
 
   static int stockOf(List<? extends CatalogSpecVariant> variants) {
-    return variants.stream().map(CatalogSpecVariant::getStock).filter(Objects::nonNull)
-        .mapToInt(Integer::intValue).sum();
+    long total = variants.stream().map(CatalogSpecVariant::getStock).filter(Objects::nonNull)
+        .mapToLong(Integer::longValue).sum();
+    if (total > Integer.MAX_VALUE) throw new IllegalArgumentException("总库存超出允许范围");
+    return (int) total;
   }
 
   Map<Owner,List<Task>> tasks(Kind kind, Collection<Long> products, Collection<Long> storeIds) {
@@ -329,7 +331,7 @@ public class CatalogSpecChanges {
     // Only live, priced supply variants may enter a new selection.
     named.query("""
         SELECT v.%1$s AS product_id,v.id AS sku_id,v.sku_order,NULL AS sku_removed_at,
-          JSON_OBJECT('variantLabel',v.variant_label,'stock',v.stock,'allowOversell',v.allow_oversell,'displayMode',v.display_mode,
+          JSON_OBJECT('variantLabel',v.variant_label,'stock',IF(v.inventory_opened,v.stock,0),'allowOversell',v.allow_oversell,'displayMode',v.display_mode,
             'salesAttributes',v.sales_attributes,'specGroupIds',v.spec_group_ids,'material',v.material,
             'lengthValue',v.length_value,'color',v.color,'sizeValue',v.size_value) AS variant,
           price.price AS partner_price,NULL AS archive,NULL AS spec_group_ids
@@ -873,6 +875,11 @@ public class CatalogSpecChanges {
         restoreArchivedSku(kind, product, source, row, dimensions);
       }
       row.setId(source);
+      // Reactivating an archived identity restores only its physical book balance.
+      row.setStock(jdbc.queryForObject("""
+          SELECT COALESCE(SUM(quantity),0) FROM supply_inventory_balances
+          WHERE product_kind=? AND sku_id=?
+          """, Integer.class, kind.key, source));
     }
   }
 

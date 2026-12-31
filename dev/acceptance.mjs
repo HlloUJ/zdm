@@ -6,6 +6,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSyn
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRuntime } from './acceptance-runtime.mjs';
+import { checkPairWorkspace, pairOptions, updatePairs, verifiedPairs } from './acceptance-pair.mjs';
 import { reviewedDevelopment, storeProductCutoverOptions, verifyReviewedCombination } from './acceptance-reviewed-combination.mjs';
 import { published } from './quality-entry.mjs';
 import { contextVariable, locked, measured, observe, observer, ready, rootFor } from './quality/timing-events.mjs';
@@ -54,6 +55,16 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
     throw Error('5274 缺少当前任务的判级，请按实际时点补评并通知');
   return { tree: report.tree, base, planId: report.planId, run: report.run, assessments: report.assessments };
 }) {
+  let dependsOn;
+  if (argument?.includes('--depends-on')) {
+    const [flag, branch, revision] = argument;
+    if (command !== 'publish' || flag !== '--depends-on' || argument.length !== 3 ||
+        !branch || !/^[a-f0-9]{40}$/.test(revision)) {
+      throw Error('请使用 publish --depends-on <前置任务分支> <完整提交>');
+    }
+    dependsOn = { branch, revision };
+  }
+  const pair = pairOptions(command, argument);
   const cutover = storeProductCutoverOptions(command, argument);
   const runtimeFor = directory => runtimeFactory(directory, run, cutover ? {
     storeProductReset: { project: cutover.project, database: cutover.database },
@@ -97,6 +108,11 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
     validated = taskGit('rev-parse', 'HEAD');
     if (!taskGit('branch','--show-current') || taskGit('branch','--show-current') === 'main') throw Error('请在任务分支发布。');
     evidence=checkDevelopment(cwd, cutover);
+    if (pair) {
+      checkPairWorkspace(pair, cwd, current(), inRepo, validated);
+      pair.evidence = checkDevelopment(pair.directory);
+      if (!evidence || !pair.evidence) throw Error('组合发布需要当前任务和独立组合的完整开发回执');
+    }
   }
   try {
     mkdirSync(lockPath);
@@ -156,6 +172,12 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
     }
     if (command === 'publish' && revision !== validated) throw Error('开发验证后任务版本发生变化。');
     const checkPublishedEvidence = () => {
+      if (pair) {
+        checkPairWorkspace(pair, cwd, state, inRepo, revision);
+        if (pair.evidence.base !== resolve(mainRef) || pair.evidence.assessments.some(
+          task => stateFor(commonDir, task.id)?.history.at(-1)?.revision !== task.revision))
+          throw Error('组合主线或任务复核版本已变化，请重新验证');
+      }
       if (
         evidence.base !== resolve(mainRef) ||
         resolve('refs/heads/' + branch) !== revision ||
@@ -163,27 +185,43 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
         evidence.assessments.some(task => stateFor(commonDir, task.id)?.history.at(-1)?.revision !== task.revision)
       ) throw Error('5274 的目标主线、源码树或任务复核版本已变化，请重新验证');
     };
-    const verifyReceipt = receipt => {
+    const verifyReceipt = (receipt, head = revision) => {
       const store = new EvidenceStore(commonDir);
       const proof = /^\d{13}-[\da-f-]+$/.test(receipt.run || '') &&
         store.read(join(store.root, 'runs', receipt.run + '.json'));
       if (
         !proof || proof.run !== receipt.run || proof.status !== 'passed' || proof.phase !== 'dev' ||
-        proof.standard !== 'V1.2' || proof.head !== revision || proof.tree !== receipt.tree ||
-        proof.tree !== git('rev-parse', revision + '^{tree}') || proof.base !== receipt.base ||
+        proof.standard !== 'V1.2' || proof.head !== head || proof.tree !== receipt.tree ||
+        proof.tree !== git('rev-parse', head + '^{tree}') || proof.base !== receipt.base ||
         proof.planId !== receipt.planId || JSON.stringify(proof.assessments) !== JSON.stringify(receipt.assessments) ||
         !proof.planned?.length || proof.pending?.length ||
         JSON.stringify(proof.results.map(row => row.id)) !== JSON.stringify(proof.planned) ||
         ![...proof.results, ...(proof.inherited || [])].every(row => store.intact(row))
       ) throw Error('5274 已登记的源码树与原始开发证据不符');
     };
-    const commitPublication = action => {
-      if (!evidence) return action();
-      verifyReceipt(evidence);
-      return locked(rootFor(commonDir), () => {
-        checkPublishedEvidence();
-        return action();
-      });
+    // A dependency is pinned to the verified revision already running in 5274.
+    // It cannot introduce merges, a second dependency level or code from an unpublished parent.
+    const verifyDependencies = (entries, base, pairs = []) => {
+      const paired = verifiedPairs(pairs, entries, base, git, ancestor, verifyReceipt);
+      const checked = new Set();
+      for (const child of entries) {
+        const pin = child.dependsOn;
+        if (!pin || paired.has(child.branch)) continue;
+        const parent = entries.find(t => t.branch === pin.branch && t.revision === pin.revision);
+        if (!parent || parent.dependsOn || parent.branch === child.branch || parent.revision === child.revision ||
+            !ancestor(parent.revision, state.revision) || !ancestor(parent.revision, child.revision) ||
+            git('rev-list', '--merges', '--max-count=1', parent.revision + '..' + child.revision)) {
+          throw Error('前置版本不匹配，请从已发布的准确提交独立开发');
+        }
+        for (const task of [parent, child]) {
+          if (checked.has(task)) continue;
+          if (!task.evidence?.assessments?.length || !ancestor(task.evidence.base, base))
+            throw Error('依赖发布需要前置版本与当前版本的完整开发回执');
+          verifyReceipt(task.evidence, task.revision);
+          checked.add(task);
+        }
+      }
+      return paired;
     };
     if (evidence) checkPublishedEvidence();
     if (command === 'verify') {
@@ -193,26 +231,55 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
       }
       runtimeFor(state.directory).check();
       if (recorded.evidence) verifyReceipt(recorded.evidence);
+      verifyDependencies(state.tasks, state.main, state.verifiedPairs);
+      if (state.verifiedPairs?.some(p => !ancestor(p.revision, state.revision)))
+        throw Error('当前 5274 未包含指定源码或组合');
       return { branch, revision, preview: state.revision };
     }
 
     const main = resolve(mainRef);
     if (!ancestor(state.main, main)) throw new Error('origin/main 已分叉，请保留当前验收版本并核对主线。');
-    let tasks = state.tasks.filter((task) => !ancestor(task.revision, main));
+    let tasks = state.tasks.filter((task) => !ancestor(task.revision, main)).map(task => {
+      if (!task.dependsOn || !ancestor(task.dependsOn.revision, main)) return task;
+      const { dependsOn: integrated, ...independent } = task;
+      return independent;
+    });
     if (command === 'publish') {
       if (ancestor(revision, main)) throw new Error('该提交已进入主线。');
       const previous = tasks.find((task) => task.branch === branch);
       if (previous && !ancestor(previous.revision, revision)) {
         throw new Error('修订版本需要保留这项任务原有的验收提交。');
       }
-      for (const task of tasks) {
-        if (task.branch !== branch && !ancestor(git('merge-base', revision, task.revision), main)) {
-          throw new Error('任务分支包含与 ' + task.branch + ' 共用的未合并历史，请先隔离。');
-        }
-      }
       const update = evidence ? {branch,revision,evidence} : {branch,revision};
+      if (dependsOn) update.dependsOn = dependsOn;
+      if (pair && previous?.dependsOn) update.dependsOn = previous.dependsOn;
       tasks = previous ? tasks.map((task) => task.branch === branch ? update : task) : [...tasks, update];
     }
+    if (pair) verifyDependencies(state.tasks, state.main, state.verifiedPairs);
+    const pairs = updatePairs({ state, tasks, request: pair, branch, cwd, main, git, ancestor, paths: changedPaths });
+    if (cutover && pairs.length) throw Error('已验证的依赖组合不能参与门店商品库切换');
+    const paired = verifyDependencies(tasks, main, pairs);
+    if (command === 'publish') {
+      for (const task of tasks) {
+        if (task.branch === branch) continue;
+        const shared = git('merge-base', revision, task.revision);
+        if (ancestor(shared, main)) continue;
+        if (pair && task.branch === pair.branch && paired.get(branch)?.revision === pair.revision &&
+            paired.get(task.branch) === paired.get(branch)) continue;
+        if (dependsOn && shared === dependsOn.revision &&
+            (task.branch === dependsOn.branch || task.dependsOn?.revision === shared)) continue;
+        throw new Error('任务分支包含与 ' + task.branch + ' 共用的未合并历史，请先隔离。');
+      }
+    }
+    const commitPublication = action => {
+      verifyDependencies(tasks, main, pairs);
+      if (!evidence) return action();
+      verifyReceipt(evidence);
+      return locked(rootFor(commonDir), () => {
+        checkPublishedEvidence();
+        return action();
+      });
+    };
 
     const collectAfterHandoff = (runtime, active, previous) => {
       // Runtime and publication have already succeeded. A failed eviction is retried on the next handoff.
@@ -233,18 +300,24 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
       reviewed = verifyReviewedCombination({cutover, cwd, commonDir, main, state, branch, revision, tasks, run});
     }
     let combined = reviewed?.revision ?? main;
+    const included = new Set();
     for (const task of reviewed ? [] : tasks) {
-      const args = ['merge-tree', '--write-tree', combined, task.revision];
+      const input = paired.get(task.branch)?.revision ?? task.revision;
+      if (included.has(input)) continue;
+      included.add(input);
+      const args = ['merge-tree', '--write-tree', combined, input];
       let tree;
       try {
         tree = git(...args);
       } catch (error) {
         throw new Error(task.branch + ' 无法合入 5274，保留上一个验收版本。\n' + error.message);
       }
-      combined = git('commit-tree', tree, '-p', combined, '-p', task.revision, '-m', '5274: ' + task.branch);
+      combined = git('commit-tree', tree, '-p', combined, '-p', input, '-m', '5274: ' + task.branch);
     }
 
     const next = { ...state, main, revision: combined, tasks };
+    if (pairs.length) next.verifiedPairs = pairs;
+    else delete next.verifiedPairs;
     if (reviewed) next.reviewedStoreProductCutover = reviewed;
     const runtime = runtimeFor(state.directory);
     const changed = changedPaths(state.revision, combined);

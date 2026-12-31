@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+import { checkGroups, exampleGroups, transitGroups, exchangeGroups } from './checkGroups.mjs'
+
+const output=new URL('review/',import.meta.url)
+const incoming=process.argv.includes('--incoming')
+const url=new URL(incoming?'incoming.html':'index.html',output).href
+const browser=await chromium.launch({headless:true})
+const page=await browser.newPage({locale:'zh-CN',viewport:{width:1425,height:860},reducedMotion:'reduce',deviceScaleFactor:1})
+page.setDefaultTimeout(4000)
+const errors=[]
+page.on('pageerror',error=>{errors.push(error.message);console.error(error.message)})
+await page.route(/^https?:/,route=>{errors.push(route.request().url());return route.abort()})
+const dialog=page.locator('.zdm-admin-confirm-dialog:visible')
+const routes=dialog.locator('.review-routes')
+const summary=dialog.locator('.review-sites')
+const site=name=>summary.locator('[data-site-name="'+name+'"]')
+const clickTab=name=>dialog.locator('.review-tabs').getByText(name,{exact:true}).click()
+const home='装点猫中心仓', warehouse='厦门周转仓', flagship='泉州旗舰店', factory='福建石材厂仓库'
+async function measure(name) {
+  await page.mouse.move(3,3)
+  await page.evaluate(async()=>{
+    await document.fonts.ready
+    await Promise.all([...document.images].map(image=>image.decode()))
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+    await Promise.allSettled(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished))
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+  })
+  const box=await dialog.boundingBox()
+  const {height,width}=page.viewportSize()
+  assert.ok(box.y>=47 && box.y+box.height<=height-47 && box.x>=0 && box.x+box.width<=width+1,JSON.stringify(box))
+  const area=dialog.locator('.alloc-review-scroll:not([inert])')
+  const [w,extra]=await area.evaluate(e=>[e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight])
+  assert.ok(w<=1,'表格不应左右滚动')
+  assert.equal(await dialog.locator('.t-pagination').count(),0)
+  if (name) {
+    const clip={x:Math.floor(box.x)-12,y:Math.floor(box.y)-12,width:Math.ceil(box.width)+24,height:Math.ceil(box.height)+24}
+    await page.screenshot({path:fileURLToPath(new URL(name+'.png',output)),clip,animations:'disabled',caret:'hide'})
+    console.log(name,Math.round(box.width),Math.round(box.height),'超出高度',extra)
+  }
+  return extra
+}
+async function checkIncoming() {
+  const table=dialog.locator('.incoming-review')
+  const group=name=>table.locator('tbody[data-source="'+name+'"]')
+  await checkGroups(dialog,exampleGroups)
+  assert.equal(await dialog.locator('.t-tabs').count(),0)
+  assert.deepEqual(await dialog.locator('.sums > span').allInnerTexts(),['调出 3 处','调入 4 处','合计调拨 26'])
+  assert.ok((await measure('incoming'))<=1)
+  assert.equal((await dialog.boundingBox()).width,800)
+  const storage=group(factory).locator('th .alloc-storage')
+  assert.deepEqual(await storage.locator('span').allInnerTexts(),[factory,'福建石材厂'])
+  assert.ok(await storage.locator('span').evaluateAll(nodes=>nodes.every(node=>
+    node.getBoundingClientRect().height<=parseFloat(getComputedStyle(node).lineHeight)+1)))
+  const first=group(home)
+  await first.locator('.route-amount').last().hover()
+  const isHighlighted=rows=>rows.locator('th,td').evaluateAll(nodes=>nodes.every(n=>getComputedStyle(n).backgroundColor==='rgb(238, 238, 238)'))
+  assert.ok(await isHighlighted(first))
+  assert.ok(!(await isHighlighted(group(flagship))))
+  assert.ok(await first.locator('tr+tr td').evaluateAll(nodes=>nodes.length===4 && nodes.every(n=>getComputedStyle(n).borderTopStyle==='dashed')))
+  console.log('三处调出、四处调入、六条路线，按调出地汇总，混合购买状态合计及整组悬停通过')
+
+  await dialog.getByRole('button',{name:'取消',exact:true}).click()
+  const edit=page.locator('.allocation-dialog:visible')
+  const changed=edit.locator('[data-drop]:has([data-target="'+warehouse+'"]) input')
+  assert.equal(await changed.inputValue(),'3')
+  await changed.fill('2')
+  await edit.getByRole('button',{name:'调拨',exact:true}).click()
+  await table.waitFor()
+  assert.equal(await dialog.locator('.sums strong').innerText(),'25')
+  await checkGroups(dialog,[[home,4,[[warehouse,2],[flagship,1],['厦门湖里店',1]]],...exampleGroups.slice(1)])
+  await dialog.getByRole('button',{name:'确认调拨',exact:true}).click()
+  await dialog.waitFor({state:'hidden'})
+  assert.equal(await page.locator('[data-total="C100826"]').innerText(),'35')
+  await page.goto(url+'?sample=confirm-origin#finished/transfer-mixed')
+  await table.waitFor()
+  await checkGroups(dialog,transitGroups)
+  await page.goto(url+'?sample=confirm-exchange#finished/transfer-mixed')
+  await table.waitFor()
+  await checkGroups(dialog,exchangeGroups)
+  console.log('取消修改后重算、确认和两仓互调示例通过')
+}
+
+async function checkTabbed() {
+  await routes.waitFor()
+  assert.equal(await dialog.locator('.sums strong').innerText(),'26')
+  assert.deepEqual(await routes.locator('tbody').evaluateAll(groups=>groups.map(g=>g.dataset.check)),[home,flagship,factory])
+  assert.deepEqual(await routes.locator('.route-amount').allInnerTexts(),['3','1','1','2','7','12'])
+  assert.deepEqual(await routes.locator('.review-part > span').allInnerTexts(),['2','5','2','10'])
+  assert.doesNotMatch(await routes.innerText(),/库存变化|可调拨/)
+  assert.ok((await measure('details'))<=1)
+  await clickTab('库存变化')
+  await summary.waitFor()
+  const rows=await summary.locator('tbody').evaluateAll(groups=>groups.map(g=>[g.dataset.siteName,...[...g.querySelectorAll('tr:first-child td')].slice(0,5).map(c=>c.innerText),...[...g.querySelectorAll('.alloc-review-change :is(span,b)')].map(c=>c.innerText)]))
+  assert.deepEqual(rows,[
+    [warehouse,'0','+10','—','10','0','0','10'],
+    [flagship,'2','+1','-2','1','0','2','1'],
+    ['厦门湖里店','0','+1','—','1','0','0','1'],
+    [home,'8','+14','-5','17','2','6','15'],
+    [factory,'25','—','-19','6','3','22','3']
+  ])
+  assert.deepEqual(await summary.locator('tfoot td:not(:last-child)').allInnerTexts(),['35','+26','-26','35','5'])
+  assert.deepEqual(await summary.locator('tfoot .alloc-review-change span').allInnerTexts(),['30','30'])
+  assert.deepEqual(await site(warehouse).locator('.review-flow b').allInnerTexts(),['3','7'])
+  assert.ok((await measure('stock'))<=1)
+  await site(warehouse).locator('button').click()
+  assert.equal(await summary.locator('.route-breakdown:visible').count(),0)
+  await clickTab('调拨明细')
+  await routes.locator('[data-receiver="'+flagship+'"] a').click()
+  assert.equal(await site(flagship).locator('button').getAttribute('aria-expanded'),'true')
+  assert.deepEqual(await site(flagship).locator('.review-flow b').allInnerTexts(),['1','2'])
+  await measure('both')
+  await dialog.getByText('取消',{exact:true}).click()
+  const edit=page.locator('.allocation-dialog:visible')
+  const changed=edit.locator('[data-drop]:has([data-target="'+warehouse+'"]) input')
+  assert.equal(await changed.inputValue(),'3')
+  await changed.fill('2')
+  await edit.getByRole('button',{name:'调拨',exact:true}).click()
+  await routes.waitFor()
+  assert.equal(await dialog.locator('.sums strong').innerText(),'25')
+  await clickTab('库存变化')
+  assert.equal(await site(warehouse).locator('[data-after]').innerText(),'9')
+  await dialog.getByRole('button',{name:'确认调拨',exact:true}).click()
+  await dialog.waitFor({state:'hidden'})
+  assert.equal(await page.locator('[data-total="C100826"]').innerText(),'35')
+  console.log('6 条调拨明细、5 处库存、展开收起、定位、修改后重算与调拨后总量通过')
+  await page.goto(new URL('stock.html',output).href)
+  await summary.waitFor()
+  assert.equal(await summary.locator('[data-site-name]').count(),5)
+  assert.deepEqual(await summary.locator('tfoot td:not(:last-child)').allInnerTexts(),['35','+26','-26','35','5'])
+}
+
+try {
+  await page.goto(url)
+  if (incoming) await checkIncoming()
+  else await checkTabbed()
+  await page.setViewportSize({width:1024,height:680})
+  await page.goto(url+'?sample=confirm-scroll#finished/transfer-mixed')
+  await dialog.locator(incoming?'.incoming-review':'.review-routes').waitFor()
+  assert.ok(await measure()>0)
+  const area=dialog.locator('.alloc-review-scroll:not([inert])')
+  assert.ok(await area.evaluate(e=>{
+    const top=e.querySelector('thead').getBoundingClientRect().top
+    e.scrollTop=e.scrollHeight
+    return e.scrollTop>0 && getComputedStyle(e).scrollbarWidth==='none' && Math.abs(e.querySelector('thead').getBoundingClientRect().top-top)<1
+  }))
+  if (incoming) {
+    await checkGroups(dialog)
+    assert.deepEqual(await area.locator('tbody .source-amount').allInnerTexts(),['6','2','12'])
+    assert.equal(await area.locator('tbody tr').count(),14)
+    assert.ok(await area.locator('th,td,.alloc-review-source').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1)))
+  } else await clickTab('库存变化')
+  await measure()
+  assert.deepEqual(errors,[])
+  console.log('长表滚动、隐藏滚动条、表头和弹窗边距、无外部请求通过')
+} finally { await browser.close() }

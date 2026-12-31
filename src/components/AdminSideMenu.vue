@@ -67,8 +67,10 @@ import { useRoute, useRouter } from 'vue-router';
 import { useSideMenuState } from '@/composables/useSideMenuState';
 import { getLoginUser } from '@/services/auth';
 import {
-  adminMenuEntries,
   hasMenuPermission,
+  menuEntriesForUser,
+  supplierListPage,
+  supplierTypePage,
   type AdminMenuChild,
   type AdminMenuEntry,
 } from '@/services/adminPermissions';
@@ -110,11 +112,13 @@ const activeMenu = computed(() =>
     ? '/store/accessory-management'
     : route.name === 'storeFinishedStockEdit'
       ? '/store/finished-stock-management'
-      : route.path,
+      : route.path === supplierTypePage.path && hasMenuPermission(loginUser.value, supplierListPage.permissionPrefix)
+        ? supplierListPage.path
+        : route.path,
 );
 const loginUser = computed(() => getLoginUser());
 const visibleMenuEntries = computed<AdminMenuEntry[]>(() =>
-  adminMenuEntries
+  menuEntriesForUser(loginUser.value)
     .map((entry) => {
       if (!('children' in entry)) {
         return hasMenuPermission(loginUser.value, entry.permissionPrefix) ? entry : null;
@@ -177,6 +181,7 @@ watch(
     if (supplyBaseDataPaths.has(route.path)) {
       requiredExpandedMenus.push('supply-chain-products', 'slab-base-data-management');
     }
+    if (route.meta.supplyInventory) requiredExpandedMenus.push('supply-chain-inventory');
     if (route.meta.purchaseCost) requiredExpandedMenus.push('purchasing', 'purchase-cost');
     if (route.path === '/markup-configuration' || route.path === '/supply-chain/store-level-coefficient' ||
         route.meta.pricing) requiredExpandedMenus.push('supply-chain-pricing');

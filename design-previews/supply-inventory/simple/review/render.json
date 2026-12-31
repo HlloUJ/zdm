@@ -1,0 +1,35 @@
+{
+  "browser": "151.0.7922.34",
+  "viewport": [
+    1600,
+    1000
+  ],
+  "otherViewports": [
+    [
+      1366,
+      768
+    ],
+    [
+      1280,
+      720
+    ],
+    [
+      960,
+      800
+    ]
+  ],
+  "pixelRatio": 1,
+  "locale": "zh-CN",
+  "shots": [
+    "01-stock",
+    "02-in",
+    "03-received",
+    "04-limit",
+    "05-out",
+    "06-issued",
+    "07-change",
+    "08-changed",
+    "09-history",
+    "10-first"
+  ]
+}

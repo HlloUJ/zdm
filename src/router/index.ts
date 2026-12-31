@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { inventoryLinks } from '@/services/supplyInventoryPages';
 import { costLinks } from '@/services/purchaseCostPages';
 import { withPricingLogs } from '@/components/pricing-logs/providePricingLogs';
 
@@ -26,6 +27,13 @@ const router = createRouter({
       name: 'supplierSupplyTypeManagement',
       component: () => import('@/pages/supplier/supply-type/index.vue'),
     },
+    ...inventoryLinks.map(({ path, kind, permissionPrefix }) => ({
+      path,
+      name: kind + 'SupplyInventory',
+      component: () => import('@/pages/supply-inventory/index.vue'),
+      props: { kind, permissionPrefix },
+      meta: { permissionPrefix, supplyInventory: true },
+    })),
     ...costLinks.map(({ path, kind, permissionPrefix }) => ({
       path,
       name: kind + 'PurchaseCost',

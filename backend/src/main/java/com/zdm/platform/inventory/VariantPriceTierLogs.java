@@ -53,7 +53,7 @@ class VariantPriceTierLogs {
     Map<Product, Snapshot> result = new LinkedHashMap<>();
     jdbc.query("""
         SELECT p.id, p.name, p.sku, p.publisher_type, p.created_by_account_id, p.source_status AS status,
-               v.id AS sku_id, v.variant_label, v.cost_price, v.stock,
+               v.id AS sku_id, v.variant_label, v.cost_price, IF(v.inventory_opened,v.stock,0) AS stock,
                t.price_coefficient, t.price, COALESCE(t.price_source, 'auto') AS price_source
         FROM %1$s_products p
         JOIN %1$s_product_variants v ON v.%1$s_product_id=p.id AND v.spec_deleted=FALSE

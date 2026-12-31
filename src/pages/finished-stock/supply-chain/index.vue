@@ -494,24 +494,7 @@
                         <OversellChoice v-else v-model="row.allowOversell" :label="row.specText || [row.color, row.size].join(' ')" />
                       </template>
                       <template #quantity="{ row }">
-                        <span v-if="row.removedSpec" class="spec-readonly-cell">{{ row.quantity ?? '-' }}</span>
-                        <div v-else class="quantity-editor">
-                          <DecimalInput
-                            v-model="row.quantity"
-                            :decimal-places="0"
-                            theme="normal"
-                            :min="0"
-                            :status="specSubmitted && !isValidSourceSpecQuantity(row, editingProduct) ? 'error' : undefined"
-                            :tips="
-                              specSubmitted && !isValidSourceSpecQuantity(row, editingProduct)
-                                ? String(row.quantity ?? '').trim()
-                                  ? row.allowOversell ? '请输入非负整数' : '请输入大于0的整数'
-                                  : '请输入数量'
-                                : undefined
-                            "
-                            placeholder="请输入数量"
-                          />
-                        </div>
+                        <span class="spec-readonly-cell" data-testid="sku-stock">{{ row.quantity ?? (row.removedSpec ? '-' : 0) }}</span>
                       </template>
                       <template #operation="{ row }">
                         <div class="table-actions spec-row-action">
@@ -541,6 +524,7 @@
                     </div>
                     <div v-else class="spec-table-actions">
                       <t-button
+                        v-if="batchEditableSalesFields.length"
                         :theme="buttonTheme('batch-fill')"
                         variant="outline"
                         @click="openPriceDrawer"
@@ -900,25 +884,6 @@
             <t-typography-text theme="secondary">留空的字段不会覆盖原规格数据</t-typography-text>
           </template>
           <div class="batch-field-grid">
-            <t-form-item label="数量">
-              <DecimalInput
-                v-model="batchFillForm.quantity"
-                :decimal-places="0"
-                :status="
-                  batchFillSubmitted && !batchQuantityValid
-                    ? 'error'
-                    : undefined
-                "
-                :tips="
-                  batchFillSubmitted && !batchQuantityValid
-                    ? batchFillForm.quantity === 0 ? '所选规格均允许超卖时，数量才可填 0' : '请输入非负整数'
-                    : undefined
-                "
-                placeholder="请输入数量"
-                theme="normal"
-                :min="0"
-              />
-            </t-form-item>
             <t-form-item
               v-for="field in batchEditableSalesFields"
               :key="field.key"
@@ -1091,7 +1056,7 @@ import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';
 import { filterFinishedStockItems } from '../shared/finishedStockListFilter';
-import { finishedStockFormIssues, isValidSourceSpecQuantity, validBatchQuantity } from '../shared/finishedStockFormValidation';
+import { finishedStockFormIssues } from '../shared/finishedStockFormValidation';
 import { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';
 import { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';
 import { useFinishedStockSpecRows } from '../shared/finishedStockSpecRows';
@@ -1126,7 +1091,6 @@ import type {
   StockItem,
   ProductForm,
   SpecRow,
-  BatchFillForm,
   SingleSpecItem,
   SpecValue,
   SpecGroup,
@@ -1517,13 +1481,6 @@ const createEmptyProductForm = (): ProductForm => ({
   merchantCode: '',
 });
 const productForm = reactive<ProductForm>(createEmptyProductForm());
-const createEmptyBatchFillForm = (): BatchFillForm => ({
-  cost: '',
-  guideCoefficient: '',
-  guide: '',
-  quantity: null,
-});
-const batchFillForm = reactive<BatchFillForm>(createEmptyBatchFillForm());
 const batchFillSubmitted = ref(false);
 const batchSalesAttributes = ref<Record<string, string>>({});
 const templateAttributeFields = computed(() =>
@@ -2016,7 +1973,7 @@ const requiredColumnTitle = (label: string) => () =>
   h('span', [h('span', { class: 'spec-required-star', style: { color: 'var(--td-error-color)' } }, '*'), label]);
 const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [
-    { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },
+    { colKey: 'quantity', title: '数量', minWidth: 80 },
     { colKey: 'allowOversell', title: '允许超卖' },
   ];
   const tailColumns: PrimaryTableCol<TableRowData>[] = [
@@ -2292,7 +2249,6 @@ const confirmCategory = () => {
     openFormPage(formPageMode.value);
     editingProduct.value = editingTarget;
     clearSpecDraft();
-    Object.assign(batchFillForm, createEmptyBatchFillForm());
     pendingIds.forEach((mediaId) => void releaseTemporaryFinishedProductMedia(mediaId).catch(() => undefined));
   }
   selectedCategoryId.value = categoryId;
@@ -2648,7 +2604,6 @@ const operationLogsVisible = ref(false);
 const canViewOperationLogs = computed(() =>
   hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),
 );
-const batchQuantityValid = computed(() => validBatchQuantity(batchFillForm.quantity, batchFillMatchedRows.value));
 const openPriceDrawer = () => {
   resetBatchFillState();
   priceDrawerVisible.value = true;
@@ -2662,7 +2617,6 @@ const resetBatchFillState = () => {
   batchFilterFields.value.forEach((field) => {
     batchFillFilters[field] = [];
   });
-  Object.assign(batchFillForm, createEmptyBatchFillForm());
 };
 const toggleBatchFilterValue = (field: BatchFilterField, value: string) => {
   const values = batchFillFilters[field] ?? [];
@@ -2674,9 +2628,6 @@ const clearBatchFilterField = (field: BatchFilterField) => {
 const savePriceDrawer = () => {
   {
     batchFillSubmitted.value = true;
-    if (!batchQuantityValid.value) {
-      return rejectFormSubmission(priceFormRoot.value);
-    }
     if (
       batchEditableSalesFields.value.some((field) =>
         templateAttributeError(field, batchSalesAttributes.value[field.key], { optional: true }),
@@ -2698,7 +2649,6 @@ const savePriceDrawer = () => {
         ? {
             ...row,
             ...attributes,
-            quantity: batchFillForm.quantity ?? row.quantity,
           }
         : row;
     });
@@ -2855,7 +2805,6 @@ const buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> =
   expectedSpecRevision: editingProduct.value?.specRevision,
   ...removedPhotoChanges(),
   ...buildFinishedProductPayload({
-    totalStock: totalStock.value,
     form: productForm,
     specRows: specRows.value,
     categoryId: selectedCategoryId.value,
@@ -2868,7 +2817,6 @@ const buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> =
     specDimensions: activeSpecDimensions.value,
     variantLabel: specVariantLabel,
     previousProduct: editingProduct.value ?? undefined,
-    originalSpecRows: originalSpecRows.value,
     deletedSpecDrafts: [...deletedSpecDrafts.value.values()].map(({ row, dimensionKeys, peers, firstGroupIds }) => ({
       row,
       dimensionKeys,

@@ -1,0 +1,100 @@
+@scope (.inventory-dialog.purchase-dialog) {
+/* Layout for the selected purchase change dialog. Controls and validation use project styles. */
+.purchase-dialog {
+  --panel-gap: var(--td-comp-margin-xl);
+  --gutter: var(--td-comp-margin-xxl);
+}
+.purchase-view {
+  color: var(--td-text-color-primary);
+  font: var(--td-font-body-medium);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  container-type: inline-size;
+}
+.purchase-view :is(.edit-fields, .balance-state) { min-width: 0; }
+.purchase-view .item-summary {
+  padding-bottom: var(--td-comp-margin-l);
+  border-bottom: 1px solid var(--td-component-stroke);
+  margin-bottom: var(--td-comp-margin-l);
+}
+.purchase-view .detail-secondary,
+.purchase-view .subtle,
+.purchase-view .stock-counts dt {
+  color: var(--td-text-color-secondary);
+}
+.purchase-view .detail-secondary,
+.purchase-view .stock-counts dt {
+  font: var(--td-font-body-small);
+}
+.purchase-view .limit { white-space: nowrap; }
+.purchase-view .purchase-quantity { width: 100%; }
+.purchase-view .issue-address .detail-site-name { font: var(--td-font-mark-medium); }
+.purchase-view .place-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  margin-bottom: var(--td-comp-margin-l);
+}
+.purchase-view .row-caption {
+  color: var(--td-text-color-secondary);
+  padding-block-start: var(--td-comp-paddingTB-xs);
+}
+.purchase-view .stock-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--td-comp-margin-s);
+  text-align: center;
+}
+.purchase-view .stock-counts dd {
+  color: var(--td-text-color-primary);
+  font: var(--td-font-title-large);
+  margin-block-start: var(--td-comp-margin-xs);
+}
+.purchase-view .edit-fields { margin-block-start: var(--gutter); }
+.purchase-view .edit-fields > :last-child { margin-block-end: 0; }
+.purchase-view .balance-strip {
+  display: grid;
+  grid-template-columns: minmax(136px, 1.4fr) minmax(0, 3fr);
+  align-items: center;
+  background: var(--td-bg-color-secondarycontainer);
+  padding: var(--td-comp-margin-l) var(--panel-gap);
+  border-radius: var(--td-radius-medium);
+}
+.balance-strip .balance-state {
+  display: grid;
+  gap: var(--td-comp-margin-xs);
+  border-inline-end: 1px solid var(--td-component-border);
+}
+.balance-state .subtle { font: var(--td-font-body-small); }
+.balance-state .purchase-info { font: var(--td-font-mark-medium); }
+
+@container (max-width: 560px) {
+  .purchase-view .balance-strip {
+    padding-block: var(--td-comp-margin-m);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--td-comp-margin-m);
+  }
+  .balance-strip .balance-state {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--td-comp-margin-s);
+    border: 0;
+    padding-bottom: var(--td-comp-margin-s);
+    border-bottom: 1px solid var(--td-component-stroke);
+  }
+}
+@container (max-width: 510px) {
+  .purchase-view .place-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-height: 760px) {
+  .purchase-dialog { --panel-gap: var(--td-comp-margin-l); }
+  .purchase-view .item-summary { padding-bottom: var(--td-comp-margin-m); margin-bottom: var(--td-comp-margin-m); }
+}
+@media (max-width: 440px) {
+  .purchase-view .issue-address { grid-template-columns: minmax(0, 1fr); }
+  .purchase-view .issue-address .location-identity,
+  .purchase-view .issue-address .address-line { grid-column: 1; }
+  .purchase-view .stock-counts { gap: var(--td-comp-margin-xs); }
+  .purchase-view .sku-item img { width: 40px; height: 40px; }
+}
+}

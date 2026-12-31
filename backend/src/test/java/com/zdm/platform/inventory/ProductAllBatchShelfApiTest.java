@@ -120,6 +120,7 @@ class ProductAllBatchShelfApiTest extends SpringContainerTestSupport {
     if (slab) {
       prices.put("costPrice", 10);
     } else {
+      InventoryStockFixtures.receive(mvc, jdbc, resource.replace("-products", ""), product, quantity);
       prices.putArray("variants").addObject().put("skuId", product.at("/variants/0/id").asLong()).put("costPrice", 10);
     }
     mvc.perform(put("/api/admin/" + resource + "/" + id + (slab ? "/source-cost" : "/source-costs"))

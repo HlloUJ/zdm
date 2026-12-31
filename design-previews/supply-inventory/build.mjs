@@ -1,0 +1,43 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
+import vue from '@vitejs/plugin-vue'
+
+const here = fileURLToPath(new URL('.', import.meta.url))
+const root = resolve(here, '../..')
+const read = (file) => readFile(resolve(here, file), 'utf8')
+// Only presentation templates and styles are reused. Never initialise router, auth or a remote client.
+const shell = new Map()
+for (const name of ['AdminTopNav', 'AdminSideMenu']) {
+  const original = await read('../../src/components/' + name + '.vue')
+  const replacement = await read(name + '.ts')
+  const source = original.replace(/<script setup lang="ts">[\s\S]*?<\/script>/,
+    () => '<script setup lang="ts">\n' + replacement + '\n</script>')
+  if (source === original || /services\/auth|useRouter/.test(source)) throw new Error('检查导航模板 ' + name)
+  shell.set(resolve(here, name + '.vue'), source)
+}
+const bundle = await build({
+  root, configFile: false, logLevel: 'warn',
+  plugins: [{
+    name: 'isolated-inventory-preview', enforce: 'pre',
+    resolveId(id) { if (shell.has(resolve(here,id))) return resolve(here,id) },
+    load(id) { return shell.get(id) },
+  }, vue()],
+  resolve: { alias: { '@': resolve(root,'src') }, dedupe: ['vue','tdesign-vue-next','tdesign-icons-vue-next'] },
+  define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+  build: { write:false, cssCodeSplit:false, reportCompressedSize:false,
+    lib: {entry: resolve(here,'main.ts'), name:'SupplyInventoryPreview', formats:['iife']} }
+})
+const output = (Array.isArray(bundle) ? bundle[0] : bundle).output
+const css = output.find(i => i.fileName.endsWith('.css')).source
+const js = output.find(i => i.type === 'chunk').code
+const doc = '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8">'
+  + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+  + '<meta http-equiv="Content-Security-Policy" content="connect-src \'none\';img-src data: blob:;font-src data:;object-src \'none\';base-uri \'none\'">'
+  + '<title>库存管理 · 装点猫供应链设计预览</title><style>' + css.replace(/<\/style/gi,'<\\/style')
+  + '</style></head><body><div id="app"></div><script>' + js.replace(/<\/script/gi,'<\\/script')
+  + '</script></body></html>'
+await mkdir(resolve(here,'review'),{recursive:true})
+await writeFile(resolve(here,'review/index.html'), doc)
+console.log('已生成独立预览 review/index.html', (Buffer.byteLength(doc)/1024/1024).toFixed(1)+' MB')
