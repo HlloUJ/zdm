@@ -1,6 +1,5 @@
 package com.zdm.platform.inventory;
 
-import com.zdm.platform.common.FieldValidationException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,8 +12,15 @@ final class SupplyAvailability {
   record Change(String destination, boolean purge) {}
   record Current(String source, boolean available) {}
 
+  // SELECT * returns the original quantities for unopened catalog rows as well.
+  // Narrow projections already return the effective number, under the same alias.
+  static Object total(Map<String,Object> row) {
+    if (row.containsKey("inventory_opened") && !ProductUpstreamState.flag(row.get("inventory_opened"))) return 0;
+    return row.get("total_stock");
+  }
+
   static Current current(JdbcTemplate jdbc, String table, long id, Map<String,Object> row) {
-    boolean available = row.get("total_stock") instanceof Number n && n.intValue() > 0
+    boolean available = total(row) instanceof Number n && n.intValue() > 0
         || allowsOversell(jdbc, table, id);
     return new Current(state(row, available), available);
   }
@@ -24,7 +30,7 @@ final class SupplyAvailability {
     if (!"finished".equals(kind) && !"accessory".equals(kind)) {
       throw new IllegalArgumentException("商品类型不正确");
     }
-    return "source_status = 'selling' AND supply_sold_out = FALSE AND (total_stock > 0 OR EXISTS ("
+    return "source_status = 'selling' AND supply_sold_out = FALSE AND ((inventory_opened AND total_stock > 0) OR EXISTS ("
         + "SELECT 1 FROM " + kind + "_product_variants v WHERE v." + kind + "_product_id = "
         + kind + "_products.id AND v.spec_deleted = FALSE AND v.allow_oversell = TRUE))";
   }
@@ -55,22 +61,13 @@ final class SupplyAvailability {
     if (variants == null) { return; }
     var saved = new HashMap<Long, CatalogSpecVariant>();
     previous.forEach(v -> saved.put(v.getId(), v));
-    long total = 0;
     for (var variant : variants) {
       var before = saved.get(variant.getId());
       if (variant.getAllowOversell() == null) {
         variant.setAllowOversell(before != null && Boolean.TRUE.equals(before.getAllowOversell()));
       }
-      Integer stock = variant.getStock();
-      if (stock == null || stock < 0) {
-        throw new FieldValidationException("variants", "数量必须为非负整数");
-      }
-      // Persisted zero is valid when editing a sold-out SKU, including turning its switch off.
-      if (stock == 0 && !variant.getAllowOversell() && (before == null || !Integer.valueOf(0).equals(before.getStock()))) {
-        throw new FieldValidationException("variants", "不允许超卖的规格，数量必须大于 0");
-      }
-      total += stock;
-      if (total > Integer.MAX_VALUE) { throw new FieldValidationException("variants", "总库存超出允许范围"); }
+      // Catalog submissions never own physical quantities, including from older clients.
+      variant.setStock(before == null ? 0 : before.getStock());
     }
   }
 }

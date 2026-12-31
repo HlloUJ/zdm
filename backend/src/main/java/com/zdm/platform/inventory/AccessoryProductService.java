@@ -274,6 +274,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     SupplyAvailability.normalize(product.getVariants(), existing.getVariants());
     writeValidator.validateAndNormalize(product);
     specChanges.restoreReferencedSkus(SPEC_KIND, id, existing.getVariants(), product.getVariants(), existing.getSpecDimensions());
+    product.setTotalStock(CatalogSpecChanges.stockOf(product.getVariants()));
     boolean updatedSku = (existing.isFirstShelved()
         && CatalogSpecChanges.updatedExistingSku(existing.getVariants(), product.getVariants()))
         || CatalogSpecChanges.changedDisplayOrder(existing.getVariants(), product.getVariants(),
@@ -481,6 +482,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     boolean supply = lifecycle.isSupplyChain();
     var actor = identityProvider.require();
     var ids = lambdaQuery().select(AccessoryProduct::getId)
+        .apply("inventory_opened=TRUE")
         .gt(AccessoryProduct::getTotalStock, 0)
         .eq(supply, AccessoryProduct::getSourceStatus, "recycle")
         .eq(!supply, AccessoryProduct::getStatus, "recycle")

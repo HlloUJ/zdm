@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>列表调拨 · 五版对比</title>
+<style>
+  * { box-sizing:border-box }
+  html, body { height:100%; margin:0 }
+  body { display:flex; flex-direction:column; color:rgba(0,0,0,.9); background:#f3f3f3; font:14px/22px "PingFang SC","Microsoft YaHei",system-ui,sans-serif }
+  header, nav, .actions, a, button { display:flex; align-items:center }
+  header { background:white; border-bottom:1px solid #ddd; padding:0 22px; gap:30px; white-space:nowrap }
+  h1 { font-size:16px; font-weight:600; line-height:24px; margin:0; padding-right:21px; border-right:1px solid #e7e7e7 }
+  nav { gap:clamp(16px,2vw,36px); overflow-x:auto; scrollbar-width:thin }
+  a { color:inherit; text-decoration:none; gap:6px }
+  nav a { color:rgba(0,0,0,.6); min-height:51px; border-top:2px solid transparent; border-bottom:2px solid transparent; font-variant-numeric:tabular-nums }
+  nav a[aria-current] { color:#0052d9; font-weight:600; border-bottom-color:#0052d9 }
+  .actions { margin-left:auto; gap:12px }
+  button, select { font:inherit; color:inherit; border-radius:3px; cursor:pointer; background:white; height:32px }
+  select { padding:0 8px; border:1px solid #dcdcdc }
+  button { padding:0 5px; border:0; justify-content:center; color:rgba(0,0,0,.65) }
+  button:hover { background:#f3f3f3 }
+  a:hover, button:hover { color:#0052d9 }
+  :focus-visible { outline:2px solid #266fe8; outline-offset:-2px }
+  .open { color:#0052d9; gap:4px }
+  iframe { flex:1 1 0; min-height:0; border:0; width:100%; display:block }
+  @media(max-width:1060px) {
+    header { padding:0 14px; gap:14px }
+    h1 { display:none }
+    nav { gap:16px }
+  }
+  @media(max-width:858px) {
+    header { flex-wrap:wrap; gap:0; padding-top:8px }
+    h1 { display:block; border:0; padding:0 }
+    nav { order:3; flex:1 0 100%; justify-content:space-between }
+    nav a { min-height:42px }
+    .actions { gap:8px }
+  }
+  @media(max-width:460px) { .open span { display:none } }
+</style>
+</head>
+<body>
+<header>
+  <h1>列表调拨</h1>
+  <nav aria-label="选择调拨方案">
+    <a href="#01">01 分栏切换</a>
+    <a href="#02">02 整表录入</a>
+    <a href="#03">03 勾选地点</a>
+    <a href="#04">04 逐处添加</a>
+    <a href="#05">05 分步调拨</a>
+  </nav>
+  <div class="actions">
+    <select aria-label="预览场景">
+      <option value="finished/transfer-mixed">多地点示例</option>
+      <option value="finished/transfer">空白调拨</option>
+      <option value="finished">从列表进入</option>
+      <option value="parts/transfer-mixed">配件调拨</option>
+    </select>
+    <button type="button" title="重置当前预览" aria-label="重置当前预览">
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M20 11a8.1 8.1 0 1 1-2-4.6L20 8.5M20 3v6h-6"/></svg>
+    </button>
+    <a class="open" href="index.html" target="_blank" rel="noopener" aria-label="独立打开当前方案">
+      <span>独立打开</span>
+      <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true"><path d="M14 4h6v6M20 4L10 14M10 5H4v15h15v-6"/></svg>
+    </a>
+  </div>
+</header>
+<iframe title="列表调拨交互预览"></iframe>
+<script>
+  const tabs = Array.from(document.querySelectorAll('nav a'))
+  const scene = document.querySelector('select')
+  const open = document.querySelector('.open')
+  const frame = document.querySelector('iframe')
+  let view = 0
+  function show() {
+    const tab = tabs.find(a => a.hash === location.hash) || tabs[0]
+    tabs.forEach(a => a.removeAttribute('aria-current'))
+    tab.setAttribute('aria-current','page')
+    tab.scrollIntoView({ inline:'nearest', block:'nearest' })
+    const name = '列表调拨 · ' + tab.textContent
+    document.title = frame.title = name
+    const url = 'index.html?plan=' + tab.hash.slice(1)
+    open.href = url + '#' + scene.value
+    frame.src = url + '&view=' + (++view) + '#' + scene.value
+  }
+  window.addEventListener('hashchange', show)
+  document.querySelector('button').addEventListener('click',show)
+  scene.addEventListener('change',show)
+  show()
+</script>
+</body>
+</html>

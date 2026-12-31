@@ -1,0 +1,54 @@
+/* Composition only. The admin shell, controls, form grid and skin use the shared project sources. */
+.inventory-nav {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding-block:6px 0}
+.demo-commands,.sheet-buttons,.editor-footer,.total,.post-heading,.current-line {display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.demo-commands {padding-bottom:6px}
+.command-strip {padding-block:19px}
+.inventory-home>.inventory-nav:has(+.command-strip){border-bottom-left-radius:0;border-bottom-right-radius:0}
+.command-strip {border-top-left-radius:0;border-top-right-radius:0}
+.command-strip,.inventory-nav:not(:has(+.command-strip)),.trial-header,.posted-note {margin-bottom:16px}
+.full-inventory .trial-header {padding-block:16px}
+.inventory .minor.success,.inventory .success {color:var(--td-success-color-active)}
+.inventory .editor {display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.editor-title {padding-block:18px 22px}
+.editor .steps {max-width:790px;margin:20px auto 4px}
+.editor .form-section-title {font:var(--td-font-title-large);font-weight:400;margin-top:0}
+.sheet-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.sheet-fields .span-two {grid-column:1/-1}
+.editor .row-heading .form-section-title {margin-bottom:0}
+.row-heading {margin-bottom:18px}
+.editor .order-lines {margin-top:16px}
+.line-qty {display:grid;justify-items:center;gap:5px}
+.line-error {color:var(--td-error-color);font:var(--td-font-body-small)}
+.empty-lines {display:flex;flex-direction:column;align-items:center;gap:10px;padding-block:16px}
+.total {justify-content:flex-end;color:var(--td-text-color-secondary);padding-top:17px;gap:22px}
+.editor-footer {padding-block:17px;position:sticky;bottom:0;z-index:4;border-top:1px solid var(--td-component-stroke)}
+.picker-filter {margin:22px 0 12px}
+.select-scroll {overflow:auto}
+.pick-row {display:grid;grid-template-columns:28px minmax(210px,1fr) minmax(128px,0.7fr) 56px 56px 56px;align-items:center;
+  text-align:right;gap:10px;min-width:630px;padding:12px 14px;border-bottom:1px solid var(--td-component-stroke)}
+.pick-row>:nth-child(-n+3) {text-align:left}
+.pick-head {color:var(--td-text-color-secondary);background-color:var(--td-bg-color-secondarycontainer)}
+.post-heading {justify-content:center;gap:18px;margin:12px 0 35px}
+.inventory .post-heading h2 {font:var(--td-font-title-large);margin-bottom:6px}
+.post-actions {justify-content:center;margin:32px 0 6px}
+.docs-grid {display:grid;grid-template-columns:minmax(390px,34%) minmax(0,1fr);gap:16px;align-items:start}
+.doc-list {display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.doc-row {padding:16px 12px;border-bottom:1px solid var(--td-component-stroke)}
+.doc-row .split+.split{margin-top:9px}
+.doc-choices {max-height:620px;overflow:auto}
+.doc-sub {margin:27px 0 15px}
+.current-line {padding:14px 0;border-bottom:1px solid var(--td-component-stroke);justify-content:space-between}
+.current-line>:first-child {flex:1}
+@media(max-width:1280px){
+ .docs-grid {grid-template-columns:minmax(315px,36%) minmax(0,1fr)}
+ .docs-grid .surface {padding:20px}
+ .inventory .sheet-buttons,.inventory .editor-footer {gap:9px}
+}
+@media(max-width:1080px){
+ .inventory-nav,.sheet-fields,.docs-grid {grid-template-columns:minmax(0,1fr)}
+ .inventory-nav {gap:12px}
+ .demo-commands {padding-bottom:12px}
+ .doc-choices {max-height:225px}
+ .editor .editor-footer {position:static}
+ .inventory .editor .steps {margin-inline:0}
+}

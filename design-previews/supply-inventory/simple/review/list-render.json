@@ -1,0 +1,329 @@
+{
+  "layout": "01",
+  "entry": "index.html",
+  "browser": "151.0.7922.34",
+  "viewport": [
+    1745,
+    860
+  ],
+  "otherViewports": [
+    [
+      1600,
+      1000
+    ],
+    [
+      1366,
+      768
+    ],
+    [
+      1280,
+      720
+    ],
+    [
+      1120,
+      800
+    ],
+    [
+      960,
+      800
+    ]
+  ],
+  "detailViewports": [
+    [
+      1745,
+      860
+    ],
+    [
+      1425,
+      860
+    ],
+    [
+      1366,
+      800
+    ],
+    [
+      1280,
+      800
+    ],
+    [
+      1184,
+      860
+    ],
+    [
+      960,
+      800
+    ],
+    [
+      944,
+      860
+    ],
+    [
+      943,
+      860
+    ],
+    [
+      768,
+      860
+    ],
+    [
+      639,
+      860
+    ]
+  ],
+  "dpr": 1,
+  "shotSizes": {
+    "list-finished": [
+      1745,
+      1111
+    ],
+    "list-action-hover": [
+      1745,
+      860
+    ],
+    "list-parts": [
+      1745,
+      1111
+    ],
+    "list-narrow": [
+      960,
+      1379
+    ],
+    "receipt-mixed": [
+      1745,
+      860
+    ],
+    "receipt-first": [
+      1745,
+      860
+    ],
+    "receipt-narrow": [
+      639,
+      860
+    ],
+    "receipt-location": [
+      1745,
+      860
+    ],
+    "receipt-location-supplier": [
+      1745,
+      860
+    ],
+    "stocktake-shortage": [
+      1745,
+      860
+    ],
+    "stocktake": [
+      1745,
+      860
+    ],
+    "stocktake-history": [
+      1745,
+      1512
+    ],
+    "stocktake-supplier": [
+      1745,
+      860
+    ],
+    "stocktake-filter": [
+      1745,
+      902
+    ],
+    "issue-location": [
+      1745,
+      860
+    ],
+    "issue-invalid": [
+      1745,
+      860
+    ],
+    "issue-supplier": [
+      1745,
+      860
+    ],
+    "detail-639": [
+      639,
+      1312
+    ],
+    "detail-01": [
+      1745,
+      860
+    ],
+    "distribution-hover": [
+      1745,
+      860
+    ],
+    "detail-01-orders": [
+      1745,
+      860
+    ],
+    "detail-01-history": [
+      1745,
+      1512
+    ],
+    "detail-history-sticky": [
+      1745,
+      860
+    ],
+    "history-pagination": [
+      1745,
+      860
+    ],
+    "detail-parts": [
+      1745,
+      1166
+    ],
+    "detail-orders-sticky": [
+      1745,
+      860
+    ],
+    "orders-pagination": [
+      1745,
+      860
+    ],
+    "detail-narrow": [
+      960,
+      800
+    ],
+    "distribution-summary": [
+      1184,
+      860
+    ],
+    "distribution-supplier": [
+      1184,
+      860
+    ],
+    "purchase-change": [
+      1184,
+      860
+    ],
+    "distribution-parts": [
+      1184,
+      860
+    ],
+    "distribution-narrow": [
+      960,
+      840
+    ],
+    "receipt": [
+      1745,
+      860
+    ],
+    "change-type": [
+      1745,
+      860
+    ],
+    "change-compact": [
+      1280,
+      720
+    ],
+    "issue": [
+      1745,
+      860
+    ],
+    "flow-ledger": [
+      1745,
+      1512
+    ],
+    "parts-change": [
+      1745,
+      860
+    ],
+    "parts-store": [
+      1745,
+      860
+    ],
+    "receipt-separate": [
+      1745,
+      860
+    ],
+    "distribution-mixed": [
+      1745,
+      1129
+    ],
+    "distribution-composition": [
+      1745,
+      1471
+    ],
+    "parts-receipt": [
+      1745,
+      860
+    ],
+    "detail-address": [
+      1745,
+      860
+    ],
+    "transfer-invalid": [
+      1745,
+      860
+    ],
+    "transfer-preview": [
+      1184,
+      860
+    ],
+    "transfer-confirm": [
+      1184,
+      860
+    ],
+    "distribution-transfer": [
+      1745,
+      886
+    ],
+    "transfer-manual": [
+      1184,
+      860
+    ]
+  },
+  "locale": "zh-CN",
+  "shots": [
+    "list-finished",
+    "list-action-hover",
+    "list-parts",
+    "list-narrow",
+    "receipt-mixed",
+    "receipt-first",
+    "receipt-narrow",
+    "receipt-location",
+    "receipt-location-supplier",
+    "stocktake-shortage",
+    "stocktake",
+    "stocktake-history",
+    "stocktake-supplier",
+    "stocktake-filter",
+    "issue-location",
+    "issue-invalid",
+    "issue-supplier",
+    "detail-639",
+    "detail-01",
+    "distribution-hover",
+    "detail-01-orders",
+    "detail-01-history",
+    "detail-history-sticky",
+    "history-pagination",
+    "detail-parts",
+    "detail-orders-sticky",
+    "orders-pagination",
+    "detail-narrow",
+    "distribution-summary",
+    "distribution-supplier",
+    "purchase-change",
+    "distribution-parts",
+    "distribution-narrow",
+    "receipt",
+    "change-type",
+    "change-compact",
+    "issue",
+    "flow-ledger",
+    "parts-change",
+    "parts-store",
+    "receipt-separate",
+    "distribution-mixed",
+    "distribution-composition",
+    "parts-receipt",
+    "detail-address",
+    "transfer-invalid",
+    "transfer-preview",
+    "transfer-confirm",
+    "distribution-transfer",
+    "transfer-manual"
+  ]
+}

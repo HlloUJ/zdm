@@ -45,7 +45,8 @@ class FinishedProductRichTextApiTest extends SpringContainerTestSupport {
   @Autowired private com.zdm.platform.security.SessionTokenService sessions;
   private String token;
   @org.junit.jupiter.api.BeforeEach void sourceIdentity() {
-    token="Bearer "+com.zdm.platform.SupplyChainTestSession.create(jdbc,authAccounts,sessions);
+    token="Bearer "+com.zdm.platform.SupplyChainTestSession.create(jdbc,authAccounts,sessions,
+        List.of("supply-chain.finished-stock-inventory.view", "supply-chain.finished-stock-inventory.inbound"));
   }
 
   @DynamicPropertySource
@@ -84,7 +85,7 @@ class FinishedProductRichTextApiTest extends SpringContainerTestSupport {
     ObjectNode payload = (ObjectNode) json.readTree("""
         {"categoryId":99001,"name":"富文本验收","sku":"rich-test",
          "status":"warehouse","attributes":[],
-         "variants":[{"variantLabel":"规格","displayMode":"single","salesAttributes":{"attribute_99001":"胡桃木","attribute_99002":"大号"},"stock":5,"costPrice":1}]}
+         "variants":[{"variantLabel":"规格","displayMode":"single","salesAttributes":{"attribute_99001":"胡桃木","attribute_99002":"大号"},"stock":5,"allowOversell":true,"costPrice":1}]}
         """);
     payload.put("mainImageMediaId", images.getFirst().path("id").asLong());
     payload.set("mainImageMediaIds", json.valueToTree(images.subList(0, 5).stream().map(i -> i.path("id").asLong()).toList()));
@@ -106,6 +107,7 @@ class FinishedProductRichTextApiTest extends SpringContainerTestSupport {
     JsonNode created = data(mvc.perform(post("/api/admin/finished-products").header("Authorization", token)
         .contentType("application/json").content(json.writeValueAsBytes(com.zdm.platform.support.ProductAttributeVersionFixtures.bind(jdbc,json,payload)))));
     long id = created.path("id").asLong();
+    InventoryStockFixtures.receive(mvc, jdbc, "finished", created, token, 5);
     assertThat(id / 1000 % 10).isEqualTo(1);
     assertThat(created.path("variants").get(0).path("id").asLong() / 1000 % 10).isEqualTo(4);
     assertThat(created.path("warehouseEntryType").asText()).isEqualTo("createEntry");
@@ -149,6 +151,7 @@ class FinishedProductRichTextApiTest extends SpringContainerTestSupport {
         .contentType("application/json").content(json.writeValueAsBytes(com.zdm.platform.support.ProductAttributeVersionFixtures.bind(jdbc,json,payload)))));
     assertThat(second.path("sku").isNull()).isTrue();
     long secondId = second.path("id").asLong();
+    InventoryStockFixtures.receive(mvc, jdbc, "finished", second, token, 5);
     payload.set("variants", second.path("variants").deepCopy());
     payload.put("sku", "temporary-code");
     data(mvc.perform(put("/api/admin/finished-products/{id}", secondId).header("Authorization", token)
@@ -271,6 +274,7 @@ class FinishedProductRichTextApiTest extends SpringContainerTestSupport {
         .contentType("application/json").content(json.writeValueAsBytes(com.zdm.platform.support.ProductAttributeVersionFixtures.bind(jdbc,json,payload)))));
     long id = created.path("id").asLong();
     payload.set("variants", created.path("variants").deepCopy());
+    InventoryStockFixtures.receive(mvc, jdbc, "finished", created, token, 1,2,3,4);
     assertThat(created.path("specDimensions")).isEqualTo(payload.path("specDimensions"));
     JsonNode reloaded = null;
     for (JsonNode item : data(mvc.perform(get("/api/admin/finished-products").header("Authorization", token)))) {

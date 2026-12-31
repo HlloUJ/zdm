@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>入库弹框对比 · 11B 与 16</title>
+  <style>
+    * {box-sizing:border-box}
+    body {margin:0;display:flex;height:100vh;height:100dvh;flex-direction:column;font:14px/22px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#181818;background:#fff}
+    header,nav,aside {display:flex;align-items:center}
+    header {padding:0 24px;gap:6px 18px;white-space:nowrap;border-bottom:1px solid #e7e7e7;flex-wrap:wrap}
+    button,a,select {font:inherit;color:inherit;text-decoration:none;background:transparent;border:0;cursor:pointer}
+    button,a {padding:5px 3px;color:#0052d9}
+    button:hover,a:hover {background:#f2f5ff}
+    nav a {padding:14px 12px;color:inherit;border-bottom:2px solid transparent}
+    nav a[aria-current] {color:#0052d9;border-color:currentColor;font-weight:600}
+    :focus-visible {outline:2px solid #0052d9;outline-offset:-2px}
+    aside {margin-left:auto;gap:14px}
+    select {height:32px;border:1px solid #dcdcdc;border-radius:3px;padding:0 8px}
+    iframe {flex:1;width:100%;min-height:0;border:0;background:#676767}
+    @media(max-width:780px) {
+      header {padding:0 10px 6px}
+      aside {width:100%;font-size:12px;gap:8px;flex-wrap:wrap}
+      nav a {padding:9px}
+      select {margin-right:auto}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <nav aria-label="入库弹框方案">
+      <a href="#11B/mixed" data-version="11B">11B 列表录入</a>
+      <a href="#16/mixed" data-version="16">16 分栏录入</a>
+    </nav>
+    <aside>
+      <select aria-label="试用场景">
+        <option value="mixed">混合入库</option>
+        <option value="blank">从空白填写</option>
+        <option value="first">首次入库</option>
+        <option value="address">新增地点</option>
+        <option value="many">多地点（仅 16 版）</option>
+      </select>
+      <button id="reset">重新试用</button>
+      <a id="image" target="_blank" rel="noopener">效果图</a>
+      <a id="open" target="_blank" rel="noopener">只看弹框</a>
+    </aside>
+  </header>
+  <script>
+    const selector = document.querySelector('select')
+    const tabs = [...document.querySelectorAll('nav a')]
+    const frames = new Map()
+    let version, scene
+    function show(reset = false) {
+      const [id, sample] = location.hash.slice(1).split('/')
+      version = id === '11B' ? '11B' : '16'
+      scene = [...selector.options].some(option => option.value === sample) ? sample : 'mixed'
+      if (version === '11B' && scene === 'many') scene = 'mixed'
+      selector.value = scene
+      for (const tab of tabs) {
+        const key = tab.dataset.version
+        let target = scene
+        if (key === '11B' && scene === 'many') target = 'mixed'
+        if (key === '16' && version === '11B' && scene === 'mixed' && frames.get(key)?.dataset.scene === 'many') target = 'many'
+        tab.href = '#' + key + '/' + target
+        if (key === version) tab.setAttribute('aria-current','page')
+        else tab.removeAttribute('aria-current')
+      }
+      const original = version === '11B'
+      const path = original ? '../../receipt-boundaries/review/' : './'
+      const url = path + 'dialog.html#' + (original ? '11/' + scene + '/11B' : '16/' + scene)
+      const originalImage = {first:'first-site',address:'new-site'}[scene] || '11B-' + scene
+      document.querySelector('#open').href = url
+      document.querySelector('#image').href = path + (original ? originalImage : '16-' + scene) + '.png'
+      // Each version has its own live preview. Comparing layouts doesn't reset either draft.
+      for (const frame of frames.values()) frame.hidden = true
+      let frame = frames.get(version)
+      if (!frame || frame.dataset.scene !== scene || reset) {
+        frame?.remove()
+        frame = document.createElement('iframe')
+        frame.title = version + ' 入库弹框'
+        frame.dataset.scene = scene
+        frame.src = url
+        frames.set(version,frame)
+        document.body.append(frame)
+      }
+      frame.hidden = false
+    }
+    selector.onchange = () => { location.hash = (selector.value === 'many' ? '16' : version) + '/' + selector.value }
+    document.querySelector('#reset').onclick = () => show(true)
+    window.addEventListener('hashchange', () => show())
+    show()
+  </script>
+</body>
+</html>

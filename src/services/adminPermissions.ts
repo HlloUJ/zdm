@@ -1,3 +1,4 @@
+import { inventoryLinks } from './supplyInventoryPages';
 import { costLinks } from './purchaseCostPages';
 import { canonicalBatchPermission } from './batchActionPermissions';
 import { supplyTypeModule } from './supplierTypePermissions';
@@ -146,6 +147,12 @@ export const adminMenuEntries: AdminMenuEntry[] = [
       { label: '门店级别价格系数', path: '/supply-chain/store-level-coefficient', permissionPrefix: 'supply-chain.product-pricing.store-level-coefficient' },
       { label: '指导价设置', path: '/markup-configuration', permissionPrefix: 'supply-chain.product-pricing.guide-price-setting' },
     ],
+  },
+  {
+    label: '库存管理',
+    value: 'supply-chain-inventory',
+    icon: 'barcode',
+    children: inventoryLinks,
   },
   {
     label: '仓库管理',
@@ -310,6 +317,7 @@ export function hasMenuPermission(user: LoginUser, prefix?: string) {
   if (/^supply-chain\.(finished-stock|accessory|slab)-pricing$/.test(prefix)) {
     return hasAnyPermission(user, ['all', 'pending', 'priced'].map(tab => prefix + '.' + tab + '.view'));
   }
+  if (inventoryLinks.some(link => link.permissionPrefix === prefix)) return hasPermission(user, prefix + '.view');
   if (costLinks.some(link => link.permissionPrefix === prefix)) return hasPermission(user, prefix + '.view');
   if (supervisedProductPages.has(prefix))
     return hasAnyPermission(user, [`${prefix}.view`, `${prefix}.operation-log.view`]);

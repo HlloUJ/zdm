@@ -1,0 +1,101 @@
+{
+  "entry": "index.html",
+  "baseline": "850cf515",
+  "browser": "151.0.7922.34",
+  "dpr": 1,
+  "locale": "zh-CN",
+  "shots": {
+    "fresh": {
+      "width": 1184,
+      "height": 860
+    },
+    "provider-spacing": {
+      "width": 1184,
+      "height": 860
+    },
+    "manual": {
+      "width": 1184,
+      "height": 860
+    },
+    "unpaid-warehouse": {
+      "width": 1184,
+      "height": 860
+    },
+    "unpaid": {
+      "width": 1184,
+      "height": 860
+    },
+    "provider-options": {
+      "width": 1184,
+      "height": 860
+    },
+    "tenant-options": {
+      "width": 1184,
+      "height": 860
+    },
+    "tenant-here": {
+      "width": 1184,
+      "height": 860
+    },
+    "storage-options": {
+      "width": 1184,
+      "height": 860
+    },
+    "tenant-furniture": {
+      "width": 1184,
+      "height": 860
+    },
+    "tenant-slab": {
+      "width": 1184,
+      "height": 860
+    },
+    "separate": {
+      "width": 1184,
+      "height": 860
+    },
+    "supplier-here": {
+      "width": 1184,
+      "height": 860
+    },
+    "different-provider": {
+      "width": 1184,
+      "height": 860
+    },
+    "empty": {
+      "width": 1745,
+      "height": 860
+    },
+    "required": {
+      "width": 1745,
+      "height": 860
+    },
+    "warehouse": {
+      "width": 1745,
+      "height": 860
+    },
+    "store": {
+      "width": 1745,
+      "height": 860
+    },
+    "tenant": {
+      "width": 1745,
+      "height": 860
+    },
+    "supplier": {
+      "width": 1745,
+      "height": 860
+    },
+    "tenant-other": {
+      "width": 1745,
+      "height": 860
+    },
+    "manual-compact": {
+      "width": 1280,
+      "height": 720
+    },
+    "supplier-other": {
+      "width": 1107,
+      "height": 766
+    }
+  }
+}

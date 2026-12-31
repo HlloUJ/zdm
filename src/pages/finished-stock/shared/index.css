@@ -369,17 +369,6 @@
   grid-template-columns: 88px minmax(120px, 1fr);
 }
 
-.quantity-editor {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.quantity-editor :deep(.t-input-number),
-.stock-input {
-  width: 72px;
-}
-
 .decimal-input {
   width: 100%;
 }

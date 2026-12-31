@@ -15,6 +15,15 @@ import {
   type FunctionModule,
 } from './functionCatalog';
 
+it.each(['finished-stock-inventory', 'accessory-inventory'])('keeps independent %s permissions for both detail tabs', (module) => {
+  const prefix = 'supply-chain.' + module;
+  const inventory = terminalFunctionTrees['supply-chain'].flatMap(item => item.menus)
+    .flatMap(item => item.pages).find(page => page.value === prefix);
+  expect(inventory?.actions.map(action => action.value)).toEqual(
+    ['view', 'detail', 'inbound', 'outbound', 'transfer', 'count', 'purchase-change', 'orders', 'history'].map(key => prefix + '.' + key),
+  );
+});
+
 const catalogFixture: FunctionModule[] = [
   {
     label: '示例模块',
@@ -158,6 +167,7 @@ describe('full function catalog', () => {
       'supply-chain.products',
       'supply-chain.purchasing',
       'supply-chain.product-pricing',
+      'supply-chain.inventory',
       'supply-chain.warehouse-management',
       'admin.supplier-management',
       'admin.tenant.store-category-management',

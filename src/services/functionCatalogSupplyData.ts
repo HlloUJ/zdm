@@ -1,3 +1,4 @@
+import { inventoryLinks } from './supplyInventoryPages';
 import { costLinks } from './purchaseCostPages';
 import type { FunctionAction, FunctionModule } from './functionCatalog';
 import { managementPageLabels } from './managementPageLabels';
@@ -206,6 +207,28 @@ export const productPricing: FunctionModule = {
         };
       }),
   ],
+};
+
+export const supplyInventoryModule: FunctionModule = {
+  label: '库存管理',
+  value: 'supply-chain.inventory',
+  audiences: ['supply-chain'],
+  menus: inventoryLinks.map(({ label, permissionPrefix }) => ({
+    label, value: permissionPrefix + '.menu', direct: false,
+    pages: [{
+      label: label + '页', value: permissionPrefix, tabs: [],
+      actions: [
+        { label: '详情', value: permissionPrefix + '.detail' },
+        { label: '入库', value: permissionPrefix + '.inbound' },
+        { label: '出库', value: permissionPrefix + '.outbound' },
+        { label: '调拨', value: permissionPrefix + '.transfer' },
+        { label: '盘点', value: permissionPrefix + '.count' },
+        { label: '购买变更', value: permissionPrefix + '.purchase-change' },
+        { label: '锁定订单', value: permissionPrefix + '.orders' },
+        { label: '库存变动记录', value: permissionPrefix + '.history' },
+      ],
+    }],
+  })),
 };
 
 const warehousePage = 'supply-chain.warehouse-management';

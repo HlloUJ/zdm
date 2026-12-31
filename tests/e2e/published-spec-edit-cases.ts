@@ -159,10 +159,8 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       const { variants, specDimensions } = (await saving).postDataJSON();
       const expectedIds = depth === 1 ? [952, 951] : depth === 2 ? [952, 954, 953, 951, 955] : [952, 954, 951, 953];
       for (const variant of variants) expect(variant).not.toHaveProperty('costPrice');
-      expect(variants).toEqual(expectedIds.map((id) => expect.objectContaining({
-        id,
-        stock: depth === 1 && id === 952 ? 3 : 2,
-      })));
+      expect(variants).toEqual(expectedIds.map((id) => expect.objectContaining({ id })));
+      for (const variant of variants) expect(variant).not.toHaveProperty('stock');
       expect(specDimensions.map((dimension: { name: string }) => dimension.name)).toEqual(depth === 1 ? [] : layerOrder);
       if (depth !== 1) expect(specDimensions[0].values).toEqual(expectedValues);
     });
@@ -239,7 +237,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     };
     await expectOnlyNewRows();
     for (const row of await rows.all()) {
-      await row.locator('.quantity-editor input').fill('1');
+      await expect(row.getByTestId('sku-stock')).toHaveText('0');
     }
     const saving = page.waitForRequest((request) =>
       request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
@@ -272,7 +270,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(table.getByRole('cell', { name: '黑色', exact: true })).toBeVisible();
     };
     await expectFreshGroup();
-    await rows.last().locator('.quantity-editor input').fill('1');
+    await expect(rows.last().getByTestId('sku-stock')).toHaveText('0');
     const saving = page.waitForRequest((request) =>
       request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
     );
@@ -314,7 +312,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     expect(await placeholders.count()).toBeGreaterThanOrEqual(1);
     await expect(deleted.getByText('启用', { exact: true })).toHaveCount(0);
 
-    await drafts.first().locator('.quantity-editor input').fill('2');
+    await expect(drafts.first().getByTestId('sku-stock')).toHaveText('0');
     const saving = page.waitForRequest((request) =>
       request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
     );
@@ -535,10 +533,11 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     const { variants, totalStock, specDimensions, deletedSpecDrafts } = (await saving).postDataJSON();
     expect(variants).toHaveLength(2);
     expect(variants).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 953, stock: 2 }),
-      expect.objectContaining({ id: 954, stock: 2 }),
+      expect.objectContaining({ id: 953 }),
+      expect.objectContaining({ id: 954 }),
     ]));
-    expect(totalStock).toBe(4);
+    expect(totalStock).toBeUndefined();
+    for (const variant of variants) expect(variant).not.toHaveProperty('stock');
     expect(specDimensions).toContainEqual(expect.objectContaining({ key: 'attribute_3', values: ['小号'] }));
     expect(deletedSpecDrafts).toBeUndefined();
   });
@@ -558,7 +557,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     const newRows = table.locator('tbody tr').filter({ has: page.getByRole('cell', { name: '新增尺寸', exact: true }) });
     await expect(newRows).toHaveCount(2);
     for (const row of await newRows.all()) {
-      await row.locator('.quantity-editor input').fill('1');
+      await expect(row.getByTestId('sku-stock')).toHaveText('0');
     }
     const saving = page.waitForRequest((request) =>
       request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
@@ -614,7 +613,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(original.getByText('编辑', { exact: true })).toHaveCount(0);
       await expect(original.getByText('删除', { exact: true })).toBeVisible();
       await expect(original.getByPlaceholder('请输入商品规格', { exact: true })).toHaveCount(0);
-      await original.locator('.quantity-editor input').fill('4');
+      await expect(original.getByTestId('sku-stock')).toHaveText('2');
       await original.getByPlaceholder('请输入说明', { exact: true }).fill('更新说明');
       await expect(rows).toHaveCount(2);
       const saving = page.waitForRequest((request) =>
@@ -623,7 +622,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       const { variants } = (await saving).postDataJSON();
       expect(variants.map((row: { id: number }) => row.id)).toEqual([951, 952]);
       expect(variants[0]).toEqual(expect.objectContaining({
-        stock: 4, salesAttributes: expect.objectContaining({ attribute_4: '更新说明' }),
+        salesAttributes: expect.objectContaining({ attribute_4: '更新说明' }),
       }));
       expect(variants[0]).not.toHaveProperty('costPrice');
       expect(variants[0].reactivatedFromSkuId).toBeUndefined();
@@ -659,23 +658,22 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(original).not.toHaveClass(/spec-removal-handled/);
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
       await expect(original.getByPlaceholder('请输入价格', { exact: true })).toHaveCount(0);
-      const stock = original.locator('.quantity-editor input');
+      const stock = original.getByTestId('sku-stock');
       const note = original.getByPlaceholder('请输入说明', { exact: true });
-      await expect(stock).toHaveValue('2');
+      await expect(stock).toHaveText('2');
       await expect(note).toHaveValue('原规格说明');
-      await stock.fill('31');
+      await note.fill('取消修改');
       await original.getByText('取消', { exact: true }).click();
       await expect(original).toHaveClass(/spec-removal-handled/);
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
       await expect(original.locator('.spec-readonly-cell').filter({ hasText: /^2$/ })).toBeVisible();
       await original.getByText('启用', { exact: true }).click();
-      await expect(stock).toHaveValue('2');
+      await expect(stock).toHaveText('2');
       await expect(original.getByRole('cell', { name: '白色', exact: true })).toBeVisible();
       await expect(original.getByRole('cell', { name: '大号', exact: true })).toBeVisible();
       await expect(original.getByPlaceholder('请输入颜色', { exact: true })).toHaveCount(0);
       await expect(original.getByPlaceholder('请输入尺寸', { exact: true })).toHaveCount(0);
       await note.fill('恢复说明');
-      await stock.fill('4');
       const request = page.waitForRequest((candidate) =>
         candidate.method() === 'PUT' && /products\/95\/edit$/.test(new URL(candidate.url()).pathname));
       await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
@@ -685,7 +683,6 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       expect(payload.variants.find((row: { reactivatedFromSkuId?: number }) => row.reactivatedFromSkuId === 951))
         .toEqual(expect.objectContaining({
           reactivatedFromSkuId: 951,
-          stock: 4,
           variantLabel: '白色 / 大号',
           salesAttributes: { attribute_2: '白色', attribute_3: '大号', attribute_4: '恢复说明' },
         }));
@@ -717,21 +714,21 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(noteInputs.first()).toHaveValue('原规格说明');
       await expect(noteInputs.last()).toHaveValue('原规格说明');
       const costInputs = table.getByPlaceholder('请输入价格', { exact: true });
-      const stockInputs = table.locator('.quantity-editor input');
+      const stockValues = table.getByTestId('sku-stock');
       await expect(costInputs).toHaveCount(0);
-      await expect(stockInputs).toHaveCount(2);
-      const unselectedStock = await stockInputs.last().inputValue();
+      await expect(stockValues).toHaveCount(2);
+      const beforeStock = await stockValues.allTextContents();
 
       await batch.click();
       await drawer.getByText(mode === 'single' ? '标准款' : '白色', { exact: true }).click();
       await expect(drawer.getByText('当前将批量填充 1 条规格')).toBeVisible();
       await drawer.getByPlaceholder(explanationInput, { exact: true }).fill('已选规格说明');
-      await drawer.getByPlaceholder('请输入数量', { exact: true }).fill('3');
+      await expect(drawer.getByPlaceholder('请输入数量')).toHaveCount(0);
       await drawer.getByRole('button', { name: '确认保存', exact: true }).click();
       await expect(noteInputs.first()).toHaveValue('已选规格说明');
-      await expect(stockInputs.first()).toHaveValue('3');
+      await expect(stockValues.first()).toHaveText(beforeStock[0]);
       await expect(noteInputs.last()).toHaveValue('原规格说明');
-      await expect(stockInputs.last()).toHaveValue(unselectedStock);
+      await expect(stockValues.last()).toHaveText(beforeStock[1]);
 
       await edit.click();
       if (mode === 'single') {
@@ -766,7 +763,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
 
       await batch.click();
       await drawer.getByPlaceholder(explanationInput, { exact: true }).fill('新规格说明');
-      await drawer.getByPlaceholder('请输入数量', { exact: true }).fill('4');
+      await expect(drawer.getByPlaceholder('请输入数量')).toHaveCount(0);
       await drawer.getByRole('button', { name: '确认保存', exact: true }).click();
       await expect(table.getByText('原规格说明', { exact: true })).toHaveCount(mode === 'single' ? 0 : 1);
 
@@ -790,13 +787,11 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
             ...(mode === 'layered' ? { attribute_2: '白色', attribute_3: '大号' } : {}),
             attribute_4: '新规格说明',
           },
-          stock: 4,
         }),
       ]);
       expect(variants.filter((row: { id?: number }) => row.id == null)).toEqual(
         Array.from({ length: mode === 'layered' ? 4 : 1 }, () => expect.objectContaining({
           salesAttributes: expect.objectContaining({ attribute_4: '新规格说明' }),
-          stock: 4,
         })),
       );
     });

@@ -15,6 +15,7 @@ async function openEditor(
   client = 'supply-chain',
   guideFixture?: { coefficient: number | null; precision?: boolean },
   historicalFixture?: 'bound' | 'unknown' | 'saved',
+  extraSalesField = false,
 ) {
   await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
   await install(page);
@@ -52,6 +53,10 @@ async function openEditor(
       options: ['选项1', '选项2', '选项3'].map((value) => ({ value })),
     },
   ];
+  // Layered dimensions are fixed. Batch editing requires a separate editable sales attribute.
+  if (extraSalesField) snapshot.push({
+    ...snapshot[1]!, attributeId: 4, name: '包装数量', skuFlag: false, requiredFlag: false, sortOrder: 4,
+  });
   const product = {
     id: 95,
     name: '动态属性反馈商品',
@@ -379,20 +384,23 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
           await expect(headers.filter({ hasText: /^\*指导价$/ })).toHaveCount(1);
         } else {
           await expect(headers.filter({ hasText: /成本价/ })).toHaveCount(0);
-          await expect(headers.filter({ hasText: /^\*数量$/ })).toHaveCount(1);
+          await expect(headers.filter({ hasText: /^数量$/ })).toHaveCount(1);
           for (const title of ['销售数字属性', '销售选项属性'])
             await expect(headers.filter({ hasText: new RegExp(`^${layered ? '' : '\\*'}${title}$`) })).toHaveCount(1);
         }
         const geometry = await priceTableGeometry(table);
-        const price = client === 'pricing'
-          ? table.getByPlaceholder('请输入成本价', { exact: true }).first()
-          : table.locator('.quantity-editor input').first();
-        await price.fill('');
-        await price.blur();
-        await expectPriceTableStable(table, geometry);
-        await price.fill('10');
-        await price.blur();
-        if (client === 'pricing') await checkNumericEditingRecovery(price);
+        if (client === 'pricing') {
+          const price = table.getByPlaceholder('请输入成本价', { exact: true }).first();
+          await price.fill('');
+          await price.blur();
+          await expectPriceTableStable(table, geometry);
+          await price.fill('10');
+          await price.blur();
+          await checkNumericEditingRecovery(price);
+        } else {
+          await expect(table.getByTestId('sku-stock').first()).toBeVisible();
+          await expect(table.locator('.quantity-editor input')).toHaveCount(0);
+        }
         await expectPriceTableStable(table, geometry);
         expect(writes).toHaveLength(0);
       });
@@ -493,45 +501,34 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     expect(writes[0]!.attributes).toEqual([{ attributeId: 1, attributeName: '商品数字属性', value: '12.50' }]);
     expect(writes[0]!.variants).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ id: 951, stock: 2, salesAttributes: { attribute_2: '3.50', attribute_3: '选项1' } }),
-        expect.objectContaining({ id: 952, stock: 3, salesAttributes: { attribute_2: '4.00', attribute_3: '选项2' } }),
+        expect.objectContaining({ id: 951, salesAttributes: { attribute_2: '3.50', attribute_3: '选项1' } }),
+        expect.objectContaining({ id: 952, salesAttributes: { attribute_2: '4.00', attribute_3: '选项2' } }),
       ]),
     );
   });
 
-  test('supply batch quantity respects each SKU oversell switch without overwriting it', async ({ page }) => {
+  test('supply batch attributes preserve read-only stock and individual oversell switches', async ({ page }) => {
     const { table, writes } = await openEditor(page, resource, install);
     const toggles = table.getByRole('switch', { name: /允许超卖/ });
     await toggles.first().click();
     await page.getByRole('button', { name: '批量填写', exact: true }).click();
     const drawer = page.locator('.t-drawer--open').filter({ hasText: '批量填写' });
-    const quantity = drawer.getByPlaceholder('请输入数量', { exact: true });
-    await expect(quantity).toBeVisible();
+    await expect(drawer.getByPlaceholder('请输入数量')).toHaveCount(0);
     await expect(drawer.getByText('允许超卖', { exact: true })).toHaveCount(0);
     await expect(drawer.getByRole('switch')).toHaveCount(0);
-    const save = drawer.getByRole('button', { name: '确认保存', exact: true });
-    await quantity.fill('0');
-    await save.click();
-    await expect(drawer.getByText('所选规格均允许超卖时，数量才可填 0')).toBeVisible();
-    const stock = table.locator('.quantity-editor input');
-    await expect(stock.first()).toHaveValue('2');
-    await expect(stock.last()).toHaveValue('3');
-    await drawer.getByText('规格1', { exact: true }).click();
-    await save.click();
-    await expect(drawer).toBeHidden();
-    await expect(stock.first()).toHaveValue('0');
-    await expect(stock.last()).toHaveValue('3');
-    await page.getByRole('button', { name: '批量填写', exact: true }).click();
     await expect(drawer).not.toContainText('成本价');
-    await save.click();
+    await drawer.getByRole('button', { name: '确认保存', exact: true }).click();
     await expect(drawer).toBeHidden();
+    await expect(table.getByTestId('sku-stock')).toHaveText(['2','3']);
     await expect(toggles.first()).toHaveAttribute('aria-checked', 'true');
     await expect(toggles.last()).toHaveAttribute('aria-checked', 'false');
     await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
     await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]).not.toHaveProperty('totalStock');
+    expect(writes[0]!.variants).not.toEqual(expect.arrayContaining([expect.objectContaining({ stock: expect.anything() })]));
     expect(writes[0]!.variants).toMatchObject([
-      { stock: 0, allowOversell: true },
-      { stock: 3, allowOversell: false },
+      { allowOversell: true },
+      { allowOversell: false },
     ]);
   });
 
@@ -578,8 +575,8 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     await expect(numbers.nth(0)).toHaveValue('7.50');
     await expect(numbers.nth(1)).toHaveValue('7.50');
     await expect(table).not.toContainText('成本价');
-    await expect(table.locator('.quantity-editor input').nth(0)).toHaveValue('2');
-    await expect(table.locator('.quantity-editor input').nth(1)).toHaveValue('3');
+    await expect(table.getByTestId('sku-stock').nth(0)).toHaveText('2');
+    await expect(table.getByTestId('sku-stock').nth(1)).toHaveText('3');
     await page.getByRole('button', { name: '批量填写', exact: true }).click();
     await drawer.getByRole('button', { name: '确认保存', exact: true }).click();
     await expect(drawer).toBeHidden();
@@ -602,7 +599,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     await expect(dialog.getByText('请输入数字', { exact: true })).toBeVisible();
     await expectNativeError(number);
     await expect(table.locator('tbody tr')).toHaveCount(2);
-    await expect(table.locator('.quantity-editor input').nth(0)).toHaveValue('2');
+    await expect(table.getByTestId('sku-stock').nth(0)).toHaveText('2');
     await number.fill('3.5');
     await number.blur();
     await expect(number).toHaveValue('3.50');
@@ -610,7 +607,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     await expect(dialog).toBeHidden();
     await expect(table.locator('tbody tr')).toHaveCount(1);
     await expect(table.locator('tbody tr')).toContainText('3.50');
-    await expect(table.locator('.quantity-editor input')).toHaveValue('');
+    await expect(table.getByTestId('sku-stock')).toHaveText('0');
     expect(writes).toHaveLength(0);
   });
 
@@ -623,8 +620,8 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     await dialog.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(table.locator('tbody tr')).toHaveCount(2);
-    await expect(table.locator('.quantity-editor input').nth(0)).toHaveValue('2');
-    await expect(table.locator('.quantity-editor input').nth(1)).toHaveValue('3');
+    await expect(table.getByTestId('sku-stock').nth(0)).toHaveText('2');
+    await expect(table.getByTestId('sku-stock').nth(1)).toHaveText('3');
     await page.getByRole('button', { name: '编辑规格', exact: true }).click();
     const choices = dialog.locator('.spec-group').filter({ hasText: '销售选项属性' });
     await choices.getByRole('button', { name: '新增属性值', exact: true }).click();
@@ -704,7 +701,8 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
   });
   for (const client of ['supply-chain', 'pricing']) {
     test(`${client} batch range titles use the longest unwrapped label and align option columns`, async ({ page }) => {
-      const { writes } = await openEditor(page, resource, install, true, '配件专属销售属性2（共享）', 2, client);
+      const { writes } = await openEditor(page, resource, install, true, '配件专属销售属性2（共享）', 2, client,
+        undefined, undefined, client === 'supply-chain');
       await page.getByRole('button', { name: '批量填写', exact: true }).click();
       const drawer = page.locator('.t-drawer--open').filter({ hasText: '批量填写' });
       await expect(drawer.locator('.batch-filter-row')).toHaveCount(2);

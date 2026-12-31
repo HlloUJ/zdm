@@ -3,6 +3,7 @@ package com.zdm.platform.inventory;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import java.util.List;
 import java.util.Map;
@@ -83,6 +84,9 @@ public class AccessoryProductVariant extends BaseEntity implements CatalogSpecVa
 
   @Min(0)
   private Integer stock;
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+  private Boolean inventoryOpened;
   private Boolean allowOversell;
 
   public Boolean getAllowOversell() { return allowOversell; }
@@ -102,6 +106,6 @@ public class AccessoryProductVariant extends BaseEntity implements CatalogSpecVa
   public void setColor(String color) { this.color = color; }
   public String getSizeValue() { return sizeValue; }
   public void setSizeValue(String sizeValue) { this.sizeValue = sizeValue; }
-  public Integer getStock() { return stock; }
+  public Integer getStock() { return Boolean.FALSE.equals(inventoryOpened) ? Integer.valueOf(0) : stock; }
   public void setStock(Integer stock) { this.stock = stock; }
 }

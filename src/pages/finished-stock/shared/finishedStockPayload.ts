@@ -12,8 +12,6 @@ interface AttributeField {
 
 interface ProductPayloadContext {
   previousProduct?: StockItem;
-  originalSpecRows?: readonly SpecRow[];
-  totalStock: number;
   form: ProductForm;
   specRows: SpecRow[];
   categoryId?: number;
@@ -36,7 +34,6 @@ interface ProductPayloadContext {
 
 export const buildFinishedProductPayload = (context: ProductPayloadContext): Omit<FinishedProductPayload, 'status'> => {
   const hadSpecImages = context.previousProduct?.variants.some((variant) => variant.specImage);
-  const stock = context.totalStock || Number(context.form.totalStock || 0);
   const guidePrice = Number(context.specRows[0]?.guide || 0);
   const deletedSpecDrafts = context.deletedSpecDrafts?.map(({ row, dimensionKeys, peerVariantIndexes, firstGroupVariantIndexes }) => ({
     variantLabel: row.mode === 'single' ? row.specText.trim()
@@ -53,7 +50,7 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
     color: row.color || undefined,
     sizeValue: row.size || undefined,
     costPrice: null,
-    stock: row.quantity,
+    stock: null,
     dimensionKeys,
     peerVariantIndexes,
     firstGroupVariantIndexes,
@@ -67,7 +64,6 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
     mainImageMediaIds: context.mainImageMediaIds,
     videoMediaId: context.videoMediaId,
     detail: context.form.detail.trim(),
-    totalStock: stock,
     guidePrice: guidePrice > 0 ? guidePrice : undefined,
     attributeDisplayOrder: {
       product: context.attributeFields.map((field) => String(field.attributeId)),
@@ -96,13 +92,10 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
         ? { specImage: { field: row.specPhoto.field, mediaId: row.specPhoto.mediaId } }
         : hadSpecImages ? { specImage: null } : {};
       const editable = {
-        stock: Number(row.quantity || 0),
         allowOversell: row.allowOversell ?? previous?.allowOversell ?? false,
       };
       if (context.previousProduct?.firstShelved && previous) {
-        const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, stock } = previous;
-        const original = context.originalSpecRows?.find((item) => item.skuId === id);
-        const stockUnchanged = original ? original.quantity === row.quantity : row.quantity === stock;
+        const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue } = previous;
         const attributes = { ...salesAttributes };
         for (const field of context.salesAttributeFields) {
           if (context.specDimensions.some((dimension) => dimension.key === field.key)) continue;
@@ -114,7 +107,6 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
           id, variantLabel, displayMode, material, lengthValue, color, sizeValue,
           salesAttributes: attributes,
           ...(row.specGroupIds ? { specGroupIds: row.specGroupIds } : {}),
-          stock: stockUnchanged ? stock : editable.stock,
           allowOversell: editable.allowOversell,
         };
       }
