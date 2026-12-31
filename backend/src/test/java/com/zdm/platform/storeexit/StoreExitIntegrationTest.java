@@ -1522,6 +1522,31 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
     assertEquals(1,count("stores","id",target));
   }
 
+  @Test void internalSupplierWarehousesExitWithTheirOwnStoreOnly() {
+    long tenant = policyTenant().getId();
+    long first = store(), other = store(), linked = store(tenant);
+    for (long store : new long[] {first, other, linked}) {
+      jdbc.update("UPDATE stores SET type='factory' WHERE id=?", store);
+      jdbc.update("""
+          INSERT INTO internal_supplier_warehouses(store_id,region_code,region,address,status,created_by_account_id)
+          VALUES (?,'440113','广东省广州市番禺区','南门','enabled',1),(?,'440113','广东省广州市番禺区','北门','disabled',1)
+          """, store, store);
+    }
+    var plan = stores.previewDelete(first);
+    assertTrue(plan.eligible(), plan.blockers().toString());
+    assertEquals(2L, plan.counts().get("internal_supplier_warehouses"));
+    stores.deleteStore(first, plan.planHash());
+    assertEquals(0, count("internal_supplier_warehouses", "store_id", first));
+    assertEquals(2, count("internal_supplier_warehouses", "store_id", other));
+    assertEquals(2, count("internal_supplier_warehouses", "store_id", linked));
+    tenants.updateStatus(tenant, "disabled");
+    var purge = tenants.getPurgePreview(tenant);
+    assertTrue(purge.eligible(), purge.blockers().toString());
+    tenants.purgeTenant(tenant, purge.tenantName(), purge.storePlans());
+    assertEquals(0, count("internal_supplier_warehouses", "store_id", linked));
+    assertEquals(2, count("internal_supplier_warehouses", "store_id", other));
+  }
+
   private com.zdm.platform.tenant.Tenant policyTenant() {
     long suffix=IDS.incrementAndGet();var tenant=new com.zdm.platform.tenant.Tenant();
     tenant.setName("账号边界租户"+suffix);tenant.setStatus("enabled");tenant.setContactPhone("131"+String.format("%08d",suffix));

@@ -80,6 +80,165 @@ class WarehouseApiTest extends SpringContainerTestSupport {
     jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", ALL);
   }
 
+  private static final String INTERNAL = "/api/admin/internal-supplier-warehouses";
+  private static final String INTERNAL_PREFIX = PREFIX + "internal-supplier.";
+  private static final String INTERNAL_ALL = ALL.replace(PREFIX, INTERNAL_PREFIX);
+  private static final String INTERNAL_ADDRESS = """
+      {"tenantId":99401,"storeId":99501,"regionCode":"440113","region":"广东省广州市番禺区",
+       "detailAddress":"  北 区　A 1号  ","remark":"请 送南门","createdByAccountId":2,"status":"disabled"}
+      """;
+
+  private void allowInternalWarehouses() {
+    jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", INTERNAL_ALL);
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", INTERNAL_ALL);
+    for (int i = 1; i <= 5; i++) {
+      jdbc.update("INSERT INTO accounts(id,phone,display_name) VALUES (?,?,?)",
+          99400 + i, "1390010940" + i, "内部租户" + i);
+      jdbc.update("INSERT INTO tenants(id,account_id,status,created_by_account_id) VALUES (?,?,?,?)",
+          99400 + i, 99400 + i, i == 5 ? "disabled" : "enabled", i == 2 ? 2 : 1);
+    }
+    jdbc.update("""
+        INSERT INTO tenant_businesses(tenant_id,business_type,status) VALUES
+        (99401,'slabSupplier','enabled'),(99401,'finishedSupplier','enabled'),(99401,'factory','enabled'),
+        (99401,'cityPartner','enabled'),(99402,'factory','enabled'),(99402,'finishedSupplier','disabled'),
+        (99403,'cityPartner','enabled'),(99404,'slabSupplier','disabled'),(99405,'factory','enabled')
+        """);
+    jdbc.update("""
+        INSERT INTO stores(id,tenant_id,name,type,status,created_by_account_id) VALUES
+        (99501,99401,'成品店','finishedSupplier','enabled',1),(99502,99401,'大板店','slabSupplier','enabled',1),
+        (99503,99401,'工厂店','factory','enabled',2),(99504,99401,'合伙人店','cityPartner','enabled',1),
+        (99505,99401,'已停用','finishedSupplier','disabled',1),(99506,99402,'乙工厂','factory','enabled',1),
+        (99507,99402,'业务停用','finishedSupplier','enabled',1),(99508,99403,'只开通合伙人','cityPartner','enabled',1),
+        (99509,99404,'租户业务停用','slabSupplier','enabled',1),(99510,99405,'租户停用','factory','enabled',1)
+        """);
+    sqlSession.clearCache();
+  }
+
+  private JsonNode addInternal(String body) throws Exception {
+    var result = mvc.perform(post(INTERNAL).header("Authorization", token).contentType("application/json").content(body))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("enabled"))
+        .andExpect(jsonPath("$.data.createdByAccountId").value(1)).andExpect(jsonPath("$.data.supplierId").doesNotExist());
+    return json.readTree(result.andReturn().getResponse().getContentAsByteArray()).get("data");
+  }
+
+  @Test void internalDirectoryAndWritesRequireTheStoresOwnBusinessAndTenant() throws Exception {
+    mvc.perform(get(INTERNAL).header("Authorization", token)).andExpect(status().isForbidden());
+    allowInternalWarehouses();
+    mvc.perform(get(INTERNAL + "/tenant-options").header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[?(@.id >= 99401)].id").value(org.hamcrest.Matchers.containsInAnyOrder(99401, 99402)))
+        .andExpect(jsonPath("$.data[?(@.id == 99401)].stores[*].id")
+            .value(org.hamcrest.Matchers.containsInAnyOrder(99501, 99502, 99503)))
+        .andExpect(jsonPath("$.data[?(@.id == 99402)].stores[*].id").value(org.hamcrest.Matchers.contains(99506)))
+        .andExpect(jsonPath("$.data[*].phone").doesNotExist());
+    for (int id : new int[]{99501, 99502, 99503}) {
+      assertThat(addInternal(INTERNAL_ADDRESS.replace("99501", String.valueOf(id))).path("storeId").asInt()).isEqualTo(id);
+    }
+    addInternal(INTERNAL_ADDRESS.replace("99401", "99402").replace("99501", "99506"));
+    for (int[] invalid : new int[][] {{99401,99504}, {99401,99505}, {99401,99506}, {99402,99507},
+        {99403,99508}, {99404,99509}, {99405,99510}}) {
+      var body = INTERNAL_ADDRESS.replace("99401", String.valueOf(invalid[0])).replace("99501", String.valueOf(invalid[1]));
+      for (var url : java.util.List.of(INTERNAL, INTERNAL + "/profile-check")) {
+        mvc.perform(post(url).header("Authorization", token).contentType("application/json").content(body))
+            .andExpect(status().isBadRequest());
+      }
+    }
+    jdbc.update("UPDATE tenant_businesses SET status='disabled' WHERE tenant_id=99401 AND business_type='finishedSupplier'");
+    mvc.perform(post(INTERNAL).header("Authorization", token).contentType("application/json").content(INTERNAL_ADDRESS))
+        .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "storeId"));
+    mvc.perform(post(INTERNAL).header("Authorization", token).contentType("application/json").content("{}"))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[*].field")
+            .value(org.hamcrest.Matchers.containsInAnyOrder("tenantId","storeId","regionCode","detailAddress")));
+  }
+
+  @Test void internalWarehouseLocksItsOwnerAndCleansOnlyTheAddress() throws Exception {
+    allowInternalWarehouses();
+    var first = addInternal(INTERNAL_ADDRESS);
+    assertThat(first.path("tenantName").asText()).isEqualTo("内部租户1");
+    assertThat(first.path("storeName").asText()).isEqualTo("成品店");
+    assertThat(first.path("address").asText()).isEqualTo("广东省广州市番禺区北区A1号");
+    assertThat(first.path("remark").asText()).isEqualTo("请 送南门");
+    String id = first.path("id").asText();
+    String item = INTERNAL + "/" + id;
+    String check = INTERNAL + "/profile-check?id=" + id;
+    String named = INTERNAL_ADDRESS.replace("{", "{\"name\":\"库一\",\"code\":\"W1\",");
+    for (var op : java.util.List.of(post(INTERNAL), post(check), put(item))) {
+      mvc.perform(op.header("Authorization", token).contentType("application/json")
+          .content(named.replace("北 区　A 1号", "　 ")))
+          .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "detailAddress"));
+    }
+    mvc.perform(put(item).header("Authorization", token).contentType("application/json")
+        .content(named.replace("北 区　A 1号", "东　区 B 2 号")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.detailAddress").value("东区B2号"));
+    var second = addInternal(INTERNAL_ADDRESS);
+    for (var op : java.util.List.of(post(INTERNAL), post(INTERNAL + "/profile-check"),
+        put(INTERNAL + "/" + second.path("id").asLong()))) {
+      mvc.perform(op.header("Authorization", token).contentType("application/json").content(named))
+          .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[*].field")
+              .value(org.hamcrest.Matchers.containsInAnyOrder("name", "code")));
+    }
+    addInternal(named.replace("99501", "99502"));
+    for (String moved : java.util.List.of(INTERNAL_ADDRESS.replace("99501", "99502"),
+        INTERNAL_ADDRESS.replace("99401", "99402").replace("99501", "99506"),
+        INTERNAL_ADDRESS.replace("99501", "null"), INTERNAL_ADDRESS.replace("99401", "null"))) {
+      for (var op : java.util.List.of(post(check), put(item))) {
+        mvc.perform(op.header("Authorization", token).contentType("application/json").content(moved))
+            .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field",
+                moved.contains("99401") ? "storeId" : "tenantId"));
+      }
+    }
+    mvc.perform(get(item + "/status-check").header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.detailAddress").value("东区B2号"));
+    mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
+        .content("{\"status\":\"disabled\",\"storeId\":99502}"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.storeId").value(99501));
+    mvc.perform(get(item + "/delete-check").header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("disabled")).andExpect(jsonPath("$.data.tenantId").value(99401));
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isOk());
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isBadRequest());
+  }
+
+  @Test void internalWarehouseRequiresItsOwnGrantsAndAllThreeDataScopes() throws Exception {
+    allowInternalWarehouses();
+    String own = INTERNAL + "/" + addInternal(INTERNAL_ADDRESS).path("id").asLong();
+    String otherStore = INTERNAL_ADDRESS.replace("99501", "99503");
+    String otherTenant = INTERNAL_ADDRESS.replace("99401", "99402").replace("99501", "99506");
+    long foreignStoreId = addInternal(otherStore).path("id").asLong();
+    long foreignTenantId = addInternal(otherTenant).path("id").asLong();
+    long otherCreatorId = addInternal(INTERNAL_ADDRESS).path("id").asLong();
+    jdbc.update("UPDATE internal_supplier_warehouses SET created_by_account_id=2 WHERE id=?", otherCreatorId);
+    jdbc.update("UPDATE employees SET data_permission='self' WHERE id=990000");
+    sqlSession.clearCache();
+    mvc.perform(get(INTERNAL + "/tenant-options").header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[?(@.id >= 99401)].id").value(org.hamcrest.Matchers.contains(99401)))
+        .andExpect(jsonPath("$.data[?(@.id == 99401)].stores[*].id")
+            .value(org.hamcrest.Matchers.containsInAnyOrder(99501,99502)));
+    mvc.perform(get(INTERNAL).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[*].storeId").value(org.hamcrest.Matchers.contains(99501)));
+    for (String body : java.util.List.of(otherStore, otherTenant)) {
+      mvc.perform(post(INTERNAL).header("Authorization", token).contentType("application/json").content(body))
+          .andExpect(status().isBadRequest());
+    }
+    for (long id : new long[] {foreignStoreId, foreignTenantId, otherCreatorId}) {
+      String item = INTERNAL + "/" + id;
+      mvc.perform(put(item).header("Authorization", token).contentType("application/json").content(INTERNAL_ADDRESS))
+          .andExpect(status().isForbidden());
+      mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
+          .content("{\"status\":\"disabled\"}")).andExpect(status().isForbidden());
+      mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isForbidden());
+    }
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", INTERNAL_PREFIX + "view," + INTERNAL_PREFIX + "edit");
+    sqlSession.clearCache();
+    mvc.perform(get(INTERNAL + "/tenant-options").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(put(own).header("Authorization", token).contentType("application/json").content(INTERNAL_ADDRESS))
+        .andExpect(status().isOk());
+    mvc.perform(delete(own).header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(get(SUPPLIER).header("Authorization", token)).andExpect(status().isForbidden());
+    jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", ALL);
+    sqlSession.clearCache();
+    mvc.perform(get(INTERNAL).header("Authorization", token)).andExpect(status().isForbidden());
+  }
+
   private JsonNode create() throws Exception {
     var response = mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(PROFILE))
         .andExpect(status().isOk())
