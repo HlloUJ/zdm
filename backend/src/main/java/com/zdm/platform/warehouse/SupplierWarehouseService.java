@@ -2,6 +2,7 @@ package com.zdm.platform.warehouse;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.zdm.platform.account.CreatorNames;
+import com.zdm.platform.common.FieldValidationException;
 import com.zdm.platform.security.CurrentIdentity;
 import com.zdm.platform.security.DataScope;
 import com.zdm.platform.security.PermissionGuard;
@@ -62,6 +63,12 @@ public class SupplierWarehouseService extends WarehouseService<SupplierWarehouse
       row.setSupplierName(names.get(row.getSupplierId()));
       return row.getSupplierName() != null;
     }).toList();
+  }
+
+  @Override void checkAssignment(SupplierWarehouse existing, WarehouseRequest request) {
+    if (!existing.getSupplierId().equals(request.supplierId())) {
+      throw new FieldValidationException("supplierId", "编辑时不能修改所属供应商");
+    }
   }
 
   @Override void validateFields(WarehouseRequest request, Map<String, String> errors, boolean writing) {

@@ -96,6 +96,7 @@
       >
         <t-select
           v-model="draft.supplierId"
+          :disabled="editingId != null"
           :options="supplierOptions"
           :loading="supplierRequest.pending.value"
           clearable
@@ -141,6 +142,9 @@
       v-if="target"
       :visible="true"
       :action="target.status === 'enabled' ? '停用' : '启用'"
+      :description="supplierTab
+        ? `是否${target.status === 'enabled' ? '停用' : '启用'}仓库“${target.name || target.code || target.address}”？`
+        : undefined"
       :function="target.status === 'enabled' ? 'disable' : 'enable'"
       object-type="仓库"
       :object-name="warehouseLabel(target)"
@@ -152,6 +156,7 @@
       v-if="deleting"
       :visible="true"
       action="删除"
+      :description="supplierTab ? `是否删除仓库“${deleting.name || deleting.code || deleting.address}”？` : undefined"
       function="delete"
       object-type="仓库"
       :object-name="warehouseLabel(deleting)"

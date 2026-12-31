@@ -19557,6 +19557,70 @@
       "sha256": "c596429b690584241146bdc9dc03e209fc56541ab98d5fc4ab48f9951865ade5",
       "pages": {},
       "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/warehouse/WarehouseService.java",
+      "sha256": "1509f3df09eabb6e3f7ba99cf09e3e84611f548365107f39b3bc0c4e7e8d072c",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/warehouse/SupplierWarehouseService.java",
+      "sha256": "94ad0b9f1588a22faa96e924e17caa5b24b119fff2851d96592b95a19eae370f",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/warehouse/index.vue",
+      "sha256": "2ba86aad39b10110733cac8e7d5cc17bdb15bde90015ecf903e5cdfa68f8e579",
+      "pages": {
+        "src/pages/warehouse/index.vue": {
+          "script": "c1ae61125cf1f910a3d704831c3209569b23c17a9ca040bab85ede8fcc3ab621",
+          "actions": {
+            "action → openEditor()": "form",
+            "click → checkDelete(row)": "single",
+            "click → checkStatus(row)": "single",
+            "click → openEditor(row)": "form",
+            "confirm → confirmDelete": "single",
+            "confirm → confirmStatus": "single",
+            "confirm → save": "form",
+            "page-change → changePage": "query",
+            "reset → reset": "query",
+            "search → search": "query",
+            "tab-change → changeTab": "query",
+            "update:visible → closeDelete": "view",
+            "update:visible → closeEditor": "form",
+            "update:visible → closeStatus": "view"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/warehouse/index.vue",
+      "sha256": "f082a7775ab2b5186f187d6a1f6f04d1f2533f09b4c11e168f87d62731a93726",
+      "pages": {
+        "src/pages/warehouse/index.vue": {
+          "script": "25e3587d27755c1e678e81f5905ddc9a98ec8c25d733409057208306251f3be6",
+          "actions": {
+            "action → openEditor()": "form",
+            "click → checkDelete(row)": "single",
+            "click → checkStatus(row)": "single",
+            "click → openEditor(row)": "form",
+            "confirm → confirmDelete": "single",
+            "confirm → confirmStatus": "single",
+            "confirm → save": "form",
+            "page-change → changePage": "query",
+            "reset → reset": "query",
+            "search → search": "query",
+            "tab-change → changeTab": "query",
+            "update:visible → closeDelete": "view",
+            "update:visible → closeEditor": "form",
+            "update:visible → closeStatus": "view"
+          }
+        }
+      },
+      "beforeChanges": {}
     }
   ]
 }

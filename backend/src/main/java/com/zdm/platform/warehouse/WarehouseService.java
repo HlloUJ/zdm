@@ -89,22 +89,24 @@ public abstract class WarehouseService<W extends Warehouse> {
     return creatorNames.attachAll(accessibleRows(mapper.selectList(query), identity));
   }
 
-  private CurrentIdentity requireProfileAccess(Long id, boolean writing) {
+  void checkAssignment(W existing, WarehouseRequest request) {}
+
+  private CurrentIdentity requireProfileAccess(Long id, WarehouseRequest request, boolean writing) {
     CurrentIdentity identity = requireAccess();
     guard.requirePermission(prefix + (id == null ? "create" : "edit"));
-    if (id != null) requireRow(id, writing);
+    if (id != null) checkAssignment(requireRow(id, writing), request);
     return identity;
   }
 
   @Transactional(readOnly = true)
   public void checkProfile(Long id, WarehouseRequest request, Errors fields) {
-    requireProfileAccess(id, false);
+    requireProfileAccess(id, request, false);
     validateProfile(id, request, fields, false);
   }
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public W create(WarehouseRequest request, Errors fields) {
-    CurrentIdentity identity = requireProfileAccess(null, true);
+    CurrentIdentity identity = requireProfileAccess(null, request, true);
     validateProfile(null, request, fields, true);
     W row = profile(request);
     row.setStatus("enabled");
@@ -119,7 +121,7 @@ public abstract class WarehouseService<W extends Warehouse> {
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public W update(Long id, WarehouseRequest request, Errors fields) {
-    requireProfileAccess(id, true);
+    requireProfileAccess(id, request, true);
     validateProfile(id, request, fields, true);
     // Write only the profile so editing cannot overwrite a concurrent status change.
     W changes = profile(request);
