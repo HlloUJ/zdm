@@ -235,7 +235,7 @@ const guideIndicator = useDelayedLoading(() => Boolean(guideSaving.value));
 h1 { font:var(--td-font-title-large); font-weight:400; }
 h2 { font:var(--td-font-title-medium); margin:0; }
 .hint,.saved,.inline-example { color:var(--td-text-color-secondary); }
-header { margin-bottom:24px; }
+.guide > header { margin-bottom:24px; }
 .kind { font:var(--td-font-mark-medium); }
 .split { display:grid; grid-template-columns: 32% 1fr; border-top:1px solid var(--td-component-stroke); padding-top:24px; }
 .choices { padding-right:24px; border-right:1px solid var(--td-component-stroke); }

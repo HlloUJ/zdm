@@ -325,6 +325,8 @@ test('指导价设置直接进入 03 号方案，统一保存权限分别保存�
   await page.goto(productWarehouseUrl('/markup-configuration'));
   const choices = page.getByRole('group', { name: '指导价类型' }).getByRole('button');
   await expect(choices).toHaveCount(3);
+  await expect(page.locator('.top-nav')).toHaveCSS('margin-bottom', '0px');
+  await expect(page.locator('.guide > header')).toHaveCSS('margin-bottom', '24px');
   for (const [i, label] of labels.entries()) {
     const choice = choices.nth(i);
     await expect(choice).toContainText(label);
