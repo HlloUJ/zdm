@@ -253,17 +253,23 @@ function changeTab(value: string | number) {
   if (tab) selected.value = tab.value;
 }
 
-const fields = computed<ListFilter[]>(() => [
+function warehouseFilters(warehouse: ListFilter, ...ownerFields: ListFilter[]): ListFilter[] {
+  return [
+    ...ownerFields,
+    { key: 'code', label: '仓库编号' },
+    warehouse,
+    {
+      key: 'status', label: '状态', kind: 'select',
+      options: [{ label: '启用', value: 'enabled' }, { label: '停用', value: 'disabled' }],
+    },
+  ];
+}
+
+const fields = computed(() => warehouseFilters(
   { key: 'keyword', label: '仓库', searchScope: '仓库名称/编号' },
   ...(storeTab.value ? [{ key: 'tenantName', label: '所属租户' }, { key: 'storeName', label: '所属门店' }] : []),
   ...(supplierTab.value ? [{ key: 'supplierName', label: '所属供应商' }] : []),
-  { key: 'manager', label: '仓库负责人' },
-  { key: 'contactPhone', label: '联系电话' },
-  {
-    key: 'status', label: '启用状态', kind: 'select',
-    options: [{ label: '启用', value: 'enabled' }, { label: '停用', value: 'disabled' }],
-  },
-]);
+));
 const columns = computed<PrimaryTableCol[]>(() => {
   const result: PrimaryTableCol[] = [
     listRowNumberColumn(),
@@ -296,18 +302,17 @@ const page = ref(1);
 const pageSize = ref(10);
 const filtered = computed(() => {
   const text = (key: string) => String(applied.value[key] ?? '').trim().toLowerCase();
+  const code = text('code');
   const keyword = text('keyword');
   const tenant = text('tenantName');
   const store = text('storeName');
   const supplier = text('supplierName');
-  const manager = text('manager');
-  const phone = text('contactPhone');
   return rows.value.filter(row =>
+    (!code || row.code.toLowerCase().includes(code)) &&
     (row.name.toLowerCase().includes(keyword) || row.code.toLowerCase().includes(keyword)) &&
     (!tenant || row.tenantName?.toLowerCase().includes(tenant)) &&
     (!store || row.storeName?.toLowerCase().includes(store)) &&
     (!supplier || row.supplierName?.toLowerCase().includes(supplier)) &&
-    row.manager.toLowerCase().includes(manager) && row.contactPhone.includes(phone) &&
     (!applied.value.status || row.status === applied.value.status),
   );
 });
