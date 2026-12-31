@@ -1,3 +1,5 @@
+/* Match the shared inventory scope so the transfer grid overrides the two-column layout. */
+@scope (.t-dialog__position:has(> .allocation-dialog, > .zdm-admin-confirm-dialog .alloc-review)) {
 .allocation-dialog { --alloc-max-width:calc(100vw - 96px) }
 @media(max-width:991px) {
   .allocation-dialog { --alloc-max-width:calc(100vw - 32px) }
@@ -182,4 +184,5 @@
   .alloc .alloc-split .entry-panel { overflow:visible; padding-inline:0; border:0 }
   .alloc .alloc-title { flex-wrap:wrap; margin-top:20px }
   .alloc .alloc-scroll { flex:auto }
+}
 }
